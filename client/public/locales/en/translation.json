@@ -576,5 +576,16 @@
     "running": ">>> Running...",
     "timeout": "⏰ The code ran too long and was stopped (it may have an endless loop)",
     "banner": "Python 3.12 (Pyodide WebAssembly)"
+  },
+  "gameLocked": {
+    "title": "Game modes are not open to you yet",
+    "unlockAt": "All competitive modes unlock when you reach",
+    "rankAndLevel": "{{rank}} (level {{n}})",
+    "reason": "because every mode is played against real people on a timer. We want you to go in with solid basics first.",
+    "yourLevel": "Your level now: {{n}}",
+    "remaining": "{{n}} more levels to go",
+    "levelN": "Level {{n}}",
+    "goLearn": "Go to the lessons to earn levels",
+    "howToLevel": "Pass exercises and challenges to earn XP. Each time the XP bar fills up, your level goes up by one."
   }
 }

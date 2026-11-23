@@ -28,7 +28,6 @@ export const PENDING_FILES = [
   'pages/CompetitiveArena.jsx',
   'pages/ExercisePage.jsx',
   'pages/FriendLogin.jsx',
-  'pages/GameModeLocked.jsx',
   'pages/LearningPage.jsx',
   'pages/LessonPage.jsx',
   'pages/Login.jsx',

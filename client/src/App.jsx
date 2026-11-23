@@ -49,6 +49,10 @@ const StudentProgressPage = lazy(() => import('./admin/pages/StudentProgressPage
 const Leaderboard = lazy(() => import('./admin/pages/Leaderboard'));
 const CompetitiveChallengePage = lazy(() => import('./admin/pages/CompetitiveChallengePage'));
 
+// An authError that starts with this is a translation key, not text, so it is
+// translated at render time and follows a language switch.
+const I18N_KEY_PREFIX = 'i18n:';
+
 // ######################################################################
 // ### MAIN APP
 // ######################################################################
@@ -115,14 +119,14 @@ function SupabaseConnectionTest() {
 
   return (
     <section className="mx-auto w-full max-w-3xl p-6 text-white" aria-label="Supabase connection test">
-      <h1 className="mb-4 text-2xl font-bold">{'Supabase connection test'}</h1>
-      <p>Read-only query: arcade_items (up to 20 public shop items).</p>
+      <h1 className="mb-4 text-2xl font-bold">Supabase connection test{/* i18n-ignore: admin diagnostic page */}</h1>
+      <p>Read-only query: arcade_items (up to 20 public shop items).{/* i18n-ignore: admin diagnostic page */}</p>
       {result.loading && <SkeletonLoading variant="table" label="Connecting to Supabase…" className="mt-4" />}
       {result.error && <p role="alert" className="mt-4 text-red-300">{result.error}</p>}
       {result.data !== null && (
         <>
-          <p role="status" className="mt-4">Connected. Returned {result.data.length} rows.</p>
-          {result.data.length === 0 && <p>{'No visible rows. The table may be empty or row-level security may hide its rows.'}</p>}
+          <p role="status" className="mt-4">Connected. Returned {result.data.length} rows.{/* i18n-ignore: admin diagnostic page */}</p>
+          {result.data.length === 0 && <p>No visible rows. The table may be empty or row-level security may hide its rows.{/* i18n-ignore: admin diagnostic page */}</p>}
           <pre className="mt-4 max-w-full overflow-auto rounded bg-black/30 p-4">{JSON.stringify(result.data, null, 2)}</pre>
         </>
       )}
@@ -188,19 +192,19 @@ function AppContent() {
 
   const getPresenceInfo = useCallback((pathname) => {
     if (pathname.startsWith('/admin')) {
-      return { mode: 'admin', activityLabel: 'อยู่ในหน้าแอดมิน' }; // i18n-ignore: presence label shown to admins, who use Thai
+      return { mode: 'admin', activityLabel: 'อยู่ในหน้าแอดมิน' }; // i18n-ignore: admin pages stay Thai; this label is sent to the server and shown only on admin pages
     }
     if (pathname.startsWith('/lesson')) {
-      return { mode: 'learn', activityLabel: 'กำลังอ่านบทเรียน' }; // i18n-ignore: presence label shown to admins, who use Thai
+      return { mode: 'learn', activityLabel: 'กำลังอ่านบทเรียน' }; // i18n-ignore: admin pages stay Thai; this label is sent to the server and shown only on admin pages
     }
     if (pathname.startsWith('/exercise') || pathname.startsWith('/debug')) {
-      return { mode: 'exercise', activityLabel: 'กำลังทำแบบฝึกหัด' }; // i18n-ignore: presence label shown to admins, who use Thai
+      return { mode: 'exercise', activityLabel: 'กำลังทำแบบฝึกหัด' }; // i18n-ignore: admin pages stay Thai; this label is sent to the server and shown only on admin pages
     }
     if (pathname.startsWith('/mini-game')) {
-      return { mode: 'mini-game', activityLabel: 'กำลังเล่นมินิเกม' }; // i18n-ignore: presence label shown to admins, who use Thai
+      return { mode: 'mini-game', activityLabel: 'กำลังเล่นมินิเกม' }; // i18n-ignore: admin pages stay Thai; this label is sent to the server and shown only on admin pages
     }
     if (pathname.startsWith('/challenge')) {
-      return { mode: 'challenge', activityLabel: 'กำลังทำความท้าทาย' }; // i18n-ignore: presence label shown to admins, who use Thai
+      return { mode: 'challenge', activityLabel: 'กำลังทำความท้าทาย' }; // i18n-ignore: admin pages stay Thai; this label is sent to the server and shown only on admin pages
     }
     if (
       pathname.startsWith('/online') ||
@@ -209,12 +213,12 @@ function AppContent() {
       pathname.startsWith('/join-room') ||
       pathname.startsWith('/lobby')
     ) {
-      return { mode: 'online', activityLabel: 'กำลังเล่นโหมดออนไลน์' }; // i18n-ignore: presence label shown to admins, who use Thai
+      return { mode: 'online', activityLabel: 'กำลังเล่นโหมดออนไลน์' }; // i18n-ignore: admin pages stay Thai; this label is sent to the server and shown only on admin pages
     }
     if (pathname.startsWith('/shop')) {
-      return { mode: 'shop', activityLabel: 'กำลังดูร้านค้า' }; // i18n-ignore: presence label shown to admins, who use Thai
+      return { mode: 'shop', activityLabel: 'กำลังดูร้านค้า' }; // i18n-ignore: admin pages stay Thai; this label is sent to the server and shown only on admin pages
     }
-    return { mode: 'learn', activityLabel: 'กำลังดูบทเรียน' }; // i18n-ignore: presence label shown to admins, who use Thai
+    return { mode: 'learn', activityLabel: 'กำลังดูบทเรียน' }; // i18n-ignore: admin pages stay Thai; this label is sent to the server and shown only on admin pages
   }, []);
 
   useEffect(() => {
@@ -327,7 +331,7 @@ function AppContent() {
   const handleLoginSuccess = async () => {
     try {
       const player = await currentPlayer();
-      if (!player) throw new Error(t('app.signInAgain'));
+      if (!player) throw new Error(`${I18N_KEY_PREFIX}app.signInAgain`);
       syncUserToState(player);
       setAuthError('');
       if (player.level > 0 || player.role === 'admin') {
@@ -425,7 +429,7 @@ function AppContent() {
 
   return (
     <div className="min-h-screen w-full max-w-full overflow-x-hidden bg-transparent text-slate-800 font-sans transition-colors duration-300 relative">
-      {authError && <div role="alert" className="relative z-50 bg-rose-50 p-4 text-center text-sm text-rose-700">{authError} <button className="underline" onClick={() => window.location.reload()}>{t('app.retry')}</button></div>}
+      {authError && <div role="alert" className="relative z-50 bg-rose-50 p-4 text-center text-sm text-rose-700">{authError.startsWith(I18N_KEY_PREFIX) ? t(authError.slice(I18N_KEY_PREFIX.length)) : authError} <button className="underline" onClick={() => window.location.reload()}>{t('app.retry')}</button></div>}
       <MouseEffectLayer user={user} />
       <ThemeSceneLayer />
       <AchievementUnlockPopup user={user} pathname={location.pathname} onUserRefresh={refreshUserProfile} />
