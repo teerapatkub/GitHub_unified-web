@@ -72,6 +72,65 @@ test('practice problems come from the local model only when they check out', { t
     assert.deepEqual(sent.body.response_format, { type: 'json_object' });
   });
 
+  // One language everywhere (Task 13): the model is asked to write in the
+  // request's language, the task remembers it, and grading is the same either way.
+  await t.test('the language of the request is asked of the model and recorded on the task', async () => {
+    const drawIn = async (lang, mode = 'challenge') => {
+      await db.query('DELETE FROM learning_ai_tasks WHERE user_id = $1', [server.userId]);
+      ollama.reset();
+      const res = await server.call(`/api/learning/ai-task?userId=${server.userId}&mode=${mode}`, { method: 'GET', lang });
+      assert.equal(res.status, 200, JSON.stringify(res.body));
+      const { rows: [row] } = await db.query('SELECT lang, test_cases_json FROM learning_ai_tasks WHERE user_id = $1', [server.userId]);
+      return { task: res.body.task, row, prompt: ollama.chatRequests()[0]?.body.messages.map(m => m.content).join('\n') };
+    };
+    ollama.respond(() => ({ content: JSON.stringify(greetingTask({ instructions: ['Fix the code so it greets with a space after Hello'] })) }));
+
+    const english = await drawIn('en');
+    assert.equal(english.row.lang, 'en');
+    assert.match(english.prompt, /Write the title and instructions in English/);
+    assert.doesNotMatch(english.prompt, /[฀-๿]/);
+
+    const thai = await drawIn(undefined);
+    assert.equal(thai.row.lang, 'th', 'a missing header is Thai, as before');
+    assert.match(thai.prompt, /Write the title and instructions in Thai/);
+
+    // Tests, starter code and expected output are the model's code, never translated.
+    assert.deepEqual(JSON.parse(english.row.test_cases_json), JSON.parse(thai.row.test_cases_json));
+    assert.equal(english.task.starterCode, thai.task.starterCode);
+  });
+
+  await t.test('the built-in problem is written in the request language, with the same code and tests', async () => {
+    ollama.respond(() => ({ status: 500, body: { error: 'model crashed' } }));
+    const draw1 = async (lang) => {
+      await db.query('DELETE FROM learning_ai_tasks WHERE user_id = $1', [server.userId]);
+      const res = await server.call(`/api/learning/ai-task?userId=${server.userId}&mode=exercise`, { method: 'GET', lang });
+      const { rows: [row] } = await db.query('SELECT lang, test_cases_json FROM learning_ai_tasks WHERE user_id = $1', [server.userId]);
+      return { task: res.body.task, row };
+    };
+    const en = await draw1('en');
+    const th = await draw1(undefined);
+    assert.equal(en.row.lang, 'en');
+    assert.doesNotMatch(en.task.instructions.join('\n'), /[฀-๿]/);
+    assert.match(th.task.instructions.join('\n'), /[฀-๿]/);
+    assert.equal(en.task.title, th.task.title);
+    assert.equal(en.task.starterCode, th.task.starterCode);
+    assert.equal(en.row.test_cases_json, th.row.test_cases_json);
+  });
+
+  await t.test('an existing task in the request language is preferred over one in the other', async () => {
+    await db.query('DELETE FROM learning_ai_tasks WHERE user_id = $1', [server.userId]);
+    const insert = (title, lang, updated) => db.query(
+      `INSERT INTO learning_ai_tasks (user_id, mode, title, instructions_json, starter_code, test_cases_json, status, lang, updated_at)
+       VALUES ($1, 'challenge', $2, '[]', '', '[]', 'ACTIVE', $3, $4)`,
+      [server.userId, title, lang, updated],
+    );
+    await insert('English one', 'en', '2026-01-01T00:00:00Z');
+    await insert('Thai one', 'th', '2026-02-01T00:00:00Z');
+    const get = async (lang) => (await server.call(`/api/learning/ai-task?userId=${server.userId}&mode=challenge&prewarm=1`, { method: 'GET', lang })).body.task.title;
+    assert.equal(await get('en'), 'English one');
+    assert.equal(await get(undefined), 'Thai one');
+  });
+
   await t.test('text that is not JSON gets the built-in problem', async () => {
     ollama.respond(() => ({ content: 'นี่คือโจทย์ของคุณ: ให้เขียนโปรแกรมทักทาย' }));
     assert.equal((await draw()).task.title, BUILT_IN_CHALLENGE);
@@ -171,4 +230,64 @@ test('without LLM_BASE_URL a practice problem is the built-in one, and no model 
   assert.equal(res.status, 200, JSON.stringify(res.body));
   assert.equal(res.body.task.title, BUILT_IN_DEBUG_LAB);
   assert.equal(ollama.requests.length, 0);
+});
+
+// Debug Lab and Hard Challenge draw from the bilingual problem bank first.
+// Finding for Task 13: the bank already has title_en/desc_en on every problem,
+// so the task simply takes the request's language; nothing is translated here.
+test('a problem drawn from the bank is worded in the request language, with the same code and tests', { timeout: 600_000 }, async t => {
+  const ollama = await startFakeOllama();
+  t.after(() => ollama.close());
+  const url = await createTestDatabase(t, 'pyarena_tasks_bank');
+  const server = await startServer(t, {
+    url,
+    env: { LLM_BASE_URL: ollama.baseURL, LLM_CHAT_MODEL: 'scb10x/typhoon2.5-qwen3-4b', LLM_TIMEOUT_MS: '1500' },
+  });
+  const db = new Pool({ connectionString: url, ssl: false });
+  db.on('error', () => {});
+  t.after(() => db.end());
+
+  const drawIn = async (lang, mode = 'exercise') => {
+    await db.query('DELETE FROM learning_ai_tasks WHERE user_id = $1', [server.userId]);
+    const res = await server.call(`/api/learning/ai-task?userId=${server.userId}&mode=${mode}`, { method: 'GET', lang });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    const { rows: [row] } = await db.query('SELECT lang, problem_id, test_cases_json FROM learning_ai_tasks WHERE user_id = $1', [server.userId]);
+    const { rows: [problem] } = await db.query('SELECT title_th, title_en, desc_th, desc_en FROM problems WHERE problem_id = $1', [row.problem_id]);
+    return { task: res.body.task, row, problem };
+  };
+
+  await t.test('English: the English title and description, an English Debug Lab line, lang recorded', async () => {
+    const { task, row, problem } = await drawIn('en');
+    assert.equal(row.lang, 'en');
+    assert.ok(problem.title_en?.trim());
+    assert.equal(task.title, problem.title_en);
+    assert.doesNotMatch(task.title, /[฀-๿]/);
+    // A bug-planted Debug Lab starts with a line saying so; a problem that takes
+    // no bug starts with its own description. Neither is Thai. (Later lines may
+    // keep Thai on purpose: 13 problems must print a Thai string.)
+    assert.doesNotMatch(task.instructions[0], /[฀-๿]/);
+    assert.ok(task.instructions.join('\n').includes(problem.desc_en.split('\n')[0].trim()));
+  });
+
+  await t.test('Thai, and no header, are exactly the Thai text as before', async () => {
+    for (const lang of ['th', undefined]) {
+      const { task, row, problem } = await drawIn(lang);
+      assert.equal(row.lang, 'th');
+      assert.equal(task.title, problem.title_th);
+      assert.ok(
+        task.instructions[0] === 'โค้ดด้านล่างมีบั๊ก 1 จุด: รันได้แต่ผลลัพธ์ผิด หาจุดที่ผิดแล้วแก้ให้ได้ผลลัพธ์ตามตัวอย่าง'
+          || task.instructions[0] === problem.desc_th.split('\n').map(l => l.trim()).filter(Boolean)[0],
+        task.instructions[0],
+      );
+    }
+  });
+
+  await t.test('a reroll follows the language of the reroll request', async () => {
+    await drawIn('th');
+    const res = await server.call('/api/learning/ai-task/reroll', { body: { userId: server.userId, mode: 'exercise' }, lang: 'en' });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    const { rows: [row] } = await db.query('SELECT lang FROM learning_ai_tasks WHERE user_id = $1', [server.userId]);
+    assert.equal(row.lang, 'en');
+    assert.doesNotMatch(res.body.task.title, /[฀-๿]/);
+  });
 });

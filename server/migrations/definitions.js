@@ -20,6 +20,7 @@ const {
   CORE_SCHEMA_VERSION,
   DATA_API_SECURITY_VERSION,
   ENGLISH_NAMES_VERSION,
+  AI_TASK_LANG_VERSION,
   MINI_GAME_CHOICES_VERSION,
   SCHEMA_CLEANUP_VERSION,
   TUTORIALS_SEEN_VERSION,
@@ -191,7 +192,15 @@ const createEnglishNamesMigration = (up, signature) => defineMigration({
   up,
 });
 
+const createAiTaskLangMigration = (up, signature) => defineMigration({
+  version: AI_TASK_LANG_VERSION,
+  name: 'ai_task_language',
+  signature: signatureFor(up, signature),
+  up,
+});
+
 module.exports = {
+  createAiTaskLangMigration,
   createEnglishNamesMigration,
   createLevelSyncMigration,
   createLevelRewardsMigration,

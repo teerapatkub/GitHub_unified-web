@@ -11,6 +11,7 @@ const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
 const nodemailer = require('nodemailer');
 const { createLlmCaller, llmSettingsFromEnv } = require('./ai/llm');
+const { withLumiRules } = require('./ai/lumi-rules');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
@@ -745,29 +746,14 @@ const _miniGameModuleCache = new Map();
 
 // ==========================================
 // AI routes
-// Lumi runs on a 4 GB laptop GPU at ~13 tokens/s (2026-10-25). Asked for no
-// length, the model wrote 600+ tokens and 8 of 10 questions ran into
-// LLM_TIMEOUT_MS, so the answer is asked to be short and capped. The rule joins
-// the page's own system message: a chat template takes only one.
-const LUMI_LENGTH_RULE = 'ตอบเป็นภาษาไทย สั้น กระชับ ไม่เกิน 5 บรรทัด ยกตัวอย่างโค้ดได้ไม่เกิน 5 บรรทัด';
-// Lumi is a woman (the mascot and the tour speak as one). Added here, with the
-// length rule, so every page's chat gets it whatever system message it sends;
-// left to the model, it answered with "ครับ" and "ผม".
-const LUMI_PERSONA_RULE = 'Lumi เป็นผู้หญิง แทนตัวเองว่า "ลูมี่" หรือ "เรา" ลงท้ายประโยคด้วย "ค่ะ" หรือ "คะ" เสมอ ห้ามใช้ "ครับ" หรือ "ผม"';
-const LUMI_RULES = `${LUMI_PERSONA_RULE}\n${LUMI_LENGTH_RULE}`;
+// Lumi runs on a 4 GB laptop GPU at ~13 tokens/s (2026-10-25): the answer is
+// asked to be short and capped. The rules (length, persona) are in
+// ai/lumi-rules.js, one version per language, and join the page's own system
+// message: a chat template takes only one.
 const LUMI_MAX_TOKENS = 400;
 // How long a streamed answer may take to start once the model has the request:
 // on the CPU-only host the prompt (problem + code) is read before the first word.
 const LUMI_FIRST_TOKEN_MS = Number(process.env.LLM_FIRST_TOKEN_MS) || 30000;
-const withLumiLengthRule = (messages) => {
-    const list = Array.isArray(messages) ? messages : [];
-    if (list[0]?.role === 'system') {
-        return [{ ...list[0], content: `${list[0].content}\n${LUMI_RULES}` }, ...list.slice(1)];
-    }
-    return [{ role: 'system', content: `คุณคือ Lumi ผู้ช่วยสอน Python สำหรับผู้เริ่มต้น\n${LUMI_RULES}` }, ...list];
-};
-
-const LUMI_UNAVAILABLE = '✨ อ๊ะ! พลังเวทมนตร์ของ Lumi ขัดข้องชั่วคราว ลองถามใหม่อีกทีน้า~';
 // Two pages once sent `message` instead of `messages`, and the model, given only
 // a system prompt, introduced itself to every question (2026-11-12). A request
 // with no question in it is refused instead of reaching the model.
@@ -779,10 +765,12 @@ app.post('/api/ai/chat', async (req, res) => {
     if (!hasLearnerQuestion(messages)) {
         return res.status(400).json({
             error: 'messages must contain at least one user message',
-            reply: 'Lumi ยังไม่ได้รับคำถามเลย ลองพิมพ์คำถามอีกครั้งนะคะ',
+            reply: msg(req, 'lumi.noQuestion'),
         });
     }
-    const prompt = withLumiLengthRule(messages);
+    const lang = requestLang(req);
+    const prompt = withLumiRules(messages, lang);
+    const unavailable = msg(lang, 'lumi.unavailable');
 
     // A browser that asks for text/event-stream gets the answer as it is
     // written (see ai/llm.js stream): on the CPU-only host a full answer takes
@@ -798,12 +786,12 @@ app.post('/api/ai/chat', async (req, res) => {
             return res.json({ reply });
         } catch (error) {
             console.error('❌ Lumi Error:', error.message);
-            return res.status(500).json({ reply: LUMI_UNAVAILABLE });
+            return res.status(500).json({ reply: unavailable });
         }
     }
 
     if (!chatLlm.enabled) {
-        return res.status(500).json({ reply: LUMI_UNAVAILABLE });
+        return res.status(500).json({ reply: unavailable });
     }
 
     // `no-transform` keeps the compression middleware from buffering the
@@ -838,7 +826,7 @@ app.post('/api/ai/chat', async (req, res) => {
     } catch (error) {
         if (!gone.signal.aborted) {
             console.error('❌ Lumi Error:', error.message);
-            send({ error: LUMI_UNAVAILABLE });
+            send({ error: unavailable });
         }
     } finally {
         if (!res.writableEnded) res.end();
@@ -1197,7 +1185,39 @@ const getLearningModeConfig = (mode = 'exercise') => {
     };
 };
 
-const buildFallbackLearningTask = (mode = 'exercise', level = 1) => {
+// The built-in tasks' instructions in English. The titles, example, starter
+// code and tests below are already English and are the same in both languages:
+// only the prose around the code changes.
+const FALLBACK_INSTRUCTIONS_EN = {
+    challengeHigh: [
+        'Read the sales figures for 3 months from the user and calculate the average.',
+        'Check whether the latest month is higher than the average.',
+        'Print the result as Average is [value] and Trend is Rising/Falling.',
+    ],
+    challengeLow: [
+        'Write a program that reads a product price from the user and calculates the total price including 7% VAT.',
+        'Print the result as Total price with VAT is [value].',
+    ],
+    exerciseHigh: [
+        'Fix the code so it reads the price and the discount percent from the user.',
+        'Calculate the final price after the discount correctly.',
+        'Print the result as Final price is [value].',
+    ],
+    exerciseLow: [
+        'Fix the code so it reads a salary from the user and calculates 7% VAT.',
+        'Make sure the result is printed as Tax is [value].',
+    ],
+};
+
+const buildFallbackLearningTask = (mode = 'exercise', level = 1, lang = 'th') => {
+    const task = buildThaiFallbackLearningTask(mode, level);
+    if (lang !== 'en') return task;
+    const high = Number(level || 1) >= (getLearningModeConfig(mode).mode === 'challenge' ? 4 : 3);
+    const key = `${getLearningModeConfig(mode).mode}${high ? 'High' : 'Low'}`;
+    return { ...task, instructions: FALLBACK_INSTRUCTIONS_EN[key] };
+};
+
+const buildThaiFallbackLearningTask = (mode = 'exercise', level = 1) => {
     const config = getLearningModeConfig(mode);
     const numericLevel = Number(level || 1);
 
@@ -1276,9 +1296,9 @@ const buildFallbackLearningTask = (mode = 'exercise', level = 1) => {
     };
 };
 
-const normalizeGeneratedLearningTask = (task, mode = 'exercise', level = 1) => {
+const normalizeGeneratedLearningTask = (task, mode = 'exercise', level = 1, lang = 'th') => {
     const config = getLearningModeConfig(mode);
-    const fallback = buildFallbackLearningTask(mode, level);
+    const fallback = buildFallbackLearningTask(mode, level, lang);
     const instructions = Array.isArray(task?.instructions) ? task.instructions.filter(Boolean) : fallback.instructions;
     const tests = Array.isArray(task?.testCases) ? task.testCases.filter((test) => test?.expected != null) : fallback.testCases;
     const example = task?.example && typeof task.example === 'object' ? task.example : fallback.example;
@@ -1369,10 +1389,16 @@ const verifyGeneratedLearningTask = async (task) => {
 // Labs (docs/llm-benchmark, 2026-10-27): the learner waited 20-45 s for a
 // problem that was then thrown away. A Debug Lab comes from the bank, or is the
 // built-in one when the bank has nothing left.
-const generateLearningTaskWithAI = async ({ mode = 'exercise', level = 1 }) => {
+const generateLearningTaskWithAI = async ({ mode = 'exercise', level = 1, lang = 'th' }) => {
     const config = getLearningModeConfig(mode);
-    if (config.mode !== 'challenge') return normalizeGeneratedLearningTask({}, mode, level);
+    if (config.mode !== 'challenge') return normalizeGeneratedLearningTask({}, mode, level, lang);
     const descriptiveLevel = normalizePlayerLevel(level);
+    // Only the words around the code follow the learner's language. The starter
+    // code, the solution and every test's input and expected output are code and
+    // are never translated.
+    const languageRule = lang === 'en'
+        ? 'Write the title and instructions in English.'
+        : 'Write the title and instructions in Thai.';
     const prompt = `
 You are a game designer for a Python learning platform.
 Create ONE challenge task for a ${descriptiveLevel} learner.
@@ -1392,6 +1418,7 @@ Return ONLY valid JSON with this exact structure:
 }
 
 Rules:
+- ${languageRule} Keep code, test inputs and expected outputs exactly as the program prints them.
 - The task must be solvable in one Python file.
 - Use beginner/intermediate/advanced Python topics based on level.
 - Generate 3 or 4 test cases.
@@ -1414,12 +1441,12 @@ Rules:
             throw new Error('AI task response is not valid JSON');
         }
 
-        return normalizeGeneratedLearningTask(await verifyGeneratedLearningTask(parsed), mode, level);
+        return normalizeGeneratedLearningTask(await verifyGeneratedLearningTask(parsed), mode, level, lang);
     } catch (error) {
         // Never fatal: a built-in task is a far better outcome for the learner
         // than an error screen, so the endpoint keeps working while the model is down.
         console.error(`⚠️ AI learning task generation failed for ${mode}, serving the built-in task instead:`, error.message);
-        return normalizeGeneratedLearningTask({}, mode, level);
+        return normalizeGeneratedLearningTask({}, mode, level, lang);
     }
 };
 
@@ -1441,9 +1468,12 @@ Rules:
 //
 // Returns null when the bank has nothing to offer, and the caller falls back to
 // the model.
-const DEBUG_LAB_INSTRUCTION = 'โค้ดด้านล่างมีบั๊ก 1 จุด: รันได้แต่ผลลัพธ์ผิด หาจุดที่ผิดแล้วแก้ให้ได้ผลลัพธ์ตามตัวอย่าง';
+const DEBUG_LAB_INSTRUCTION = {
+    th: 'โค้ดด้านล่างมีบั๊ก 1 จุด: รันได้แต่ผลลัพธ์ผิด หาจุดที่ผิดแล้วแก้ให้ได้ผลลัพธ์ตามตัวอย่าง',
+    en: 'The code below has 1 bug: it runs but prints the wrong output. Find it and fix it so the output matches the example.',
+};
 const { plantBug } = require('./debugLab');
-const drawLearningTaskFromBank = async ({ userId, mode, level }) => {
+const drawLearningTaskFromBank = async ({ userId, mode, level, lang = 'th' }) => {
     const config = getLearningModeConfig(mode);
     // Later chapters unlock as the learner levels up, so a beginner is not
     // handed a problem about decorators on their first visit. The gate is
@@ -1457,7 +1487,7 @@ const drawLearningTaskFromBank = async ({ userId, mode, level }) => {
     const select = async (useGate) => {
         const [rows] = await db.query(
             `SELECT m.problem_id, m.xp_reward, m.coin_reward, m.lesson_id,
-                    p.title_th, p.desc_th, p.starter_code, p.test_cases, p.solution_code
+                    p.title_th, p.desc_th, p.title_en, p.desc_en, p.starter_code, p.test_cases, p.solution_code
                FROM problem_modes m
                JOIN problems p ON p.problem_id = m.problem_id
               WHERE m.mode = 'lesson'
@@ -1506,7 +1536,12 @@ const drawLearningTaskFromBank = async ({ userId, mode, level }) => {
     // The description is one block of prose; the page renders a numbered list.
     // Splitting on blank lines keeps the author's own paragraphing instead of
     // inventing steps that were never written.
-    const instructions = String(row.desc_th || '')
+    // The bank carries both languages on every problem; a problem with no text
+    // in the asked language shows the other one rather than a blank.
+    const wanted = lang === 'en'
+        ? { title: row.title_en || row.title_th, desc: row.desc_en || row.desc_th }
+        : { title: row.title_th || row.title_en, desc: row.desc_th || row.desc_en };
+    const instructions = String(wanted.desc || '')
         .split('\n')
         .map((line) => line.trim())
         .filter(Boolean);
@@ -1516,13 +1551,13 @@ const drawLearningTaskFromBank = async ({ userId, mode, level }) => {
 
     return {
         problemId: Number(row.problem_id),
-        title: row.title_th,
+        title: wanted.title,
         sectionLabel: config.sectionLabel,
         subtitle: config.subtitle,
         accent: config.accent,
         instructions: [
-            ...(bug ? [DEBUG_LAB_INSTRUCTION] : []),
-            ...(instructions.length ? instructions : [String(row.desc_th || '').trim()]),
+            ...(bug ? [DEBUG_LAB_INSTRUCTION[lang === 'en' ? 'en' : 'th']] : []),
+            ...(instructions.length ? instructions : [String(wanted.desc || '').trim()]),
         ],
         example: {
             input: String(cases[0]?.input ?? ''),
@@ -1567,17 +1602,17 @@ const serializeLearningTask = (row) => {
     };
 };
 
-const createLearningTaskRecord = async (executor, { userId, mode, level }) => {
+const createLearningTaskRecord = async (executor, { userId, mode, level, lang = 'th' }) => {
     // The bank first, the model only when the bank has nothing left to give.
     // A banked problem has been run against its own reference solution; a
     // generated one has never been run by anybody.
-    const generatedTask = (await drawLearningTaskFromBank({ userId, mode, level }))
-        || await generateLearningTaskWithAI({ mode, level });
+    const generatedTask = (await drawLearningTaskFromBank({ userId, mode, level, lang }))
+        || await generateLearningTaskWithAI({ mode, level, lang });
     const config = getLearningModeConfig(mode);
     const [insertResult] = await executor.execute(
         `INSERT INTO learning_ai_tasks
-        (user_id, mode, title, section_label, subtitle, accent, instructions_json, example_input, example_output, starter_code, test_cases_json, reward_xp, reward_coins, rerolls_used, max_rerolls, status, ai_payload, problem_id)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 3, 'ACTIVE', ?, ?) RETURNING task_id`,
+        (user_id, mode, title, section_label, subtitle, accent, instructions_json, example_input, example_output, starter_code, test_cases_json, reward_xp, reward_coins, rerolls_used, max_rerolls, status, ai_payload, problem_id, lang)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 3, 'ACTIVE', ?, ?, ?) RETURNING task_id`,
         [
             userId,
             config.mode,
@@ -1594,6 +1629,7 @@ const createLearningTaskRecord = async (executor, { userId, mode, level }) => {
             generatedTask.rewardCoins,
             JSON.stringify(generatedTask),
             generatedTask.problemId ?? null,
+            lang,
         ]
     );
 
@@ -2139,15 +2175,16 @@ app.get('/api/competitive/players/:userId/history', async (req, res) => {
 app.get('/api/learning/ai-task', async (req, res) => {
     const { userId, mode = 'exercise', prewarm } = req.query;
     if (!userId) return res.status(400).json({ error: msg(req, 'common.userIdRequired') });
+    const lang = requestLang(req);
     const normalizedMode = getLearningModeConfig(mode).mode;
     try {
         await schemaOnce(ensureLearningAiTaskSchema);
         const [existingRows] = await db.execute(
             `SELECT * FROM learning_ai_tasks
              WHERE user_id = ? AND mode = ? AND status = 'ACTIVE'
-             ORDER BY updated_at DESC
+             ORDER BY (lang = ?) DESC, updated_at DESC
              LIMIT 1`,
-            [userId, normalizedMode]
+            [userId, normalizedMode, lang]
         );
         if (existingRows.length > 0) {
             return res.json({ success: true, task: serializeLearningTask(existingRows[0]), source: 'existing' });
@@ -2158,7 +2195,7 @@ app.get('/api/learning/ai-task', async (req, res) => {
         if (prewarm) return res.json({ success: true, task: null, source: 'none' });
         const [users] = await db.execute('SELECT level FROM users WHERE user_id = ? LIMIT 1', [userId]);
         const level = Number(users[0]?.level || 1);
-        const task = await createLearningTaskRecord(db, { userId, mode: normalizedMode, level });
+        const task = await createLearningTaskRecord(db, { userId, mode: normalizedMode, level, lang });
         res.json({ success: true, task, source: 'generated' });
     } catch (error) {
         console.error('❌ /api/learning/ai-task error:', describeError(error));
@@ -2193,15 +2230,16 @@ app.post('/api/learning/ai-task/reroll', async (req, res) => {
         // Same order as the first draw: bank, then model. The draw skips the
         // learner's last few problems, so a reroll actually changes the
         // problem rather than handing back what they just rejected.
-        const generatedTask = (await drawLearningTaskFromBank({ userId, mode: normalizedMode, level }))
-            || await generateLearningTaskWithAI({ mode: normalizedMode, level });
+        const lang = requestLang(req);
+        const generatedTask = (await drawLearningTaskFromBank({ userId, mode: normalizedMode, level, lang }))
+            || await generateLearningTaskWithAI({ mode: normalizedMode, level, lang });
         const nextRerollCount = rerollsUsed + 1;
 
         await db.execute(
             `UPDATE learning_ai_tasks
              SET title = ?, section_label = ?, subtitle = ?, accent = ?, instructions_json = ?, example_input = ?, example_output = ?,
                  starter_code = ?, test_cases_json = ?, reward_xp = ?, reward_coins = ?, rerolls_used = ?, ai_payload = ?,
-                 problem_id = ?, updated_at = CURRENT_TIMESTAMP
+                 problem_id = ?, lang = ?, updated_at = CURRENT_TIMESTAMP
              WHERE task_id = ?`,
             [
                 generatedTask.title,
@@ -2218,6 +2256,7 @@ app.post('/api/learning/ai-task/reroll', async (req, res) => {
                 nextRerollCount,
                 JSON.stringify(generatedTask),
                 generatedTask.problemId ?? null,
+                lang,
                 currentTask.task_id,
             ]
         );
@@ -3744,7 +3783,20 @@ if (judgeLlm.enabled) {
 // for the advice on top of it, then gets the rubric's own feedback instead.
 const COMPETITIVE_ADVICE_TIMEOUT_MS = 12000;
 
-const adviseOnFailedCompetitiveSubmission = async ({ challenge, code, testCases, testResult, rubricScore }) => {
+// The system message asking for the advice, in the learner's language. Only the
+// words of the advice change; the instruction not to score or to write the
+// solution is the same in both, and nothing the model says reaches the score.
+const competitiveAdviceInstruction = (lang) => (lang === 'en'
+    ? `You are a friendly Python tutor for a coding challenge game.
+The learner's code failed some of the tests shown in testSummary. Explain in English, in 2-4 short sentences,
+what is most likely wrong and how to fix it. Do not give a score. Do not write the full solution.
+Return ONLY valid JSON: {"feedback":"short English advice"}`
+    : `You are a friendly Python tutor for a Thai coding challenge game.
+The learner's code failed some of the tests shown in testSummary. Explain in Thai, in 2-4 short sentences,
+what is most likely wrong and how to fix it. Do not give a score. Do not write the full solution.
+Return ONLY valid JSON: {"feedback":"short Thai advice"}`);
+
+const adviseOnFailedCompetitiveSubmission = async ({ challenge, code, testCases, testResult, rubricScore, lang = 'th' }) => {
     const withAdvice = (feedback, fromModel) => ({
         ...rubricScore,
         breakdown: {
@@ -3774,10 +3826,7 @@ const adviseOnFailedCompetitiveSubmission = async ({ challenge, code, testCases,
             messages: [
                 {
                     role: 'system',
-                    content: `You are a friendly Python tutor for a Thai coding challenge game.
-The learner's code failed some of the tests shown in testSummary. Explain in Thai, in 2-4 short sentences,
-what is most likely wrong and how to fix it. Do not give a score. Do not write the full solution.
-Return ONLY valid JSON: {"feedback":"short Thai advice"}`
+                    content: competitiveAdviceInstruction(lang),
                 },
                 {
                     role: 'user',
@@ -4739,6 +4788,7 @@ app.post('/api/competitive/challenges/:id/submit', async (req, res) => {
                 testCases: parsedTestCases,
                 testResult,
                 rubricScore: preliminaryScore,
+                lang: requestLang(req),
             });
         const breakdownJson = JSON.stringify(scored.breakdown);
         const feedbackJson = JSON.stringify({ review: scored.feedback });
@@ -7402,6 +7452,7 @@ const {
   createLevelRewardsMigration,
   createLevelSyncMigration,
   createEnglishNamesMigration,
+  createAiTaskLangMigration,
 } = require('./migrations/definitions');
 const { applyDataApiSecurity } = require('./security/data-api-security');
 const authProvisioningSchemaSql = fs.readFileSync(
@@ -7566,6 +7617,12 @@ const applicationMigrations = [
   createEnglishNamesMigration(
     () => require('./migrate-english-names').migrateEnglishNames(db),
     require('fs').readFileSync(require.resolve('./migrate-english-names'), 'utf8'),
+  ),
+  // Which language each practice task was written in, so a learner who
+  // switches language is handed one in the new language (one-language, Task 13).
+  createAiTaskLangMigration(
+    () => require('./migrate-ai-task-lang').migrateAiTaskLang(db),
+    require('fs').readFileSync(require.resolve('./migrate-ai-task-lang'), 'utf8'),
   ),
 ];
 

@@ -56,6 +56,43 @@ test('Lumi answers through the local model, and falls back politely when it fail
     }
   });
 
+  // One language everywhere (Task 13): the rule the model is given follows the
+  // X-PyArena-Lang header the browser sends; a missing header is Thai as before.
+  await t.test('an English request is told to answer in English, and a Thai one is unchanged', async () => {
+    const EN_RULE = 'Answer in English, short and to the point, at most 5 lines; code examples at most 5 lines.';
+    for (const messages of [
+      [{ role: 'user', content: 'What is a for loop?' }],
+      [{ role: 'system', content: 'Problem: greet' }, { role: 'user', content: 'What is wrong?' }],
+    ]) {
+      ollama.reset();
+      ollama.respond(() => ({ content: 'short' }));
+      await server.call('/api/ai/chat', { body: { messages }, lang: 'en' });
+      const [sent] = ollama.chatRequests();
+      const systems = sent.body.messages.filter(m => m.role === 'system');
+      assert.equal(systems.length, 1);
+      assert.match(systems[0].content, /Answer in English/);
+      assert.ok(systems[0].content.includes(EN_RULE), systems[0].content);
+      assert.doesNotMatch(systems[0].content, /[฀-๿]/, 'an English request must carry no Thai instruction');
+      if (messages[0].role === 'system') assert.match(systems[0].content, /Problem: greet/);
+    }
+    ollama.reset();
+    ollama.respond(() => ({ content: 'สั้นๆ' }));
+    await server.call('/api/ai/chat', { body: { messages: [{ role: 'user', content: 'ลูปคืออะไร' }] } });
+    const [thai] = ollama.chatRequests();
+    assert.match(thai.body.messages[0].content, /ตอบเป็นภาษาไทย สั้น กระชับ ไม่เกิน 5 บรรทัด ยกตัวอย่างโค้ดได้ไม่เกิน 5 บรรทัด/);
+    assert.match(thai.body.messages[0].content, /ค่ะ/);
+  });
+
+  await t.test('Lumi\'s own refusals and apologies follow the language too', async () => {
+    const refused = await server.call('/api/ai/chat', { body: { messages: [] }, lang: 'en' });
+    assert.equal(refused.status, 400);
+    assert.doesNotMatch(refused.body.reply, /[฀-๿]/);
+    ollama.respond(() => ({ status: 500, body: { error: 'model crashed' } }));
+    const sorry = await server.call('/api/ai/chat', { body: { messages: [{ role: 'user', content: 'hi' }] }, lang: 'en' });
+    assert.doesNotMatch(sorry.body.reply, /[฀-๿]/);
+    assert.match(sorry.body.reply, /Lumi/);
+  });
+
   await t.test('a server that rejects the thinking switch is asked again without it, once', async () => {
     ollama.reset();
     ollama.respond(request => (request.body.reasoning_effort

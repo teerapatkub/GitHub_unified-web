@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const { requestLang } = require('../i18n/lang');
-const { MESSAGES, msg } = require('../i18n/messages');
+const { MESSAGES, mergeAreas, msg } =require('../i18n/messages');
 
 const reqWith = (value) => ({ get: (name) => (name.toLowerCase() === 'x-pyarena-lang' ? value : undefined) });
 
@@ -37,5 +37,15 @@ test('every message has th and en', () => {
   for (const [key, value] of Object.entries(MESSAGES)) {
     assert.ok(value.th?.trim(), `${key} th`);
     assert.ok(value.en?.trim(), `${key} en`);
+    assert.doesNotMatch(value.en, /[฀-๿]/, `${key} en contains Thai characters`);
   }
+});
+
+test('a key defined in two area files throws at load instead of being overwritten', () => {
+  const entry = { th: 'ก', en: 'a' };
+  assert.deepEqual(mergeAreas([{ 'x.one': entry }, { 'x.two': entry }]), { 'x.one': entry, 'x.two': entry });
+  assert.throws(
+    () => mergeAreas([{ 'x.one': entry }, { 'x.one': { th: 'ข', en: 'b' } }]),
+    /Duplicate message key: x\.one/,
+  );
 });

@@ -70,7 +70,8 @@ async function startServer(t, { url, env = {}, players = [], backgroundJobs = fa
 
   let exitCode = null;
   child.on('exit', code => { exitCode = code; });
-  const callAs = token => async (route, { method = 'POST', body } = {}) => {
+  // `lang` is the X-PyArena-Lang header the real client sends on every request.
+  const callAs = token => async (route, { method = 'POST', body, lang } = {}) => {
     let response;
     try {
       response = await fetch(`http://127.0.0.1:${ready.port}${route}`, {
@@ -80,6 +81,7 @@ async function startServer(t, { url, env = {}, players = [], backgroundJobs = fa
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
           'Content-Type': 'application/json',
           'x-pyarena-request': '1',
+          ...(lang ? { 'X-PyArena-Lang': lang } : {}),
         },
         body: body === undefined ? undefined : JSON.stringify(body),
       });

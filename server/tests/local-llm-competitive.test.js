@@ -39,11 +39,11 @@ test('Competitive scores and pays by the rubric whatever the model says', { time
   assert.equal(created.status, 201, JSON.stringify(created.body));
   const challengeId = created.body.challenge_id;
 
-  const submit = async (code) => {
+  const submit = async (code, lang) => {
     const accepted = await server.call(`/api/competitive/challenges/${challengeId}/accept`, { body: { user_id: server.userId } });
     assert.ok([200, 201].includes(accepted.status), JSON.stringify(accepted.body));
     ollama.reset();
-    const res = await server.call(`/api/competitive/challenges/${challengeId}/submit`, { body: { user_id: server.userId, code } });
+    const res = await server.call(`/api/competitive/challenges/${challengeId}/submit`, { body: { user_id: server.userId, code }, lang });
     assert.equal(res.status, 200, JSON.stringify(res.body));
     return res.body;
   };
@@ -97,6 +97,25 @@ test('Competitive scores and pays by the rubric whatever the model says', { time
     const [sent] = ollama.chatRequests();
     assert.equal(sent.body.model, JUDGE_MODEL);
     assert.deepEqual(sent.body.response_format, { type: 'json_object' });
+  });
+
+  // One language everywhere (Task 13): the advice is written in the request's
+  // language. It is still only advice - the numbers are the same in both.
+  await t.test('the advice is asked for in the request language and changes no number', async () => {
+    ollama.respond(() => review({ feedback: 'Use .upper() on the text.' }));
+    const english = await submit(HALF_RIGHT, 'en');
+    const [sentEn] = ollama.chatRequests();
+    const systemEn = sentEn.body.messages.find(m => m.role === 'system').content;
+    assert.match(systemEn, /Explain in English/);
+    assert.doesNotMatch(systemEn, /Explain in Thai|[฀-๿]/);
+    assert.equal(english.feedback, 'Use .upper() on the text.');
+
+    ollama.respond(() => review({ feedback: 'ลองใช้ .upper() กับข้อความ' }));
+    const thai = await submit(HALF_RIGHT);
+    const [sentTh] = ollama.chatRequests();
+    assert.match(sentTh.body.messages.find(m => m.role === 'system').content, /Explain in Thai/);
+
+    assert.deepEqual(numbers(english), numbers(thai));
   });
 
   await t.test('an answer that passes every test is paid without asking the model', async () => {
