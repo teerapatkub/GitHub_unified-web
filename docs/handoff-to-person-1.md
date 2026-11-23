@@ -1154,3 +1154,25 @@ Arcade ย้ายครบแล้ว (ticket 18) ตอนนี้สวม
 - **`MiNi_Game.jsx`:** ปุ่ม Back, Lumi Chat, RUN, DONE, View Terminal / Story Mode และหัว Hint เป็นไทยตอน UI ภาษาไทย
   - คำใบ้ภารกิจ 101 และทัวร์ใน `data/webTutorials.js` ที่เขียนว่า "กด RUN/DONE" เปลี่ยนเป็น "กด รันโค้ด/ส่งคำตอบ" ให้ตรงปุ่ม
 - **ยังไม่ได้ทำ:** หน้าแอดมินเพิ่มบทเรียนยังไม่มีช่องกรอกชื่ออังกฤษ บทที่เพิ่มใหม่จึงแสดงไทยในโหมด EN
+
+## 2026-11-24 — i18n รอบ 1: ข้อความหน้าจอผ่าน `t()` ทั้งหมด (Task 1–9, `git log a2c500a..HEAD`)
+เป้าหมาย: เลือกภาษาไหนเห็นภาษานั้นล้วน ข้อความเปลี่ยนทันทีโดยไม่ reload ไม่ได้แก้ logic และไม่ได้แตะ server
+เปลี่ยนเฉพาะข้อความที่แสดง ตรวจด้วย guard `client/src/i18n/hardcodedText.test.mjs` (รันใน `npm test`)
+ข้อความใหม่ต้องใส่ทั้ง `public/locales/th/translation.json` และ `en`
+
+- **Person 1 (บทเรียน แบบฝึกหัด Pyodide มินิเกม พื้นที่เขียนโค้ด AI task):**
+  - `pages/LearningPage.jsx`, `pages/LessonPage.jsx`, `pages/ExercisePage.jsx`, `pages/PromotionExamPage.jsx`
+  - `pages/MiNi_Game.jsx`
+  - `components/learning/AiTaskPage.jsx`, `components/learning/CodingWorkspace.jsx`
+  - `components/learning/ProgressCelebration.jsx`: `title`/`subtitle` รับ `{ key, params }` ได้ ผู้เรียก 3 ไฟล์
+    (`AiTaskPage`, `ExercisePage`, `PromotionExamPage`) ส่งคีย์แทนข้อความที่แปลไว้แล้ว เพื่อให้ popup ที่เปิดอยู่ตามภาษาที่สลับ
+  - `components/workbench/*` (`CodeWorkbench`, `LumiPanel`, `OutputPanel`, `WorkbenchFooter`, `WorkbenchMenu`)
+  - `hooks/usePyodide.js`, `utils/codeSlide.js`, `utils/lumiChat.js`
+- **Person 2 (Competitive):**
+  - `pages/CompetitiveArena.jsx`
+  - `components/CompetitiveGenerator.jsx`
+- **ข้อควรรู้ตอน merge:**
+  - ห้ามเขียนข้อความไทย/อังกฤษตรงๆ ใน JSX หรือ string ที่แสดงผล ให้ใช้ `t('...')` ถ้าจำเป็นต้องมี ให้ติด `// i18n-ignore: เหตุผล`
+  - state/error เก็บคีย์ขึ้นต้น `i18n:` แล้วแปลตอน render ด้วย `authMessage(t, msg)` (`auth/session.js`)
+  - ห้ามใส่ `lang` หรือ `t` ใน effect ที่รีเซ็ต state มิฉะนั้นสลับภาษาแล้วสถานะหาย
+  - หน้า `admin/*` ยังเป็นภาษาไทยตามเดิม ไม่อยู่ในขอบเขต
