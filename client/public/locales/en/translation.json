@@ -1230,5 +1230,143 @@
         "hint": "Write print(\"ขอทบทวนอีกครั้ง\") so Lumi sums it up again before the end."
       }
     }
+  },
+  "competitiveArena": {
+    "arenaTitle": "Competitive Arena",
+    "subtitle": "Challenges posted by players. Solve one to earn coins.",
+    "rubric": {
+      "correctness": "{{weight}}% Correctness",
+      "complexity": "{{weight}}% Efficiency",
+      "cleanCode": "{{weight}}% Clean Code"
+    },
+    "postPrompt": "Have a task for others to try?",
+    "postHint": "You earn a bonus each time someone submits.",
+    "close": "Close",
+    "topicLabel": "Python lesson topic",
+    "topicHint": "Pick 1-{{max}} topics, e.g. List + Loop, then write the problem or generate one that uses all of them.",
+    "topicLimit": "Up to {{max}} topics. Remove one before adding another.",
+    "guide": {
+      "loop": "Good for problems that repeat work, such as adding up values, counting, or printing a multi-line pattern.",
+      "ifElse": "Good for problems that decide between cases, such as pass/fail, greater/less, or sorting answers into groups.",
+      "list": "Good for problems with many values, such as finding the largest or smallest, filtering, or calculating from a list.",
+      "string": "Good for text problems, such as counting letters, reversing text, checking words, or formatting text.",
+      "function": "Good for problems where players split their logic into functions to practise code structure.",
+      "nestedLoop": "Good for nested-loop problems, such as tables, star patterns, matrices, or comparing items in pairs.",
+      "dictionary": "Good for key-value problems, such as counting how often things appear, grouping data, or looking up by code.",
+      "math": "Good for calculation problems, such as basic formulas, divisibility, prime numbers, or number sequences."
+    },
+    "titlePlaceholder": "e.g. Give your problem a name",
+    "descPlaceholder": "Describe the problem, e.g.\nInput:\n...\n\nOutput:\n...",
+    "posterBonusPreview": "Poster bonus: {{n}} coins for each successful solver.",
+    "needTwoCases": "You need at least 2 test cases with different inputs. Otherwise printing the answer directly would pass.",
+    "testCasesTitle": "Test cases",
+    "testCasesHint": "Check the inputs and answers before posting. Edit them yourself or use \"Generate a problem automatically\".",
+    "addCase": "Add test case",
+    "caseTitle": "Test case #{{n}}",
+    "caseHint": "The input and the correct answer",
+    "removeCase": "Remove this test case",
+    "input": "Input",
+    "addLine": "Add line",
+    "lineN": "Line {{n}}",
+    "inputPlaceholder": "A value the program reads with input()",
+    "removeLine": "Remove input line",
+    "expectedOutput": "Expected output",
+    "expectedPlaceholder": "The correct output",
+    "card": {
+      "challenge": "Challenge",
+      "sourceTest": "System test",
+      "sourceAdmin": "From an admin",
+      "sourcePlayer": "From a player",
+      "accepted": "{{n}} accepted",
+      "submitted": "{{n}} submitted",
+      "coins": "Coins",
+      "closes": "Closes",
+      "posterBonus": "Poster bonus +{{n}}/submission",
+      "caseCount": "Test cases: {{n}}",
+      "caseN": "Case {{n}}",
+      "inputShort": "Input",
+      "expectedShort": "Expected",
+      "empty": "(empty)",
+      "footer": "#{{id}} • {{active}} accepted • {{done}} submitted"
+    },
+    "scope": {
+      "daily": "Daily",
+      "weekly": "Weekly"
+    },
+    "time": {
+      "noLimit": "No limit",
+      "min": "{{n}} min",
+      "hourMin": "{{h}}h {{m}}m",
+      "hour": "{{h}}h",
+      "remaining": "Time {{time}}",
+      "up": "Time up",
+      "tabUp": "(Time up)",
+      "tabTest": "(Test)"
+    },
+    "overlay": {
+      "title": "Time is up",
+      "body": "This challenge is lost and receives 0 score."
+    },
+    "running": "Running...",
+    "pickTab": "Please select a tab or accept a challenge to start coding.",
+    "codeEditor": "Code Editor",
+    "summaryDone": "Instant summary completed. Mailbox rewards generated.",
+    "testChallenge": {
+      "helloTitle": "Test Challenge 1: Hello World",
+      "adderTitle": "Test Challenge 2: Number Adder",
+      "helloDesc": "Write a Python script that prints 'Hello World'. A system test challenge: no time limit and you can submit as often as you like, so you can see how the arena works.",
+      "adderDesc": "Write a Python script that takes two inputs and prints their sum. A system test challenge: no time limit and you can submit as often as you like, so you can see how the arena works."
+    },
+    "mail": {
+      "title": "Challenge Summary: {{title}}",
+      "content": "Congratulations! You placed Rank {{rank}} in challenge '{{title}}'. Your final score is 100/100 and you received a reward of {{coins}} Code Coins (Simulation Test Mode)."
+    },
+    "console": {
+      "timeUpLost": "Time is up. This challenge is lost and cannot receive score.",
+      "timeUpZero": "Time is up. You lost this challenge and received 0 score.",
+      "timeUpNoRun": "Time is up. You cannot run tests for this challenge anymore.",
+      "submitting": "Submitting solution...",
+      "runningCases": "Running test cases...",
+      "submitted": "Submitted successfully.",
+      "tests": "Tests: {{passed}}/{{total}} passed.",
+      "finalScore": "Final score: {{score}}/100",
+      "rewardMail": "Reward mail: {{coins}} coins are waiting in your mailbox.",
+      "creatorBonus": "Creator bonus: {{coins}} coins were sent to the poster.",
+      "feedback": "Feedback: {{text}}",
+      "error": "Error: {{message}}",
+      "connFailed": "Connection failed.",
+      "runningServer": "Running Python test cases on the server...",
+      "runFailed": "Failed to run tests.",
+      "runConnFailed": "Connection failed while running tests.",
+      "runComplete": "Run complete: {{passed}}/{{total}} test cases passed.",
+      "runNote": "Your answer was checked against the test cases on the server. Fix the code and try again before you submit.",
+      "rubricPending": "Rubric pending.",
+      "aiApproved": "AI review: approved for reward.",
+      "aiNeedsFix": "AI review: needs fixes before reward.",
+      "aiUnavailable": "AI review: temporarily unavailable, fallback rubric used.",
+      "scoreLine": "Correctness {{correctness}}/50 | Efficiency {{efficiency}}/20 | Clean {{clean}}/30 | Speed {{speed}}"
+    }
+  },
+  "competitiveGenerator": {
+    "generate": "Generate a problem automatically",
+    "busy": "Generating and checking the problem…",
+    "scope": {
+      "weekly": "Special weekly problem",
+      "daily": "Special daily problem",
+      "community": "Regular problem"
+    },
+    "intro": "Generated for topic {{topic}} · {{scope}} · you can still fill it in yourself",
+    "introMulti": " · Combined topics are generated fresh each time and may take longer than a single topic",
+    "checking": "Checking the solution against the test cases. Please wait a moment (if you change topic meanwhile, the problem is still made from the original topic).",
+    "failed": "Could not generate the problem (HTTP {{status}}). Please try again.",
+    "from": "Made from topic {{topic}} · {{scope}}",
+    "cases": "Test cases ({{n}})",
+    "caseN": "Case {{n}}",
+    "input": "Input",
+    "output": "Expected output",
+    "none": "(none)",
+    "verified": "The solution passed {{n}} test cases · not posted yet",
+    "otherTopic": "This problem was made from topic {{topic}}, not the topic selected now. You can use it as it is, or generate a new one.",
+    "apply": "Use this problem in the form"
   }
 }
