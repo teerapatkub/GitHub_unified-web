@@ -1473,6 +1473,62 @@ const DEBUG_LAB_INSTRUCTION = {
     en: 'The code below has 1 bug: it runs but prints the wrong output. Find it and fix it so the output matches the example.',
 };
 const { plantBug } = require('./debugLab');
+
+// A bank problem's title and instruction lines in one language. The bank carries
+// both languages on every problem; a problem with no text in the asked language
+// shows the other one rather than a blank. The description is one block of prose
+// that the page renders as a numbered list; splitting on line breaks keeps the
+// author's own paragraphing instead of inventing steps that were never written.
+const wordBankProblem = (row, lang, withBugLine) => {
+    const wanted = lang === 'en'
+        ? { title: row.title_en || row.title_th, desc: row.desc_en || row.desc_th }
+        : { title: row.title_th || row.title_en, desc: row.desc_th || row.desc_en };
+    const lines = String(wanted.desc || '')
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean);
+    return {
+        title: wanted.title,
+        instructions: [
+            ...(withBugLine ? [DEBUG_LAB_INSTRUCTION[lang === 'en' ? 'en' : 'th']] : []),
+            ...(lines.length ? lines : [String(wanted.desc || '').trim()]),
+        ],
+    };
+};
+
+// The same task in the other language. Switching language must not work as a
+// free reroll, so the twin of a bank-drawn task is the SAME problem: same
+// starter code (and planted bug), tests, example and rewards, with only the
+// words taken in the request language. A model-generated or built-in task has no
+// problem_id to re-word, so it gets a fresh draw instead - and the caller copies
+// the existing task's rewards onto it, so it cannot be picked for more.
+const twinOfActiveTask = async (existing, lang) => {
+    if (!existing?.problem_id) return null;
+    const [rows] = await db.execute(
+        'SELECT title_th, title_en, desc_th, desc_en FROM problems WHERE problem_id = ?',
+        [existing.problem_id]
+    );
+    if (!rows[0]) return null;
+    const payload = typeof existing.ai_payload === 'object' && existing.ai_payload
+        ? existing.ai_payload
+        : (safeJsonParse(existing.ai_payload, {}) || {});
+    const worded = wordBankProblem(rows[0], lang, Boolean(payload.plantedBug));
+    return {
+        problemId: Number(existing.problem_id),
+        title: worded.title,
+        sectionLabel: existing.section_label,
+        subtitle: existing.subtitle,
+        accent: existing.accent,
+        instructions: worded.instructions,
+        example: { input: existing.example_input || '', output: existing.example_output || '' },
+        starterCode: existing.starter_code || '',
+        testCases: safeJsonParse(existing.test_cases_json, []),
+        ...(payload.plantedBug ? { plantedBug: payload.plantedBug } : {}),
+        rewardXp: Number(existing.reward_xp || 0),
+        rewardCoins: Number(existing.reward_coins || 0),
+    };
+};
+
 const drawLearningTaskFromBank = async ({ userId, mode, level, lang = 'th' }) => {
     const config = getLearningModeConfig(mode);
     // Later chapters unlock as the learner levels up, so a beginner is not
@@ -1533,32 +1589,18 @@ const drawLearningTaskFromBank = async ({ userId, mode, level, lang = 'th' }) =>
     const cases = casesOf(row);
     if (cases.length === 0) return null;
 
-    // The description is one block of prose; the page renders a numbered list.
-    // Splitting on blank lines keeps the author's own paragraphing instead of
-    // inventing steps that were never written.
-    // The bank carries both languages on every problem; a problem with no text
-    // in the asked language shows the other one rather than a blank.
-    const wanted = lang === 'en'
-        ? { title: row.title_en || row.title_th, desc: row.desc_en || row.desc_th }
-        : { title: row.title_th || row.title_en, desc: row.desc_th || row.desc_en };
-    const instructions = String(wanted.desc || '')
-        .split('\n')
-        .map((line) => line.trim())
-        .filter(Boolean);
+    const worded = wordBankProblem(row, lang, Boolean(bug));
 
     const [xpMin] = config.rewardXpRange;
     const [coinMin] = config.rewardCoinsRange;
 
     return {
         problemId: Number(row.problem_id),
-        title: wanted.title,
+        title: worded.title,
         sectionLabel: config.sectionLabel,
         subtitle: config.subtitle,
         accent: config.accent,
-        instructions: [
-            ...(bug ? [DEBUG_LAB_INSTRUCTION[lang === 'en' ? 'en' : 'th']] : []),
-            ...(instructions.length ? instructions : [String(wanted.desc || '').trim()]),
-        ],
+        instructions: worded.instructions,
         example: {
             input: String(cases[0]?.input ?? ''),
             output: String(cases[0]?.expected ?? ''),
@@ -1602,12 +1644,18 @@ const serializeLearningTask = (row) => {
     };
 };
 
-const createLearningTaskRecord = async (executor, { userId, mode, level, lang = 'th', rerollsUsed = 0 }) => {
+const createLearningTaskRecord = async (executor, { userId, mode, level, lang = 'th', rerollsUsed = 0, presetTask = null, rewardsFrom = null }) => {
     // The bank first, the model only when the bank has nothing left to give.
     // A banked problem has been run against its own reference solution; a
     // generated one has never been run by anybody.
-    const generatedTask = (await drawLearningTaskFromBank({ userId, mode, level, lang }))
+    const generatedTask = presetTask
+        || (await drawLearningTaskFromBank({ userId, mode, level, lang }))
         || await generateLearningTaskWithAI({ mode, level, lang });
+    // The other-language twin of a task that could not be re-worded: same pay.
+    if (!presetTask && rewardsFrom) {
+        generatedTask.rewardXp = Number(rewardsFrom.xp || 0);
+        generatedTask.rewardCoins = Number(rewardsFrom.coins || 0);
+    }
     const config = getLearningModeConfig(mode);
     const [insertResult] = await executor.execute(
         `INSERT INTO learning_ai_tasks
@@ -2204,8 +2252,24 @@ app.get('/api/learning/ai-task', async (req, res) => {
              WHERE user_id = ? AND mode = ? AND status = 'ACTIVE'`,
             [userId, normalizedMode]
         );
+        // A task already open in the other language: this one is its twin (see
+        // twinOfActiveTask) - same problem, same rewards, same rerolls spent.
+        const [others] = await db.execute(
+            `SELECT * FROM learning_ai_tasks
+             WHERE user_id = ? AND mode = ? AND status = 'ACTIVE' AND lang <> ?
+             ORDER BY updated_at DESC
+             LIMIT 1`,
+            [userId, normalizedMode, lang]
+        );
+        const other = others[0] || null;
         const task = await createLearningTaskRecord(db, {
-            userId, mode: normalizedMode, level, lang, rerollsUsed: Number(used[0]?.used || 0),
+            userId,
+            mode: normalizedMode,
+            level,
+            lang,
+            rerollsUsed: Math.max(Number(used[0]?.used || 0), Number(other?.rerolls_used || 0)),
+            presetTask: other ? await twinOfActiveTask(other, lang) : null,
+            rewardsFrom: other ? { xp: other.reward_xp, coins: other.reward_coins } : null,
         });
         res.json({ success: true, task, source: 'generated' });
     } catch (error) {
@@ -2273,11 +2337,13 @@ app.post('/api/learning/ai-task/reroll', async (req, res) => {
                 currentTask.task_id,
             ]
         );
-        // The same allowance applies to the learner's task in the other language.
+        // The task in the other language is now a different problem. Dropping it
+        // means switching back builds a new twin of THIS task (with the rerolls
+        // spent so far) instead of offering the one just rerolled away.
         await db.execute(
-            `UPDATE learning_ai_tasks SET rerolls_used = ?
+            `DELETE FROM learning_ai_tasks
              WHERE user_id = ? AND mode = ? AND status = 'ACTIVE' AND task_id <> ?`,
-            [nextRerollCount, userId, normalizedMode, currentTask.task_id]
+            [userId, normalizedMode, currentTask.task_id]
         );
         const [updatedRows] = await db.execute('SELECT * FROM learning_ai_tasks WHERE task_id = ?', [currentTask.task_id]);
         res.json({ success: true, task: serializeLearningTask(updatedRows[0]) });
@@ -2348,6 +2414,19 @@ app.post('/api/learning/ai-task/submit', async (req, res) => {
     try {
         await connection.beginTransaction();
 
+        // One submit at a time per learner. Two racing submits (the same task
+        // twice, or a task and its other-language twin) would otherwise each
+        // pass their own checks and each pay.
+        const [userRows] = await connection.execute(
+            'SELECT user_id, username, level, xp, virtual_currency FROM users WHERE user_id = ? LIMIT 1 FOR UPDATE',
+            [userId]
+        );
+
+        if (userRows.length === 0) {
+            await connection.rollback();
+            return res.status(404).json({ error: msg(req, 'profile.userNotFound') });
+        }
+
         // Re-read inside the transaction: another request may have completed
         // this task while Python was running.
         const [taskRows] = await connection.execute(
@@ -2364,23 +2443,26 @@ app.post('/api/learning/ai-task/submit', async (req, res) => {
 
         const task = taskRows[0];
 
+        // The claim: this statement succeeds for exactly one submit. Nothing is
+        // paid unless it changed one row.
+        const [claim] = await connection.execute(
+            `UPDATE learning_ai_tasks
+             SET status = 'COMPLETED', completed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+             WHERE task_id = ? AND user_id = ? AND mode = ? AND status = 'ACTIVE'`,
+            [taskId, userId, normalizedMode]
+        );
+        if (claim?.affectedRows !== 1) {
+            await connection.rollback();
+            return res.status(404).json({ error: msg(req, 'learning.noActiveTask') });
+        }
+        // Solving the task closes its other-language twin, so one problem is
+        // paid once however many languages it was opened in.
         await connection.execute(
             `UPDATE learning_ai_tasks
              SET status = 'COMPLETED', completed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
-             WHERE user_id = ? AND mode = ? AND status = 'ACTIVE'
-               AND (task_id = ? OR lang <> ?)`,
-            [userId, normalizedMode, taskId, task.lang]
+             WHERE user_id = ? AND mode = ? AND status = 'ACTIVE' AND lang <> ?`,
+            [userId, normalizedMode, task.lang]
         );
-
-        const [userRows] = await connection.execute(
-            'SELECT user_id, username, level, xp, virtual_currency FROM users WHERE user_id = ? LIMIT 1',
-            [userId]
-        );
-
-        if (userRows.length === 0) {
-            await connection.rollback();
-            return res.status(404).json({ error: msg(req, 'profile.userNotFound') });
-        }
 
         const user = userRows[0];
         const nextCoins = Number(user.virtual_currency || 0) + Number(task.reward_coins || 0);

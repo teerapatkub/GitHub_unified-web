@@ -306,8 +306,81 @@ test('a problem drawn from the bank is worded in the request language, with the 
     await server.call('/api/learning/ai-task/reroll', { body: { userId: server.userId, mode: 'exercise' }, lang: 'en' });
     assert.equal((await get('th')).rerollsUsed, 2);
     await server.call('/api/learning/ai-task/reroll', { body: { userId: server.userId, mode: 'exercise' }, lang: 'th' });
+    // The reroll dropped the stale English twin; switching back builds a new
+    // one that carries the three rerolls already spent.
+    assert.equal((await get('en')).rerollsUsed, 3);
     const refused = await server.call('/api/learning/ai-task/reroll', { body: { userId: server.userId, mode: 'exercise' }, lang: 'en' });
     assert.equal(refused.status, 400, 'three rerolls in total, in any language');
+  });
+
+  // The twin is the same problem and the same pay, and a task is paid once
+  // however many languages it was opened in or how many submits race.
+  await t.test('the other-language twin is the same problem and pays once', async (st) => {
+    await db.query('UPDATE users SET level = 50, xp = $2, virtual_currency = 0 WHERE user_id = $1', [server.userId, require('../levels').xpForLevel(50)]);
+    const wallet = async () => {
+      const { rows: [u] } = await db.query('SELECT xp, virtual_currency FROM users WHERE user_id = $1', [server.userId]);
+      return { xp: Number(u.xp), coins: Number(u.virtual_currency) };
+    };
+    const rows = async () => (await db.query(
+      "SELECT task_id, lang, status, problem_id, reward_xp, reward_coins, rerolls_used FROM learning_ai_tasks WHERE user_id = $1 AND mode = 'exercise' ORDER BY lang", [server.userId])).rows;
+    const solve = async (taskId, problemId) => {
+      const { rows: [p] } = await db.query('SELECT solution_code FROM problems WHERE problem_id = $1', [problemId]);
+      return server.call('/api/learning/ai-task/submit', { body: { userId: server.userId, taskId, mode: 'exercise', code: p.solution_code }, lang: 'en' });
+    };
+    const freshTwins = async () => {
+      await db.query('DELETE FROM learning_ai_tasks WHERE user_id = $1', [server.userId]);
+      for (const lang of ['th', 'en']) {
+        const res = await server.call(`/api/learning/ai-task?userId=${server.userId}&mode=exercise`, { method: 'GET', lang });
+        assert.equal(res.status, 200, JSON.stringify(res.body));
+      }
+      const [en, th] = await rows();
+      assert.deepEqual([en.lang, th.lang], ['en', 'th']);
+      return { th, en };
+    };
+    const paid = (before, after) => ({ xp: after.xp - before.xp, coins: after.coins - before.coins });
+    // What one payment is: the task's reward, plus any achievement it unlocked
+    // (the first solve of a new account pays those too).
+    const due = (row, body) => ({
+      xp: Number(row.reward_xp),
+      coins: Number(row.reward_coins) + (body.new_achievements || []).reduce((sum, a) => sum + Number(a.reward || 0), 0),
+    });
+
+    await st.test('same problem, same pay, same rerolls', async () => {
+      const { th, en } = await freshTwins();
+      assert.equal(en.problem_id, th.problem_id);
+      assert.equal(en.reward_xp, th.reward_xp);
+      assert.equal(en.reward_coins, th.reward_coins);
+      assert.equal(en.rerolls_used, th.rerolls_used);
+    });
+
+    await st.test('solving one closes the other and the second submit pays nothing', async () => {
+      const { th, en } = await freshTwins();
+      const before = await wallet();
+      const first = await solve(en.task_id, en.problem_id);
+      assert.equal(first.status, 200, JSON.stringify(first.body));
+      assert.deepEqual(paid(before, await wallet()), due(en, first.body));
+      assert.deepEqual((await rows()).map(r => r.status), ['COMPLETED', 'COMPLETED']);
+      const afterFirst = await wallet();
+      const second = await solve(th.task_id, th.problem_id);
+      assert.ok([404, 409].includes(second.status), `status ${second.status}`);
+      assert.deepEqual(await wallet(), afterFirst);
+    });
+
+    await st.test('racing a task and its twin pays once', async () => {
+      const { th, en } = await freshTwins();
+      const before = await wallet();
+      const results = await Promise.all([solve(en.task_id, en.problem_id), solve(th.task_id, th.problem_id)]);
+      assert.deepEqual(results.map(r => r.status).sort(), [200, 404]);
+      assert.deepEqual(paid(before, await wallet()), due(en, results.find(x => x.status === 200).body));
+    });
+
+    await st.test('submitting the same task twice at once pays once', async () => {
+      const { th } = await freshTwins();
+      const before = await wallet();
+      const results = await Promise.all([solve(th.task_id, th.problem_id), solve(th.task_id, th.problem_id)]);
+      assert.deepEqual(results.map(r => r.status).sort(), [200, 404]);
+      assert.deepEqual(paid(before, await wallet()), due(th, results.find(x => x.status === 200).body));
+    });
   });
 
   await t.test('a reroll follows the language of the reroll request', async () => {
