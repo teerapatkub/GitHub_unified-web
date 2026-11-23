@@ -72,7 +72,7 @@ export default function AppearancePage({ onUserRefresh }) {
   const navigate = useNavigate();
   const { t, i18n } = useTranslation();
   const lang = i18n.language === 'en' ? 'en' : 'th';
-  const a = (key, fallback, options) => t(`appearance.${key}`, { defaultValue: fallback, ...options });
+  const a = (key, options) => t(`appearance.${key}`, options);
   const { registerTheme, setTheme } = useTheme();
   const storedUser = useMemo(readStoredUser, []);
   const userId = Number(storedUser?.user_id || 0);
@@ -89,7 +89,7 @@ export default function AppearancePage({ onUserRefresh }) {
 
   const load = useCallback(async () => {
     if (!userId || storedUser?.isGuest) {
-      setError(a('signIn', 'เข้าสู่ระบบก่อนเพื่อแต่งโปรไฟล์'));
+      setError(a('signIn'));
       setLoading(false);
       return;
     }
@@ -122,7 +122,7 @@ export default function AppearancePage({ onUserRefresh }) {
       setSaved(current);
       setDraft(current);
     } catch {
-      setError(a('loadFailed', 'โหลดของตกแต่งไม่สำเร็จ ลองใหม่อีกครั้ง'));
+      setError(a('loadFailed'));
     } finally {
       setLoading(false);
     }
@@ -141,7 +141,7 @@ export default function AppearancePage({ onUserRefresh }) {
   if (loading) {
     return (
       <div className="min-h-screen bg-pysim-surface px-4 py-8">
-        <SkeletonLoading variant="profile" label={a('loading', 'กำลังโหลดตู้ของตกแต่ง...')} className="mx-auto max-w-6xl" />
+        <SkeletonLoading variant="profile" label={a('loading')} className="mx-auto max-w-6xl" />
       </div>
     );
   }
@@ -149,9 +149,9 @@ export default function AppearancePage({ onUserRefresh }) {
     return (
       <div className="min-h-screen bg-pysim-surface px-4 py-16">
         <div className="mx-auto max-w-md rounded-xl bg-white p-8 text-center whisper-shadow">
-          <p className="text-sm font-bold text-red-600">{error || a('loadFailed', 'โหลดของตกแต่งไม่สำเร็จ ลองใหม่อีกครั้ง')}</p>
+          <p className="text-sm font-bold text-red-600">{error || a('loadFailed')}</p>
           <button type="button" onClick={() => navigate('/profile')} className="mt-5 rounded-lg python-gradient px-6 py-2.5 text-sm font-bold text-white">
-            {a('backToProfile', 'กลับหน้าโปรไฟล์')}
+            {a('backToProfile')}
           </button>
         </div>
       </div>
@@ -204,21 +204,21 @@ export default function AppearancePage({ onUserRefresh }) {
       }
     }
     setSaving(false);
-    if (failed.length) toast(a('saveFailed', 'บันทึกบางส่วนไม่สำเร็จ: {{list}}', { list: failed.join(', ') }));
-    else toast(a('saved', 'บันทึกการแต่งโปรไฟล์แล้ว'));
+    if (failed.length) toast(a('saveFailed', { list: failed.join(', ') }));
+    else toast(a('saved'));
     onUserRefresh?.();
     await load();
   };
 
   const tabs = [
-    { id: 'THEME', icon: <Palette size={16} />, label: a('tab.theme', 'ธีม'), count: byType.THEME.length },
-    { id: 'PROFILE_PICTURE', icon: <ImageIcon size={16} />, label: a('tab.picture', 'รูปโปรไฟล์'), count: pictures.length },
-    { id: 'PROFILE_FRAME', icon: <span className="inline-block h-3.5 w-3.5 rounded-full border-2 border-current" aria-hidden="true" />, label: a('tab.frame', 'กรอบโปรไฟล์'), count: byType.PROFILE_FRAME.length },
-    { id: 'MOUSE_EFFECT', icon: <MousePointerClick size={16} />, label: a('tab.effect', 'เอฟเฟกต์คลิก'), count: byType.MOUSE_EFFECT.length },
+    { id: 'THEME', icon: <Palette size={16} />, label: a('tab.theme'), count: byType.THEME.length },
+    { id: 'PROFILE_PICTURE', icon: <ImageIcon size={16} />, label: a('tab.picture'), count: pictures.length },
+    { id: 'PROFILE_FRAME', icon: <span className="inline-block h-3.5 w-3.5 rounded-full border-2 border-current" aria-hidden="true" />, label: a('tab.frame'), count: byType.PROFILE_FRAME.length },
+    { id: 'MOUSE_EFFECT', icon: <MousePointerClick size={16} />, label: a('tab.effect'), count: byType.MOUSE_EFFECT.length },
   ];
 
   const noneTile = (slot, label) => (
-    <Tile inUseLabel={a('inUse', 'ใช้อยู่')} selected={draft[slot] === null} isSaved={saved[slot] === null} onClick={() => pick(slot, null)} label={label} wide={slot === 'THEME'}>
+    <Tile inUseLabel={a('inUse')} selected={draft[slot] === null} isSaved={saved[slot] === null} onClick={() => pick(slot, null)} label={label} wide={slot === 'THEME'}>
       <Ban size={28} className="text-pysim-outline" />
     </Tile>
   );
@@ -227,7 +227,7 @@ export default function AppearancePage({ onUserRefresh }) {
     <button type="button" onClick={() => navigate('/shop')}
       className="flex min-h-[8rem] flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-pysim-outline/25 p-4 text-center text-xs font-bold text-pysim-on-surface-variant transition-colors hover:border-pysim-primary/50 hover:text-pysim-primary">
       <ShoppingBag size={22} />
-      {a('getMore', 'หาเพิ่มในร้านค้า')}
+      {a('getMore')}
     </button>
   );
 
@@ -242,13 +242,13 @@ export default function AppearancePage({ onUserRefresh }) {
         <div className="mb-6 rounded-2xl bg-white/90 p-5 whisper-shadow backdrop-blur-sm">
           <button type="button" onClick={() => navigate('/profile')}
             className="mb-3 inline-flex items-center gap-2 text-sm font-bold text-pysim-on-surface-variant hover:text-pysim-on-surface">
-            <ArrowLeft size={16} /> {a('backToProfile', 'กลับหน้าโปรไฟล์')}
+            <ArrowLeft size={16} /> {a('backToProfile')}
           </button>
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg python-gradient"><Sparkles size={20} className="text-white" /></div>
             <div>
-              <h1 className="text-3xl font-black text-pysim-on-surface">{a('title', 'แต่งโปรไฟล์')}</h1>
-              <p className="text-sm text-pysim-on-surface-variant">{a('subtitle', 'เลือกจากของที่คุณมี ดูตัวอย่างก่อน แล้วค่อยกดบันทึก')}</p>
+              <h1 className="text-3xl font-black text-pysim-on-surface">{a('title')}</h1>
+              <p className="text-sm text-pysim-on-surface-variant">{a('subtitle')}</p>
             </div>
           </div>
         </div>
@@ -257,7 +257,7 @@ export default function AppearancePage({ onUserRefresh }) {
           {/* ---------- live preview (first on phones) ---------- */}
           <aside className="min-w-0 lg:order-2">
             <div className="rounded-2xl bg-white/90 p-4 whisper-shadow backdrop-blur-sm lg:sticky lg:top-28">
-              <p className="mb-2 text-xs font-black uppercase tracking-widest text-pysim-outline">{a('preview', 'ตัวอย่าง')}</p>
+              <p className="mb-2 text-xs font-black uppercase tracking-widest text-pysim-outline">{a('preview')}</p>
               <div
                 ref={previewRef}
                 data-profile-appearance
@@ -284,7 +284,7 @@ export default function AppearancePage({ onUserRefresh }) {
                   <div className="rounded-xl bg-white/85 px-4 py-2 text-center backdrop-blur-sm">
                     <p className="text-lg font-black" style={{ color: palette?.text || '#0f172a' }}>{user.username}</p>
                     <p className="text-xs font-bold" style={{ color: palette?.accent || '#2563eb' }}>
-                      {a('level', 'เลเวล {{level}}', { level: progression?.level ?? user.level ?? 1 })}
+                      {a('level', { level: progression?.level ?? user.level ?? 1 })}
                     </p>
                   </div>
                 </div>
@@ -292,22 +292,22 @@ export default function AppearancePage({ onUserRefresh }) {
               <div className="mt-3 flex flex-wrap gap-2">
                 {clickFx && (
                   <span className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-pysim-on-surface-variant whisper-shadow">
-                    <MousePointerClick size={14} /> {a('clickToTry', 'คลิกที่ตัวอย่างเพื่อลองเอฟเฟกต์')}
+                    <MousePointerClick size={14} /> {a('clickToTry')}
                   </span>
                 )}
                 {chosen.THEME && themeHasScene(themeText) && (
                   <button type="button" onClick={() => previewThemeScene(themeText)}
                     className="inline-flex items-center gap-1.5 rounded-lg border border-pysim-primary/30 bg-white px-3 py-1.5 text-xs font-bold text-pysim-primary whisper-shadow hover:bg-pysim-primary/10">
-                    <Play size={14} /> {a('playScene', 'ดูฉากเคลื่อนไหวของธีม')}
+                    <Play size={14} /> {a('playScene')}
                   </button>
                 )}
               </div>
               <dl className="mt-4 space-y-1.5 rounded-xl bg-pysim-surface-low p-4 text-sm">
                 {[
-                  ['THEME', a('tab.theme', 'ธีม'), shownName(chosen.THEME) || a('defaultTheme', 'ธีมเริ่มต้น')],
-                  ['PROFILE_PICTURE', a('tab.picture', 'รูปโปรไฟล์'), shownLabel(chosen.PROFILE_PICTURE) || '-'],
-                  ['PROFILE_FRAME', a('tab.frame', 'กรอบโปรไฟล์'), shownName(chosen.PROFILE_FRAME) || a('none', 'ไม่ใช้')],
-                  ['MOUSE_EFFECT', a('tab.effect', 'เอฟเฟกต์คลิก'), shownName(chosen.MOUSE_EFFECT) || a('none', 'ไม่ใช้')],
+                  ['THEME', a('tab.theme'), shownName(chosen.THEME) || a('defaultTheme')],
+                  ['PROFILE_PICTURE', a('tab.picture'), shownLabel(chosen.PROFILE_PICTURE) || '-'],
+                  ['PROFILE_FRAME', a('tab.frame'), shownName(chosen.PROFILE_FRAME) || a('none')],
+                  ['MOUSE_EFFECT', a('tab.effect'), shownName(chosen.MOUSE_EFFECT) || a('none')],
                 ].map(([slot, label, value]) => (
                   <div key={slot} className="flex justify-between gap-3">
                     <dt className="text-pysim-on-surface-variant">{label}</dt>
@@ -320,7 +320,7 @@ export default function AppearancePage({ onUserRefresh }) {
 
           {/* ---------- wardrobe ---------- */}
           <section className="min-w-0 lg:order-1">
-            <div role="tablist" aria-label={a('title', 'แต่งโปรไฟล์')} className="mb-4 flex gap-1 overflow-x-auto rounded-xl bg-white p-1 whisper-shadow">
+            <div role="tablist" aria-label={a('title')} className="mb-4 flex gap-1 overflow-x-auto rounded-xl bg-white p-1 whisper-shadow">
               {tabs.map((item) => (
                 <button key={item.id} type="button" role="tab" aria-selected={tab === item.id} onClick={() => setTab(item.id)}
                   className={`inline-flex shrink-0 items-center gap-2 rounded-lg px-4 py-2 text-sm font-bold transition-colors ${tab === item.id ? 'bg-pysim-primary text-white' : 'text-pysim-on-surface-variant hover:bg-pysim-surface-low'}`}>
@@ -332,9 +332,9 @@ export default function AppearancePage({ onUserRefresh }) {
 
             {tab === 'THEME' && (
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                {noneTile('THEME', a('defaultTheme', 'ธีมเริ่มต้น'))}
+                {noneTile('THEME', a('defaultTheme'))}
                 {byType.THEME.map((item) => (
-                  <Tile inUseLabel={a('inUse', 'ใช้อยู่')} key={item.itemId} wide selected={draft.THEME === item.itemId} isSaved={saved.THEME === item.itemId}
+                  <Tile inUseLabel={a('inUse')} key={item.itemId} wide selected={draft.THEME === item.itemId} isSaved={saved.THEME === item.itemId}
                     onClick={() => pick('THEME', item.itemId)} label={shownName(item)}>
                     <img src={assetUrl(item.assetUrl || item.previewImage)} alt="" className="absolute inset-0 h-full w-full object-cover" />
                   </Tile>
@@ -346,7 +346,7 @@ export default function AppearancePage({ onUserRefresh }) {
             {tab === 'PROFILE_PICTURE' && (
               <div className="grid grid-cols-3 gap-3 sm:grid-cols-4">
                 {pictures.map((opt) => (
-                  <Tile inUseLabel={a('inUse', 'ใช้อยู่')} key={pictureKey(opt)} selected={draft.PROFILE_PICTURE === pictureKey(opt)} isSaved={saved.PROFILE_PICTURE === pictureKey(opt)}
+                  <Tile inUseLabel={a('inUse')} key={pictureKey(opt)} selected={draft.PROFILE_PICTURE === pictureKey(opt)} isSaved={saved.PROFILE_PICTURE === pictureKey(opt)}
                     onClick={() => pick('PROFILE_PICTURE', pictureKey(opt))} label={shownLabel(opt)}>
                     <img src={assetUrl(opt.url)} alt="" referrerPolicy="no-referrer" className="h-3/4 w-3/4 rounded-full bg-white object-cover" />
                   </Tile>
@@ -357,9 +357,9 @@ export default function AppearancePage({ onUserRefresh }) {
 
             {tab === 'PROFILE_FRAME' && (
               <div className="grid grid-cols-3 gap-3 sm:grid-cols-4">
-                {noneTile('PROFILE_FRAME', a('noFrame', 'ไม่ใส่กรอบ'))}
+                {noneTile('PROFILE_FRAME', a('noFrame'))}
                 {byType.PROFILE_FRAME.map((item) => (
-                  <Tile inUseLabel={a('inUse', 'ใช้อยู่')} key={item.itemId} selected={draft.PROFILE_FRAME === item.itemId} isSaved={saved.PROFILE_FRAME === item.itemId}
+                  <Tile inUseLabel={a('inUse')} key={item.itemId} selected={draft.PROFILE_FRAME === item.itemId} isSaved={saved.PROFILE_FRAME === item.itemId}
                     onClick={() => pick('PROFILE_FRAME', item.itemId)} label={shownName(item)}>
                     {avatarUrl && <img src={avatarUrl} alt="" referrerPolicy="no-referrer" className="absolute inset-[22%] h-[56%] w-[56%] rounded-full object-cover opacity-80" />}
                     <img src={assetUrl(item.assetUrl || item.previewImage)} alt="" className="relative h-[88%] w-[88%]" />
@@ -371,9 +371,9 @@ export default function AppearancePage({ onUserRefresh }) {
 
             {tab === 'MOUSE_EFFECT' && (
               <div className="grid grid-cols-3 gap-3 sm:grid-cols-4">
-                {noneTile('MOUSE_EFFECT', a('noEffect', 'ไม่ใช้เอฟเฟกต์'))}
+                {noneTile('MOUSE_EFFECT', a('noEffect'))}
                 {byType.MOUSE_EFFECT.map((item) => (
-                  <Tile inUseLabel={a('inUse', 'ใช้อยู่')} key={item.itemId} selected={draft.MOUSE_EFFECT === item.itemId} isSaved={saved.MOUSE_EFFECT === item.itemId}
+                  <Tile inUseLabel={a('inUse')} key={item.itemId} selected={draft.MOUSE_EFFECT === item.itemId} isSaved={saved.MOUSE_EFFECT === item.itemId}
                     onClick={() => {
                       pick('MOUSE_EFFECT', item.itemId);
                       // Show it straight away, from the middle of the preview.
@@ -396,15 +396,15 @@ export default function AppearancePage({ onUserRefresh }) {
       {changed.length > 0 && (
         <div className="fixed inset-x-0 bottom-0 z-40 px-4 pb-4">
           <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-3 rounded-2xl bg-slate-900 px-5 py-3 text-white shadow-2xl">
-            <p className="text-sm font-bold">{a('unsaved', 'มีการเปลี่ยนแปลงที่ยังไม่บันทึก ({{count}})', { count: changed.length })}</p>
+            <p className="text-sm font-bold">{a('unsaved', { count: changed.length })}</p>
             <div className="flex gap-2">
               <button type="button" onClick={() => setDraft(saved)} disabled={saving}
                 className="rounded-lg px-4 py-2 text-sm font-bold text-slate-200 hover:bg-white/10 disabled:opacity-50">
-                {a('reset', 'ยกเลิก')}
+                {a('reset')}
               </button>
               <button type="button" onClick={save} disabled={saving}
                 className="rounded-lg bg-emerald-500 px-5 py-2 text-sm font-black text-white hover:bg-emerald-400 disabled:opacity-60">
-                {saving ? a('saving', 'กำลังบันทึก...') : a('save', 'บันทึก')}
+                {saving ? a('saving') : a('save')}
               </button>
             </div>
           </div>

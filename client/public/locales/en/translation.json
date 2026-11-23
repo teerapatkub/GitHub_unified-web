@@ -275,6 +275,11 @@
     "refresh": "Refresh",
     "loading": "Loading the leaderboard...",
     "loadFailed": "Could not load the leaderboard. Please try again.",
+    "errors": {
+      "network": "Could not reach the leaderboard. Check your connection and try again.",
+      "unauthorized": "Please sign in again to see the leaderboard.",
+      "invalid": "The leaderboard data is not valid. Please try again."
+    },
     "topThree": "Top three",
     "topPlayers": "Top players",
     "nextRanks": "Next ranks",

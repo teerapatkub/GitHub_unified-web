@@ -4,6 +4,7 @@ import { Trophy, ArrowLeft, RefreshCw, Crown, Medal, ChevronRight } from 'lucide
 import { assetUrl } from '../config/api.js';
 import { displayCoins } from '../utils/coins.js';
 import { loadLeaderboard } from './leaderboard-data.js';
+import { authMessage } from '../auth/session.js';
 import SkeletonLoading from '../components/ui/Skeleton.jsx';
 import { useTranslation } from 'react-i18next';
 
@@ -147,10 +148,10 @@ export default function LeaderboardPage({ user }) {
         })
         .catch((loadError) => {
             if (request !== requestId.current) return;
-            setError(loadError.message || lb('loadFailed'));
+            setError(loadError.message || 'i18n:leaderboard.loadFailed');
             setLoading(false);
         });
-    }, [lb]);
+    }, []);
 
     useEffect(() => { fetchRows(boardKey); }, [boardKey, fetchRows]);
 
@@ -230,7 +231,7 @@ export default function LeaderboardPage({ user }) {
                 )}
 
                 {!loading && error && (
-                    <div className="bg-white rounded-xl whisper-shadow p-10 text-center text-sm text-rose-600">{error}</div>
+                    <div className="bg-white rounded-xl whisper-shadow p-10 text-center text-sm text-rose-600">{authMessage(t, error)}</div>
                 )}
 
                 {!loading && !error && rows.length === 0 && (

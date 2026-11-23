@@ -3,13 +3,10 @@
 export const PENDING_FILES = [
   'components/SettingsModal.jsx',
   'components/learning/ProgressCelebration.jsx',
-  'components/shop/CosmeticTryButton.jsx',
-  'components/shop/PurchaseConfirmDialog.jsx',
   'components/ui/Skeleton.jsx',
   'fx/ambientScenes.js',
   'fx/clickBursts.js',
   'main.jsx',
-  'pages/AppearancePage.jsx',
   'pages/Arcade/ArcadeBattleRoyale.jsx',
   'pages/Arcade/bot/botAI.js',
   'pages/Arcade/bot/botManager.js',
@@ -19,9 +16,6 @@ export const PENDING_FILES = [
   'pages/Arcade/hooks/useRoundJudging.js',
   'pages/Arcade/widgets/BattleRoyaleGameplayView.jsx',
   'pages/Arcade/widgets/PublicRoomBrowser.jsx',
-  'pages/ProfilePage.jsx',
-  'pages/ShopPage.jsx',
-  'pages/leaderboard-data.js',
   'themes/themes.js',
   'utils/gameModeAccess.js',
 ];

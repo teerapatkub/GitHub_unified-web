@@ -113,10 +113,10 @@ export default function ShopPage() {
     }, []);
 
     const categories = [
-        { id: 'all', name: t('shop.categories.all', 'ทั้งหมด') },
-        { id: 'themes', name: t('shop.categories.themes', 'ธีม') },
-        { id: 'avatars', name: t('shop.categories.avatars', 'อวาตาร์') },
-        { id: 'effects', name: t('shop.categories.effects', 'เอฟเฟกต์') },
+        { id: 'all', name: t('shop.categories.all') },
+        { id: 'themes', name: t('shop.categories.themes') },
+        { id: 'avatars', name: t('shop.categories.avatars') },
+        { id: 'effects', name: t('shop.categories.effects') },
     ];
 
     const rarityColors = {
@@ -192,7 +192,7 @@ export default function ShopPage() {
                 fetch(setsUrl),
             ]);
 
-            if (!itemsRes.ok) throw new Error(t('shop.loadFailed', 'โหลดสินค้าไม่สำเร็จ'));
+            if (!itemsRes.ok) throw new Error(t('shop.loadFailed'));
             const shopItems = await itemsRes.json();
             const inventoryItems = inventoryRes && inventoryRes.ok ? await inventoryRes.json() : [];
             const ownedIds = new Set((Array.isArray(inventoryItems) ? inventoryItems : []).map((item) => Number(item.item_id)));
@@ -223,7 +223,7 @@ export default function ShopPage() {
                 registerThemeRef.current(createShopTheme(equippedTheme));
             }
         } catch (err) {
-            setError(err.message || t('shop.loadFailed', 'โหลดสินค้าไม่สำเร็จ'));
+            setError(err.message || t('shop.loadFailed'));
             setItems([]);
         } finally {
             setLoading(false);
@@ -254,16 +254,16 @@ export default function ShopPage() {
         .filter((set) => ownership === 'all' || !set.fully_owned)
         .sort((a, b) => Number(a.fully_owned) - Number(b.fully_owned));
     const ownershipTabs = [
-        { id: 'all', label: t('shop.ownership.all', 'ทั้งหมด') },
-        { id: 'missing', label: t('shop.ownership.missing', 'ยังไม่มี') },
-        { id: 'owned', label: t('shop.ownership.owned', 'มีแล้ว') },
+        { id: 'all', label: t('shop.ownership.all') },
+        { id: 'missing', label: t('shop.ownership.missing') },
+        { id: 'owned', label: t('shop.ownership.owned') },
     ];
 
     const handleBuy = async (item) => {
         if (purchaseBusyRef.current) return;
         const user = JSON.parse(localStorage.getItem('user') || 'null');
         if (!user?.user_id || user?.isGuest) {
-            toast(t('shop.signInToBuy', 'กรุณาเข้าสู่ระบบก่อนซื้อสินค้า'));
+            toast(t('shop.signInToBuy'));
             return;
         }
 
@@ -277,7 +277,7 @@ export default function ShopPage() {
             });
             const data = await res.json();
             if (!res.ok || data.success !== true) {
-                toast(friendlyError(data.error, t('shop.buyFailed', 'ซื้อสินค้าไม่สำเร็จ'), lang));
+                toast(friendlyError(data.error, t('shop.buyFailed'), lang));
                 return;
             }
 
@@ -305,7 +305,7 @@ export default function ShopPage() {
                 icon: item.icon.type === 'text' ? item.icon.value : '',
             });
         } catch {
-            toast(t('shop.connectionFailed', 'เชื่อมต่อร้านค้าไม่สำเร็จ'));
+            toast(t('shop.connectionFailed'));
         } finally {
             purchaseBusyRef.current = false;
             setBuyingItemId(null);
@@ -316,7 +316,7 @@ export default function ShopPage() {
         if (purchaseBusyRef.current) return;
         const user = JSON.parse(localStorage.getItem('user') || 'null');
         if (!user?.user_id || user?.isGuest) {
-            toast(t('shop.signInToBuy', 'กรุณาเข้าสู่ระบบก่อนซื้อสินค้า'));
+            toast(t('shop.signInToBuy'));
             return;
         }
 
@@ -330,7 +330,7 @@ export default function ShopPage() {
             });
             const data = await res.json();
             if (!res.ok || data.success !== true) {
-                toast(friendlyError(data.error, t('shop.buySetFailed', 'ซื้อเซ็ตไม่สำเร็จ'), lang));
+                toast(friendlyError(data.error, t('shop.buySetFailed'), lang));
                 return;
             }
 
@@ -352,7 +352,7 @@ export default function ShopPage() {
                 image: set.items.find((item) => item.asset_url)?.asset_url || '',
             });
         } catch {
-            toast(t('shop.connectionFailed', 'เชื่อมต่อร้านค้าไม่สำเร็จ'));
+            toast(t('shop.connectionFailed'));
         } finally {
             purchaseBusyRef.current = false;
             setBuyingSet('');
@@ -365,14 +365,14 @@ export default function ShopPage() {
         try {
             const result = await applyCosmetic({ type: item.type, item, registerTheme, setTheme });
             if (!result.ok) {
-                if (result.error !== 'signin') toast(friendlyError(result.error, t('shop.equipFailed', 'สวมใส่ไม่สำเร็จ ลองอีกครั้ง'), lang));
+                if (result.error !== 'signin') toast(friendlyError(result.error, t('shop.equipFailed'), lang));
                 return;
             }
             setEquippedItems((current) => (item.type === 'PROFILE_PICTURE'
                 ? { ...current, PICTURE_URL: result.user?.avatar?.url || item.assetUrl }
                 : { ...current, [itemSlot(item.type)]: item.itemId }));
         } catch {
-            toast(t('shop.equipFailed', 'สวมใส่ไม่สำเร็จ ลองอีกครั้ง'));
+            toast(t('shop.equipFailed'));
         }
     };
 
@@ -381,7 +381,7 @@ export default function ShopPage() {
             const result = await applyCosmetic({ type: item.type, item: null, registerTheme, setTheme });
             if (result.ok) setEquippedItems((current) => ({ ...current, [itemSlot(item.type)]: null }));
         } catch {
-            toast(t('shop.unequipFailed', 'ถอดออกไม่สำเร็จ ลองอีกครั้ง'));
+            toast(t('shop.unequipFailed'));
         }
     };
 
@@ -398,13 +398,13 @@ export default function ShopPage() {
                         <div className="w-10 h-10 python-gradient rounded-lg flex items-center justify-center">
                             <ShoppingBag size={20} className="text-white" />
                         </div>
-                        <h1 className="text-4xl font-black text-pysim-on-surface tracking-tight">{t('shop.title', 'Theme Store')}</h1>
+                        <h1 className="text-4xl font-black text-pysim-on-surface tracking-tight">{t('shop.title')}</h1>
                     </div>
                     <div className="ml-[52px] flex flex-wrap items-center justify-between gap-3">
-                        <p className="text-pysim-on-surface-variant">{t('shop.subtitle', 'ปรับแต่งประสบการณ์ของคุณ')}</p>
+                        <p className="text-pysim-on-surface-variant">{t('shop.subtitle')}</p>
                         <button type="button" onClick={() => navigate('/profile/appearance')}
                             className="inline-flex items-center gap-2 rounded-lg border border-pysim-primary/30 bg-white px-4 py-2 text-sm font-bold text-pysim-primary whisper-shadow transition-colors hover:bg-pysim-primary/10">
-                            <Palette size={16} /> {t('shop.openWardrobe', 'แต่งโปรไฟล์ด้วยของที่มี')}
+                            <Palette size={16} /> {t('shop.openWardrobe')}
                         </button>
                     </div>
                 </div>
@@ -425,14 +425,14 @@ export default function ShopPage() {
                     <div className="order-first flex-1 md:order-none md:ml-auto md:max-w-xs">
                         <div className="relative">
                             <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-pysim-outline" />
-                            <input type="search" aria-label={t('shop.searchLabel', 'ค้นหาสินค้าในร้าน')} placeholder={t('shop.search', 'ค้นหา...')}
+                            <input type="search" aria-label={t('shop.searchLabel')} placeholder={t('shop.search')}
                                 className="w-full bg-white pl-10 pr-4 py-2.5 rounded-lg text-sm text-pysim-on-surface focus:outline-none focus:ring-2 focus:ring-pysim-primary/20 whisper-shadow placeholder-pysim-outline"
                                 value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
                         </div>
                     </div>
                 </div>
 
-                <div role="tablist" aria-label={t('shop.ownership.label', 'แสดงตามการเป็นเจ้าของ')} className={`-mt-4 mb-8 inline-flex rounded-xl bg-white p-1 whisper-shadow transition-all duration-700 delay-100 ${mounted ? 'opacity-100' : 'opacity-0'}`}>
+                <div role="tablist" aria-label={t('shop.ownership.label')} className={`-mt-4 mb-8 inline-flex rounded-xl bg-white p-1 whisper-shadow transition-all duration-700 delay-100 ${mounted ? 'opacity-100' : 'opacity-0'}`}>
                     {ownershipTabs.map((tab) => (
                         <button key={tab.id} type="button" role="tab" aria-selected={ownership === tab.id}
                             onClick={() => setOwnership(tab.id)}
@@ -452,8 +452,8 @@ export default function ShopPage() {
                 {!loading && visibleSets.length > 0 && selectedCategory === 'all' && !searchTerm && (
                     <div className={`mb-12 transition-all duration-700 delay-150 ${mounted ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`}>
                         <div className="on-art flex w-fit flex-wrap items-baseline gap-x-3 mb-4">
-                            <h2 className="text-2xl font-black text-pysim-on-surface">{t('shop.setsTitle', 'เซ็ตธีม')}</h2>
-                            <p className="text-sm text-pysim-on-surface-variant">{t('shop.setsSubtitle', 'ซื้อยกเซ็ตถูกกว่าเลือกทีละชิ้น')}</p>
+                            <h2 className="text-2xl font-black text-pysim-on-surface">{t('shop.setsTitle')}</h2>
+                            <p className="text-sm text-pysim-on-surface-variant">{t('shop.setsSubtitle')}</p>
                         </div>
 
                         {/* A swipe row on a phone: nine set cards stacked made the shop
@@ -470,18 +470,18 @@ export default function ShopPage() {
                                             </div>
                                             {set.fully_owned ? (
                                                 <span className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-pysim-success-strong px-3 py-1.5 text-xs font-black text-white">
-                                                    <CheckCircle size={14} /> {t('shop.setComplete', 'มีครบแล้ว')}
+                                                    <CheckCircle size={14} /> {t('shop.setComplete')}
                                                 </span>
                                             ) : (
                                                 <div className="flex shrink-0 flex-col items-end gap-1.5">
                                                     {set.savings > 0 && (
                                                         <span className="rounded-lg bg-pysim-primary/10 px-3 py-1.5 text-xs font-black text-pysim-primary">
-                                                            {t('shop.save', 'ประหยัด')} {coins(set.savings)}
+                                                            {t('shop.save')} {coins(set.savings)}
                                                         </span>
                                                     )}
                                                     {set.owned_count > 0 && (
                                                         <span className="rounded-lg bg-emerald-50 px-2.5 py-1 text-label font-bold text-emerald-700">
-                                                            {t('shop.ownedOf', { owned: set.owned_count, total: set.items.length, defaultValue: 'มีแล้ว {{owned}}/{{total}} ชิ้น' })}
+                                                            {t('shop.ownedOf', { owned: set.owned_count, total: set.items.length })}
                                                         </span>
                                                     )}
                                                 </div>
@@ -507,13 +507,13 @@ export default function ShopPage() {
                                                     )}
                                                     {item.owned && (
                                                         <span className="absolute inset-x-0 bottom-0 bg-pysim-success-strong py-0.5 text-xs font-bold text-white">
-                                                            {t('shop.owned', 'มีแล้ว')}
+                                                            {t('shop.owned')}
                                                         </span>
                                                     )}
                                                 </div>
                                                 <p className="mt-2 text-xs font-bold text-pysim-on-surface leading-tight">{shownName(item)}</p>
                                                 <p className={`text-label ${item.owned ? 'font-bold text-emerald-700' : 'text-pysim-outline'}`}>
-                                                    {item.owned ? t('shop.owned', 'มีแล้ว') : `${coins(item.price)} ${t('shop.coins', 'เหรียญ')}`}
+                                                    {item.owned ? t('shop.owned') : `${coins(item.price)} ${t('shop.coins')}`}
                                                 </p>
                                                 <CosmeticTryButton type={item.type} effects={item.preview_data}
                                                     themeText={`${item.name} ${item.asset_url || ''}`} className="mt-1.5" />
@@ -524,14 +524,14 @@ export default function ShopPage() {
                                     <div className="mt-auto flex items-end justify-between gap-4 px-6 pb-5">
                                         <div>
                                             <p className="text-xs text-pysim-outline line-through">
-                                                {t('shop.separately', 'แยกชิ้น')} {coins(set.individual_total)} {t('shop.coins', 'เหรียญ')}
+                                                {t('shop.separately')} {coins(set.individual_total)} {t('shop.coins')}
                                             </p>
                                             <p className="text-2xl font-black text-pysim-primary leading-tight">
-                                                {coins(set.fully_owned ? set.price : set.price_for_user)} {t('shop.coins', 'เหรียญ')}
+                                                {coins(set.fully_owned ? set.price : set.price_for_user)} {t('shop.coins')}
                                             </p>
                                             {!set.fully_owned && set.owned_count > 0 && (
                                                 <p className="text-label text-pysim-on-surface-variant">
-                                                    {t('shop.ownedDeducted', { count: set.owned_count, defaultValue: 'หักส่วนที่มีแล้ว {{count}} ชิ้นออก' })}
+                                                    {t('shop.ownedDeducted', { count: set.owned_count })}
                                                 </p>
                                             )}
                                         </div>
@@ -550,8 +550,8 @@ export default function ShopPage() {
                                                     : 'python-gradient text-white hover:opacity-90'
                                             }`}>
                                             {set.fully_owned
-                                                ? t('shop.setComplete', 'มีครบแล้ว')
-                                                : buyingSet === set.set_key ? t('shop.buying', 'กำลังซื้อ...') : t('shop.buySet', 'ซื้อยกเซ็ต')}
+                                                ? t('shop.setComplete')
+                                                : buyingSet === set.set_key ? t('shop.buying') : t('shop.buySet')}
                                         </button>
                                     </div>
                                 </div>
@@ -561,16 +561,16 @@ export default function ShopPage() {
                 )}
 
                 {loading ? (
-                    <SkeletonLoading variant="catalog" label={t('shop.loading', 'กำลังโหลดสินค้า...')} className="py-4" />
+                    <SkeletonLoading variant="catalog" label={t('shop.loading')} className="py-4" />
                 ) : (
                     <div className="grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-3">
                         {filteredItems.length === 0 && (
                             <p className="col-span-full rounded-xl bg-white p-8 text-center text-sm text-pysim-on-surface-variant whisper-shadow">
                                 {ownership === 'owned'
-                                    ? t('shop.emptyOwned', 'ยังไม่มีของในหมวดนี้ ลองดูในแท็บ "ยังไม่มี"')
+                                    ? t('shop.emptyOwned')
                                     : ownership === 'missing'
-                                        ? t('shop.emptyMissing', 'คุณมีของในหมวดนี้ครบแล้ว')
-                                        : t('shop.empty', 'ไม่พบสินค้า')}
+                                        ? t('shop.emptyMissing')
+                                        : t('shop.empty')}
                             </p>
                         )}
                         {filteredItems.map((item, index) => (
@@ -597,7 +597,7 @@ export default function ShopPage() {
                                     {item.owned && (
                                         <span className={`absolute top-3 left-3 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-label font-black text-white shadow ${isInUse(item) ? 'bg-pysim-primary' : 'bg-pysim-success-strong'}`}>
                                             <CheckCircle size={12} />
-                                            {isInUse(item) ? t('shop.inUse', 'กำลังใช้') : t('shop.owned', 'มีแล้ว')}
+                                            {isInUse(item) ? t('shop.inUse') : t('shop.owned')}
                                         </span>
                                     )}
                                 </div>
@@ -608,7 +608,7 @@ export default function ShopPage() {
                                         themeText={`${item.name} ${item.assetUrl || item.previewImage || ''}`} />
                                     <div className="mt-3 flex flex-col items-stretch gap-2 sm:mt-4 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
                                         {item.owned ? (
-                                            <span className="text-sm font-bold text-emerald-700">{t('shop.inWardrobe', 'อยู่ในตู้ของคุณ')}</span>
+                                            <span className="text-sm font-bold text-emerald-700">{t('shop.inWardrobe')}</span>
                                         ) : (
                                             <div className="min-w-0">
                                                 <div className="flex shrink-0 items-center gap-1.5">
@@ -617,7 +617,7 @@ export default function ShopPage() {
                                                 </div>
                                                 {wallet < item.price && (
                                                     <p className="mt-0.5 text-label font-semibold text-rose-600">
-                                                        {t('shop.shortBy', { amount: coins(item.price - wallet), defaultValue: 'ขาดอีก {{amount}} เหรียญ' })}
+                                                        {t('shop.shortBy', { amount: coins(item.price - wallet) })}
                                                     </p>
                                                 )}
                                             </div>
@@ -628,7 +628,7 @@ export default function ShopPage() {
                                                 onClick={() => handleEquip(item)}
                                                 className={`flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-bold text-white shadow-sm transition-colors ${isInUse(item) ? 'bg-pysim-success-strong hover:bg-pysim-success-strong/90' : 'bg-pysim-primary hover:bg-pysim-primary/90'}`}
                                             >
-                                                <CheckCircle size={17} /> {isInUse(item) ? t('shop.equipped', 'กำลังสวมใส่') : t('shop.equip', 'สวมใส่')}
+                                                <CheckCircle size={17} /> {isInUse(item) ? t('shop.equipped') : t('shop.equip')}
                                             </button>
                                         ) : (
                                             <button
@@ -645,8 +645,8 @@ export default function ShopPage() {
                                                 className="flex shrink-0 items-center justify-center gap-2 rounded-lg bg-pysim-primary px-4 py-2.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-pysim-primary/90 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
                                             >
                                                 {wallet < item.price ? <Lock size={16} /> : <ShoppingCart size={17} />}
-                                                {buyingItemId === item.itemId ? t('shopPurchase.buying', 'กำลังซื้อ...')
-                                                    : wallet < item.price ? t('shop.notEnough', 'เหรียญไม่พอ') : t('shop.buy', 'ซื้อ')}
+                                                {buyingItemId === item.itemId ? t('shopPurchase.buying')
+                                                    : wallet < item.price ? t('shop.notEnough') : t('shop.buy')}
                                             </button>
                                         )}
                                     </div>
@@ -656,7 +656,7 @@ export default function ShopPage() {
                                             onClick={() => handleUnequip(item)}
                                             className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-600 transition-colors hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600"
                                         >
-                                            {t('shop.unequip', 'ถอดออก')}
+                                            {t('shop.unequip')}
                                         </button>
                                     )}
                                 </div>
@@ -667,7 +667,7 @@ export default function ShopPage() {
 
                 <button onClick={() => navigate('/learn')}
                     className={`on-art mt-10 inline-flex min-h-10 items-center text-pysim-on-surface-variant hover:text-pysim-primary text-sm font-bold transition-colors ${mounted ? 'opacity-100' : 'opacity-0'}`}>
-                    ← {t('shop.back', 'กลับหน้าหลัก')}
+                    ← {t('shop.back')}
                 </button>
             </div>
             <PurchaseConfirmDialog
