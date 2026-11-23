@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import GuidedTour from "./tour/GuidedTour.jsx";
 
@@ -7,7 +7,8 @@ import GuidedTour from "./tour/GuidedTour.jsx";
 // lights up the real element with the same spotlight as the app tour, so a
 // new player sees where to look instead of being told.
 //
-// Steps come from data/webTutorials.js. A step whose element is not on screen
+// Steps come from data/webTutorials.js, which holds translation keys; they are
+// translated here at render so the tour follows a language switch. A step whose element is not on screen
 // is skipped; a page with none of them falls back to a centred bubble.
 //
 // It opens from the header's "?" (utils/tourEvents.js): while a page with a
@@ -15,18 +16,19 @@ import GuidedTour from "./tour/GuidedTour.jsx";
 // Pages used to carry a second, floating "?" for this, and the two opened
 // different things.
 
-const toTourSteps = (tutorial) =>
+const toTourSteps = (tutorial, t) =>
   (tutorial?.steps || []).map((step, index) => ({
     id: step.id,
     target: step.target,
-    title: step.title,
-    body: step.description,
+    title: t(step.title),
+    body: t(step.description),
     lumi: step.lumi || (index === 0 ? "happy" : "smile"),
   }));
 
 export default function WebTutorialModal({ tutorial, isOpen, onOpen, onClose, onComplete }) {
-  const { i18n } = useTranslation();
+  const { t } = useTranslation();
   const hasSteps = Boolean(tutorial?.steps?.length);
+  const steps = useMemo(() => toTourSteps(tutorial, t), [tutorial, t]);
 
   useEffect(() => {
     if (!onOpen || !hasSteps) return undefined;
@@ -48,9 +50,8 @@ export default function WebTutorialModal({ tutorial, isOpen, onOpen, onClose, on
 
   return (
     <GuidedTour
-      steps={toTourSteps(tutorial)}
+      steps={steps}
       onClose={close}
-      isThai={!String(i18n.language || "th").startsWith("en")}
     />
   );
 }

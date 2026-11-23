@@ -929,5 +929,306 @@
   },
   "coding": {
     "tip": "Tip: {{hint}}"
+  },
+  "tutorials": {
+    "page": {
+      "learningOverview": {
+        "title": "Start learning with PyArena",
+        "description": "Get to know your learning path and your progress."
+      },
+      "lessonPage": {
+        "title": "How each lesson works",
+        "description": "Read the content, study the examples, then do the exercises in order."
+      },
+      "exercisePage": {
+        "title": "How to do an exercise",
+        "description": "Write code, run it, and submit your answer to earn XP."
+      },
+      "debugPage": {
+        "title": "How to use Debug Lab",
+        "description": "Study the task, fix the bug and check your code before you submit."
+      },
+      "challengePage": {
+        "title": "How to play Challenge",
+        "description": "Solve the challenge so it passes every example, then collect your reward."
+      },
+      "miniGamePage": {
+        "title": "How to play MiNi Game",
+        "description": "Write code to move the story forward, run it, and clear the stage."
+      }
+    },
+    "step": {
+      "learningProgress": {
+        "title": "XP progress",
+        "description": "See your XP, your current level and how far you are from the next level."
+      },
+      "continueLearning": {
+        "title": "Continue",
+        "description": "Press this to open the next lesson you have not finished."
+      },
+      "lessonModules": {
+        "title": "Lesson groups",
+        "description": "Open an unlocked group to see its lessons, exercises and your progress."
+      },
+      "lessonContent": {
+        "title": "Lesson content",
+        "description": "Read the explanations and code examples in order before you start."
+      },
+      "lessonExercise": {
+        "title": "Go to the exercise",
+        "description": "When you are ready, open the exercise and write code yourself."
+      },
+      "exerciseEditor": {
+        "title": "Code area",
+        "description": "Write or edit Python right here."
+      },
+      "runCode": {
+        "title": "Try running your code",
+        "description": "Press “Run” to see what your code prints. Try as many times as you like, it costs nothing."
+      },
+      "submitExercise": {
+        "title": "Submit your answer",
+        "description": "When you are sure, press “Submit exercise”. The system checks your answer and gives you XP if it is right."
+      },
+      "debugEditor": {
+        "title": "Code editor",
+        "description": "Read the task, then fix the Python code here."
+      },
+      "debugTests": {
+        "title": "Check your answer",
+        "description": "Press “Check answer” to run your code on the task examples. It has to pass before you can submit."
+      },
+      "debugSubmit": {
+        "title": "Submit your answer",
+        "description": "Once it passes, press “Submit” to get XP and coins."
+      },
+      "challengeEditor": {
+        "title": "Write your solution",
+        "description": "Use the description and the example output to plan your solution."
+      },
+      "challengeTests": {
+        "title": "Check your answer",
+        "description": "Press “Check answer” to try your code on the task examples before you submit."
+      },
+      "challengeSubmit": {
+        "title": "Submit your answer",
+        "description": "Once it passes, press “Submit” to get XP and coins."
+      },
+      "miniGameEditor": {
+        "title": "Code area",
+        "description": "Edit the code in the selected file to finish this scene’s mission."
+      },
+      "miniGameRun": {
+        "title": "Try running your code",
+        "description": "Press “Run” to see what your code prints."
+      },
+      "miniGameSubmit": {
+        "title": "Submit your answer",
+        "description": "Press “Submit” when your code meets the mission’s conditions."
+      }
+    }
+  },
+  "tours": {
+    "appOverview": {
+      "welcome": {
+        "title": "Welcome to PyArena!",
+        "body": "Hi, I'm Lumi! Let me show you what each button on the top bar does. It takes less than a minute."
+      },
+      "learn": {
+        "title": "Lessons",
+        "body": "Where everyone starts. Learn Python one lesson at a time and earn XP and coins from exercises. The logo always brings you back here."
+      },
+      "gameModes": {
+        "title": "Competitive modes",
+        "body": "Competitive and Arcade are where you play against other people. They are open to you, so go in any time and I'll show you around on your first visit.",
+        "bodyLocked": "Competitive and Arcade are where you play against other people. They unlock at LV. {{level}}, so keep learning for now."
+      },
+      "coins": {
+        "title": "Coins",
+        "body": "Your coins. You earn them from exercises, achievements and matches, and spend them in the shop."
+      },
+      "moreMenu": {
+        "title": "More",
+        "body": "Language, the cosmetic shop, the leaderboard and help for this page are all in here."
+      },
+      "shop": {
+        "title": "Cosmetic shop",
+        "body": "Spend coins on themes, profile frames, cursor effects and profile pictures to make your account your own."
+      },
+      "leaderboard": {
+        "title": "Leaderboard",
+        "body": "See where you rank against everyone else."
+      },
+      "profile": {
+        "title": "Your profile",
+        "body": "Tap your picture to open the menu: your profile, the achievements you unlocked, and log out. Your level is on your profile page."
+      },
+      "language": {
+        "title": "Language",
+        "body": "Switch between Thai and English. Every problem comes in both languages."
+      },
+      "help": {
+        "title": "Forgot something?",
+        "body": "Press this button any time and I will walk you through the page again. Have fun coding!"
+      }
+    },
+    "arcadeLobby": {
+      "welcome": {
+        "title": "Welcome to Arcade!",
+        "body": "Five players, four rounds, a new problem each round. The lowest total scores get knocked out, and between rounds you can buy items to sabotage rivals or protect yourself."
+      },
+      "search": {
+        "title": "Join a friend's room",
+        "body": "Type the ARC-xxxx code a friend sent you to jump straight into their room."
+      },
+      "create": {
+        "title": "Create a room",
+        "body": "Host your own room: pick the difficulty, set a password, and fill empty seats with bots so you never have to wait."
+      },
+      "rooms": {
+        "title": "Open rooms",
+        "body": "Public rooms that still have seats. A padlock means the room needs a password."
+      },
+      "stats": {
+        "title": "Stats and history",
+        "body": "Your career record. Below it are your past matches; open one to review the code you sent each round."
+      },
+      "glossary": {
+        "title": "Item guide",
+        "body": "Wondering what an item icon does, like Ink Fog or Time Freeze? Look it up here any time, even mid-match."
+      }
+    },
+    "competitiveFeed": {
+      "welcome": {
+        "title": "Welcome to Competitive Arena!",
+        "body": "Think of it as a job board for developers. Players post a problem with a reward and a deadline, anyone can take the job, and the best solution before time runs out wins."
+      },
+      "scoring": {
+        "title": "How answers are judged",
+        "body": "Answers are scored on these weighted parts, not just right or wrong."
+      },
+      "post": {
+        "title": "Post a challenge",
+        "body": "Write your own problem with a reward, a time limit and test cases, and let others compete to solve it."
+      },
+      "card": {
+        "title": "Take a job",
+        "body": "Each post shows its reward and time left. Take the job, then open the editor to write your answer."
+      },
+      "mailbox": {
+        "title": "Mailbox",
+        "body": "Results and rewards arrive here. The red number is how many you have not read yet."
+      }
+    }
+  },
+  "miniGame": {
+    "back": "Back",
+    "storyMap": "Story map",
+    "storyMapTitle": "View the story map",
+    "askLumiTitle": "Ask Lumi for help",
+    "lumiChat": "Lumi Chat",
+    "assistantName": "Lumi Assistant",
+    "assistantSub": "Mini game helper",
+    "closeChat": "Close chat",
+    "chatPlaceholder": "Ask Lumi about this task...",
+    "stopAnswer": "Stop answer",
+    "stopAnswerAria": "Stop Lumi's answer",
+    "sendMessage": "Send message",
+    "sendMessageAria": "Send message to Lumi",
+    "greeting": "Hi, I'm Lumi, your helper for this mini game. Ask me about the task or your Python code.",
+    "stageGreeting": "I can help with \"{{title}}\". Ask what to do or where your code is stuck.",
+    "thisMiniGame": "this mini game",
+    "lumiThinking": "Lumi is looking at the task and your code...",
+    "lumiStopped": "Stopped. Ask again whenever you like.",
+    "chatFallbackHint": "The AI can't answer right now. Try this hint first:\n{{hint}}",
+    "chatFallbackGeneric": "The AI can't answer right now. Try a specific question, like “Which line should I fix?” or “What is wrong with this code?”",
+    "vatFallbackIntro": "This stage asks you to work out the price including 7% tax and show it on screen.",
+    "vatFallbackStep": "If you already have `vat_total = price * 1.07`, add this line:",
+    "endCongrats": "Congratulations! You have finished every challenge.",
+    "endOfLesson": "End of lesson",
+    "noDialogue": "There is no dialogue for this stage yet.",
+    "loadStructureFailed": "Could not load the mini game.",
+    "saveFailed": "Could not save your MiNi Game progress.",
+    "loadingLabel": "Loading MiNi Game...",
+    "loadErrorTitle": "Could not load MiNi Game",
+    "moduleNotFound": "Mini game data not found.",
+    "pyLoadFailed": "Python could not load",
+    "pyLoading": "Python is still loading. Try again in a moment.",
+    "noOutput": "(no output)",
+    "programFinished": "Program finished",
+    "missingSyntax": "Missing required code: {{item}}",
+    "missingVariable": "Missing variable: {{name}}",
+    "bracketsUnbalanced": "Brackets are not balanced",
+    "quotesUnbalanced": "Quotes are not balanced",
+    "passBranch": "✓ Passed. Story branch: {{branch}}",
+    "correct": "✓ Correct!",
+    "subtopicDone": "Stage completed.",
+    "mapTitle": "Story map",
+    "mapPath": "Start → Choose a path → End of lesson",
+    "closeMap": "Close map",
+    "legendHere": "You are here",
+    "legendDone": "Done",
+    "legendLocked": "Not reached",
+    "lockedStage": "Locked stage",
+    "badgeHere": "Here",
+    "badgeDone": "Done",
+    "stageFallback": "Story stage",
+    "currentTask": "Current task",
+    "currentStage": "Current stage",
+    "defaultHint": "Write code that matches this stage's goal.",
+    "hint": "Hint",
+    "passed": "✅ Passed",
+    "notPassed": "⏳ Not passed yet",
+    "xpEarned": "XP earned",
+    "coinsEarned": "Coins earned",
+    "coins": "Coins",
+    "run": "Run",
+    "submit": "Submit",
+    "submitAgain": "Submit again",
+    "submitTitleEnd": "This lesson has ended.",
+    "submitTitleDone": "This stage is already complete.",
+    "submitTitleNext": "Press Space to go to the next stage",
+    "submitTitleLocked": "Finish the dialogue to unlock submit.",
+    "submitTitleReady": "Submit this stage.",
+    "storyMode": "Story Mode",
+    "viewTerminal": "View Terminal",
+    "terminal": "Terminal",
+    "sceneAlt": "Scene background",
+    "emptyTerminal": "Run your code to see output here.",
+    "speakerYou": "You",
+    "speakerSystem": "System",
+    "npcAlt": "Character",
+    "grading": "Checking output...",
+    "spaceNextDialogue": "Press Space for the next dialogue",
+    "spaceShowFull": "Press Space to show the full message",
+    "spaceNextStage": "Press Space to go to the next stage",
+    "missionClear": "MISSION CLEAR!",
+    "continue": "Continue",
+    "mission": {
+      "moodGood": {
+        "title": "PRINT: Say we're ready to learn",
+        "hint": "Write print(\"ฉันสบายดี\") and press “{{submit}}” for Lumi."
+      },
+      "moodConfused": {
+        "title": "PRINT: Ask Lumi to explain",
+        "hint": "Write print(\"ยังงงอยู่\") and press “{{submit}}” to tell Lumi you still need help."
+      },
+      "learnExample": {
+        "title": "PRINT: Learn from an example",
+        "hint": "Write print(\"ขอตัวอย่าง\") and Lumi will show you an example."
+      },
+      "learnTry": {
+        "title": "PRINT: Practise on your own",
+        "hint": "Write print(\"ขอลองเอง\") to choose practising by yourself."
+      },
+      "endingUnderstood": {
+        "title": "PRINT: Sum up what you learned",
+        "hint": "Write print(\"print ใช้แสดงข้อความ\") to finish the lesson with understanding."
+      },
+      "endingReview": {
+        "title": "PRINT: Review once more",
+        "hint": "Write print(\"ขอทบทวนอีกครั้ง\") so Lumi sums it up again before the end."
+      }
+    }
   }
 }
