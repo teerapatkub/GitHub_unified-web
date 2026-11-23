@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import Editor from "@monaco-editor/react";
 import { EDITOR_FONT_FAMILY } from '../utils/editorFont.js';
 import { useParams } from "react-router-dom";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 import {
   RotateCcw,
   Play,
@@ -34,24 +34,25 @@ import OutputPanel, { InputPrompt } from "../components/workbench/OutputPanel";
 import InlineCodeText from '../components/ui/InlineCodeText.jsx';
 
 function RewardModal({ xp, currency, hasNext, onClose, onNext }) {
+  const { t } = useTranslation();
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
       <div className="w-full max-w-sm rounded-2xl bg-white p-8 text-center shadow-2xl">
         <div className="mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-full bg-amber-100">
           <Trophy size={34} className="text-amber-500" />
         </div>
-        <h2 className="mb-2 text-2xl font-extrabold text-slate-900">ผ่านแล้ว</h2>
-        <p className="mb-6 text-sm text-slate-500">คุณทำแบบฝึกหัดข้อนี้สำเร็จแล้ว</p>
+        <h2 className="mb-2 text-2xl font-extrabold text-slate-900">{t('exercise.passTitle')}</h2>
+        <p className="mb-6 text-sm text-slate-500">{t('exercise.passBody')}</p>
 
         <div className="mb-8 flex gap-4">
           <div className="flex-1 rounded-xl border border-amber-200 bg-amber-50 p-4">
             <Star size={20} className="mx-auto mb-1 text-amber-500" />
-            <p className="text-label text-slate-500">XP ที่ได้รับ</p>
+            <p className="text-label text-slate-500">{t('exercise.xpEarned')}</p>
             <p className="text-2xl font-black text-amber-600">+{xp}</p>
           </div>
           <div className="flex-1 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
             <Coins size={20} className="mx-auto mb-1 text-emerald-500" />
-            <p className="text-label text-slate-500">เหรียญที่ได้รับ</p>
+            <p className="text-label text-slate-500">{t('exercise.coinsEarned')}</p>
             <p className="text-2xl font-black text-emerald-600">+{currency}</p>
           </div>
         </div>
@@ -61,14 +62,14 @@ function RewardModal({ xp, currency, hasNext, onClose, onNext }) {
             onClick={onClose}
             className="flex-1 rounded-xl bg-slate-200 py-2.5 text-sm font-bold text-slate-700 transition-colors hover:bg-slate-300"
           >
-            ปิด
+            {t('exercise.close')}
           </button>
           {hasNext ? (
             <button
               onClick={onNext}
               className="flex-1 rounded-xl bg-blue-700 py-2.5 text-sm font-bold text-white transition-colors hover:bg-blue-800"
             >
-              ข้อถัดไป
+              {t('exercise.next')}
             </button>
           ) : null}
         </div>
@@ -78,6 +79,8 @@ function RewardModal({ xp, currency, hasNext, onClose, onNext }) {
 }
 
 export default function ExercisePage({ lessonId, user, onUserRefresh, onNavigate }) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language === "en" ? "en" : "th";
   const params = useParams();
   const resolvedLessonId = lessonId ?? params.lessonId;
   lessonId = resolvedLessonId;
@@ -103,7 +106,7 @@ export default function ExercisePage({ lessonId, user, onUserRefresh, onNavigate
   const [currentPrompt, setCurrentPrompt] = useState("");
   const [isAiOpen, setIsAiOpen] = useState(false);
   const [chatHistory, setChatHistory] = useState([
-    { role: "ai", text: "สวัสดีค่ะ เราคือ Lumi ผู้ช่วยของแบบฝึกหัดนี้ ถ้าอยากได้ hint หรืออยากให้ช่วยดูโค้ด ถามเราได้เลยนะคะ" },
+    { role: "ai", text: t("exercise.lumiIntro") },
   ]);
   const [chatInput, setChatInput] = useState("");
   const lumi = useLumiChat();
@@ -121,8 +124,6 @@ export default function ExercisePage({ lessonId, user, onUserRefresh, onNavigate
   // The problem bank stores every problem in both languages. Read whichever the
   // learner picked, falling back to the other rather than to a blank heading -
   // see client/src/utils/problemText.js.
-  const { i18n } = useTranslation();
-  const lang = i18n.language === "en" ? "en" : "th";
   const exTitle = (exercise) => problemTitle(lang, exercise);
   const exDescription = (exercise) => problemDescription(lang, exercise);
   const exerciseTutorial = getWebTutorial("exercise-page");
@@ -176,7 +177,7 @@ useEffect(() => {
 
   useEffect(() => {
     if (!lessonId && lessonId !== 0) {
-      setFetchError("ไม่พบบทเรียนสำหรับโหลดแบบฝึกหัด");
+      setFetchError("exercise.noLesson");
       setLoadingList(false);
       return;
     }
@@ -204,10 +205,9 @@ useEffect(() => {
         setPassedExercises(passedByIndex);
         setSubmittedCodeByExerciseId(submittedCodeMap);
       } catch (error) {
-        const reason = error.kind === 'unauthorized' ? 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบอีกครั้ง'
-          : error.kind === 'server' ? 'เซิร์ฟเวอร์ขัดข้อง'
-            : error.kind === 'network' ? 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้' : 'โหลดความคืบหน้าไม่สำเร็จ';
-        setProgressError(`${reason} ผลที่ทำผ่านแล้วอาจยังไม่แสดง`);
+        setProgressError(error.kind === 'unauthorized' ? 'exercise.progressExpired'
+          : error.kind === 'server' ? 'exercise.progressServer'
+            : error.kind === 'network' ? 'exercise.progressOffline' : 'exercise.progressFailed');
       }
     };
 
@@ -231,7 +231,7 @@ const loadExercises = async () => {
   try {
     const list = await loadExerciseList(lessonId);
     if (list.length === 0) {
-      setFetchError(`ไม่พบแบบฝึกหัดสำหรับบทเรียน ${lessonId}`);
+      setFetchError("exercise.noExercises");
       return;
     }
     const processed = list.map(normalizeExercise);
@@ -240,10 +240,10 @@ const loadExercises = async () => {
     setCode(processed[0].starter_code);
     await hydrateProgress(processed);
   } catch (error) {
-    setFetchError(error.kind === 'unauthorized' ? 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบอีกครั้ง'
-      : error.kind === 'server' ? 'เซิร์ฟเวอร์ขัดข้อง กรุณาลองใหม่ภายหลัง'
-        : error.kind === 'network' ? 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ กรุณาตรวจสอบเครือข่าย'
-          : 'โหลดแบบฝึกหัดไม่สำเร็จ กรุณาลองใหม่');
+    setFetchError(error.kind === 'unauthorized' ? 'exercise.loadExpired'
+      : error.kind === 'server' ? 'exercise.loadServer'
+        : error.kind === 'network' ? 'exercise.loadOffline'
+          : 'exercise.loadFailed');
   } finally {
     setLoadingList(false);
   }
@@ -262,10 +262,10 @@ const loadExercises = async () => {
     setChatHistory([
       {
         role: "ai",
-        text: `เราพร้อมช่วยในโจทย์ "${problemTitle(lang, currentEx)}" ถ้าต้องการ hint หรือให้ดูโค้ดของคุณ ส่งข้อความมาได้เลย`,
+        text: t("exercise.lumiGreeting", { title: problemTitle(lang, currentEx) }),
       },
     ]);
-  }, [currentExIdx, currentEx, submittedCodeByExerciseId, lang, stopLumi]);
+  }, [currentExIdx, currentEx, submittedCodeByExerciseId, lang, stopLumi, t]);
 
 const handleRun = async () => {
     if (!pyReady || isRunning) return;
@@ -299,7 +299,7 @@ const handleRun = async () => {
     // on a hard timeout. No line number: the worker frames do not line up with
     // the editor, and the server's Submit feedback is the line-accurate one.
     if (!result.success && !result.interrupted && result.error && result.error !== "Timeout") {
-      const explained = friendlyPyError(result.error);
+      const explained = friendlyPyError(result.error, i18n.resolvedLanguage);
       if (explained.message) appendLine(explained.message);
     }
 
@@ -310,7 +310,7 @@ const handleSubmit = async () => {
     if (!pyReady || isRunning || !currentEx) return;
 
     setIsRunning(true);
-    setTerminalLines(["--- กำลังตรวจแบบฝึกหัดบนเซิร์ฟเวอร์ ---"]);
+    setTerminalLines([t("exercise.checking")]);
     const mainCode = fileContents["main.py"] || "";
 
     setSubmittedCodeByExerciseId((prev) => ({
@@ -338,15 +338,15 @@ const handleSubmit = async () => {
         onUserRefresh?.({ ...user, ...result.user });
       }
 
-      appendLine("✓ ผ่านทุกข้อและบันทึกแบบฝึกหัดแล้ว");
+      appendLine(t("exercise.passedAll"));
       setCelebrationQueue((prev) => [
         ...prev,
         ...(result?.xp_reward || result?.currency_reward
           ? [{
               id: `exercise-success-${Date.now()}`,
               type: "success",
-              title: "ผ่านแบบฝึกหัดแล้ว!",
-              subtitle: "โค้ดของคุณผ่านการตรวจทุกข้อของแบบฝึกหัดนี้",
+              title: t("exercise.celebrateTitle"),
+              subtitle: t("exercise.celebrateBody"),
               rewards: {
                 xp: Number(result?.xp_reward || 0),
                 coins: Number(result?.currency_reward || 0),
@@ -357,10 +357,10 @@ const handleSubmit = async () => {
           ? [{
               id: `exercise-level-up-${Date.now()}`,
               type: "levelup",
-              title: `Level Up! LV ${result?.celebration?.newLevel}`,
+              title: t("exercise.levelUp", { level: result?.celebration?.newLevel }),
               subtitle: result?.celebration?.tierChanged
-                ? `คุณเลื่อนขั้นเป็น ${result?.celebration?.newTier} แล้ว`
-                : "คุณเลื่อนระดับจากการทำแบบฝึกหัดสำเร็จ",
+                ? t("exercise.tierUp", { tier: result?.celebration?.newTier })
+                : t("exercise.levelUpBody"),
               previousLevel: Number(result?.celebration?.previousLevel || 1),
               newLevel: Number(result?.celebration?.newLevel || 1),
               rewards: {
@@ -375,8 +375,8 @@ const handleSubmit = async () => {
       ]);
     } catch (error) {
       const body = error?.body;
-      appendLine(`✗ ยังไม่ผ่าน: ${body?.detail || error?.detail || error?.message || 'ส่งคำตอบไม่สำเร็จ'}`);
-      if (body?.hint) appendLine(`คำแนะนำ: ${body.hint}`);
+      appendLine(t("exercise.notPassed", { reason: body?.detail || error?.detail || error?.message || t("exercise.submitFallback") }));
+      if (body?.hint) appendLine(t("codingWorkspace.tip", { hint: body.hint }));
       setLastFailure(body?.hint ? { hint: body.hint, errorLine: body.errorLine } : null);
     } finally {
       setIsRunning(false);
@@ -405,15 +405,15 @@ const handleSubmit = async () => {
     });
     setFileContents(fresh);
     setActiveFile(typeof files[0] === "string" ? files[0] : files[0].name);
-    setTerminalLines(["เริ่มโค้ดใหม่จากตอนต้นแล้ว"]);
+    setTerminalLines([t("codingWorkspace.reset")]);
   };
 
   const copyCode = async () => {
     try {
       await navigator.clipboard.writeText(fileContents[activeFile] ?? code);
-      appendLine("คัดลอกโค้ดแล้ว");
+      appendLine(t("codingWorkspace.copied"));
     } catch {
-      appendLine("ไม่สามารถคัดลอกโค้ดได้ในเบราว์เซอร์นี้");
+      appendLine(t("codingWorkspace.copyFailed"));
     }
   };
 
@@ -422,7 +422,7 @@ const handleSubmit = async () => {
     if (!messageToSend.trim() || isAiResponding) return;
 
     const nextHistory = [...chatHistory, { role: "user", text: messageToSend }];
-    setChatHistory([...nextHistory, { role: "ai", text: "Lumi กำลังดูโจทย์และโค้ดของคุณ...", pending: true }]);
+    setChatHistory([...nextHistory, { role: "ai", text: t("exercise.lumiReading"), pending: true }]);
     setChatInput("");
 
     // The request is built in utils/lumiChat.js, shared with the Debug Lab /
@@ -440,8 +440,8 @@ const handleSubmit = async () => {
     );
 
     let text = result.text;
-    if (result.stopped) text = text ? `${text} …` : "หยุดคำตอบแล้ว ถามใหม่ได้เลย";
-    else if (result.failed && !text) text = "ตอนนี้ระบบ AI ตอบกลับไม่ได้ชั่วคราว ลองใหม่อีกครั้งได้เลย";
+    if (result.stopped) text = text ? `${text} …` : t("exercise.lumiStopped");
+    else if (result.failed && !text) text = t("exercise.lumiFailed");
     setChatHistory([...nextHistory, { role: "ai", text }]);
   };
 
@@ -453,12 +453,12 @@ const handleSubmit = async () => {
     if (!lastFailure || isAiResponding) return;
     setIsAiOpen(true);
     const parts = [
-      'ช่วยอธิบายหน่อยว่าโค้ดของผมผิดตรงไหนและควรแก้ยังไง อธิบายแบบคนเพิ่งเริ่มเขียนโปรแกรม',
-      lastFailure.hint ? `ระบบบอกว่า: ${lastFailure.hint}` : '',
-      lastFailure.errorLine ? `ผิดที่บรรทัด ${lastFailure.errorLine}` : '',
-      lastFailure.error ? `ข้อความจาก Python: ${String(lastFailure.error).slice(0, 400)}` : '',
+      t('exercise.askErrorIntro'),
+      lastFailure.hint ? t('exercise.askErrorHint', { hint: lastFailure.hint }) : '',
+      lastFailure.errorLine ? t('exercise.askErrorLine', { line: lastFailure.errorLine }) : '',
+      lastFailure.error ? t('exercise.askErrorPython', { text: String(lastFailure.error).slice(0, 400) }) : '',
       (lastFailure.expected !== undefined)
-        ? `เทสเคสนี้คาดผลลัพธ์ ${JSON.stringify(lastFailure.expected)} แต่ได้ ${JSON.stringify(lastFailure.actual)}`
+        ? t('exercise.askErrorExpected', { expected: JSON.stringify(lastFailure.expected), actual: JSON.stringify(lastFailure.actual) })
         : '',
     ].filter(Boolean);
     sendAiMessage(parts.join(String.fromCharCode(10)));
@@ -472,7 +472,7 @@ const handleSubmit = async () => {
   if (loadingList) {
     return (
       <div className="min-h-[70vh] px-4 py-8">
-        <SkeletonLoading variant="workspace" label="กำลังโหลดแบบฝึกหัด..." className="mx-auto max-w-6xl" />
+        <SkeletonLoading variant="workspace" label={t("exercise.loadingList")} className="mx-auto max-w-6xl" />
       </div>
     );
   }
@@ -480,8 +480,8 @@ const handleSubmit = async () => {
   if (fetchError || !currentEx) {
     return (
       <div className="mx-auto max-w-3xl rounded-3xl bg-white/90 p-10 text-center shadow-sm">
-        <h2 className="text-2xl font-bold text-slate-900">ไม่สามารถโหลดแบบฝึกหัดได้</h2>
-        <p className="mt-3 text-slate-600">{fetchError || "ไม่พบข้อมูลแบบฝึกหัด"}</p>
+        <h2 className="text-2xl font-bold text-slate-900">{t("exercise.cannotLoad")}</h2>
+        <p className="mt-3 text-slate-600">{fetchError ? t(fetchError, { lessonId }) : t("exercise.notFound")}</p>
       </div>
     );
   }
@@ -499,30 +499,30 @@ const handleSubmit = async () => {
           className="mb-3 inline-flex min-h-target items-center gap-1.5 rounded-lg py-1 text-sm font-semibold text-slate-500 transition-colors hover:text-slate-900"
         >
           <ArrowLeft size={16} aria-hidden="true" />
-          กลับไปบทเรียน
+          {t("codingWorkspace.backToLearn")}
         </button>
-        <p className="text-sm font-bold text-blue-700">แบบฝึกหัด {currentExIdx + 1} / {exercises.length}</p>
+        <p className="text-sm font-bold text-blue-700">{t("exercise.counter", { n: currentExIdx + 1, total: exercises.length })}</p>
         <h1 className="mt-1 text-xl font-black leading-snug text-slate-900">{exTitle(currentEx)}</h1>
         {progressError ? (
-          <p role="alert" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-semibold text-amber-800">{progressError}</p>
+          <p role="alert" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-semibold text-amber-800">{t(progressError)}</p>
         ) : null}
       </div>
 
-      <BriefHeading>โจทย์</BriefHeading>
+      <BriefHeading>{t("codingWorkspace.instructions")}</BriefHeading>
       <div className="px-5 py-4">
         <p className="whitespace-pre-line text-[15px] leading-7 text-slate-800"><InlineCodeText text={exDescription(currentEx)} /></p>
         <ol className="mt-4 space-y-1.5 text-sm text-slate-600">
-          <li><span className="font-bold text-slate-800">1.</span> เขียนโค้ดในช่องทางขวา</li>
-          <li><span className="font-bold text-slate-800">2.</span> กด <span className="font-bold text-slate-800">ลองรัน</span> เพื่อดูผลลัพธ์ ลองได้ไม่จำกัด</li>
-          <li><span className="font-bold text-slate-800">3.</span> มั่นใจแล้วกด <span className="font-bold text-slate-800">ส่งแบบฝึกหัด</span> ระบบจะตรวจและให้รางวัลถ้าถูก</li>
+          <li><span className="font-bold text-slate-800">1.</span> {t("exercise.step1")}</li>
+          <li><span className="font-bold text-slate-800">2.</span> <Trans i18nKey="exercise.step2" components={{ b: <span className="font-bold text-slate-800" /> }} /></li>
+          <li><span className="font-bold text-slate-800">3.</span> <Trans i18nKey="exercise.step3" components={{ b: <span className="font-bold text-slate-800" /> }} /></li>
         </ol>
         <p className="mt-4 inline-flex items-center gap-2 rounded-lg bg-amber-50 px-3 py-1.5 text-sm font-bold text-amber-800">
           <Coins size={15} aria-hidden="true" />
-          รางวัล +{currentEx.xp_reward || 0} XP · +{currentEx.currency_reward || 0} เหรียญ
+          {t("exercise.reward", { xp: currentEx.xp_reward || 0, coins: currentEx.currency_reward || 0 })}
         </p>
       </div>
 
-      <BriefHeading>ช่วยเหลือ</BriefHeading>
+      <BriefHeading>{t("codingWorkspace.help")}</BriefHeading>
       <div className="space-y-2 px-5 py-4">
         <button
           type="button"
@@ -531,8 +531,8 @@ const handleSubmit = async () => {
         >
           <img src="/data_MiNiGame/NPC_lumi/lumi_smile.png" alt="" className="h-9 w-9 shrink-0 rounded-full bg-sky-50 object-contain" />
           <span className="min-w-0">
-            <span className="block text-sm font-bold text-slate-900">ถาม Lumi</span>
-            <span className="block text-xs text-slate-500">ขอคำใบ้ หรือให้ช่วยดูว่าโค้ดผิดตรงไหน</span>
+            <span className="block text-sm font-bold text-slate-900">{t("codingWorkspace.openAi")}</span>
+            <span className="block text-xs text-slate-500">{t("codingWorkspace.aiHint")}</span>
           </span>
         </button>
         {lastFailure ? (
@@ -543,7 +543,7 @@ const handleSubmit = async () => {
             className="flex w-full items-center gap-3 rounded-xl border border-red-200 bg-red-50 px-3 py-3 text-left text-sm font-bold text-red-800 transition-colors hover:bg-red-100 disabled:opacity-50"
           >
             <MessageSquareCode size={18} aria-hidden="true" />
-            ส่งไม่ผ่าน ให้ Lumi อธิบายว่าผิดตรงไหน
+            {t("exercise.askError")}
           </button>
         ) : null}
       </div>
@@ -554,27 +554,25 @@ const handleSubmit = async () => {
     <LumiPanel
       messages={chatHistory}
       quickActions={[
-        { label: "อธิบายโจทย์ข้อนี้ให้หน่อย", prompt: "ช่วยอธิบายโจทย์ข้อนี้แบบเข้าใจง่ายหน่อย" },
-        { label: "ขอคำใบ้สั้น ๆ", prompt: "ขอคำใบ้สั้น ๆ สำหรับข้อนี้ ยังไม่ต้องเฉลย" },
-        { label: "ช่วยดูโค้ดของฉันหน่อย", prompt: "ช่วยดูโค้ดของฉันหน่อยว่าควรแก้ตรงไหน" },
+        { label: t("exercise.qaExplain"), prompt: t("exercise.qaExplainPrompt") },
+        { label: t("exercise.qaHint"), prompt: t("exercise.qaHintPrompt") },
+        { label: t("exercise.qaReview"), prompt: t("exercise.qaReviewPrompt") },
       ]}
       responding={isAiResponding}
       onSend={(text) => sendAiMessage(text)}
       onStop={lumi.stop}
       onClear={() =>
         setChatHistory([
-          { role: "ai", text: `เราพร้อมช่วยในโจทย์ "${exTitle(currentEx)}" ถ้าต้องการ hint หรือให้ดูโค้ดของคุณ ส่งข้อความมาได้เลย` },
+          { role: "ai", text: t("exercise.lumiGreeting", { title: exTitle(currentEx) }) },
         ])
       }
       onClose={() => setIsAiOpen(false)}
-      isThai={lang === "th"}
     />
   );
 
   return (
     <div className="mx-auto flex h-full min-h-0 max-w-[1600px] flex-col">
       <CodeWorkbench
-        isThai={lang === "th"}
         brief={brief}
         fileTabs={fileNames.map((name) => (
           <FileTab key={name} name={name} active={activeFile === name} onSelect={() => setActiveFile(name)} />
@@ -605,19 +603,19 @@ const handleSubmit = async () => {
         toolbarStart={
           <WorkbenchMenu
             items={[
-              { id: "copy", icon: Copy, label: "คัดลอกโค้ด", onClick: copyCode },
-              { id: "reset", icon: RotateCcw, label: "เริ่มโค้ดใหม่", onClick: resetCode },
-              { id: "lumi", icon: MessageSquareCode, label: "ถาม Lumi", onClick: () => setIsAiOpen(true) },
+              { id: "copy", icon: Copy, label: t("codingWorkspace.copy"), onClick: copyCode },
+              { id: "reset", icon: RotateCcw, label: t("codingWorkspace.resetLabel"), onClick: resetCode },
+              { id: "lumi", icon: MessageSquareCode, label: t("codingWorkspace.openAi"), onClick: () => setIsAiOpen(true) },
             ]}
           />
         }
         toolbarEnd={
           <>
             <ToolButton icon={Play} onClick={handleRun} disabled={!pyReady || isRunning} data-tour="run-code">
-              ลองรัน
+              {t("codingWorkspace.run")}
             </ToolButton>
             <ToolButton icon={isRunning ? Loader2 : CheckCircle2} busy={isRunning} primary onClick={handleSubmit} disabled={!pyReady || isRunning} data-tour="submit-exercise">
-              ส่งแบบฝึกหัด
+              {t("exercise.submit")}
             </ToolButton>
           </>
         }
@@ -625,7 +623,7 @@ const handleSubmit = async () => {
           <OutputPanel
             ref={terminalRef}
             lines={terminalLines}
-            emptyText={pyReady ? "กด “ลองรัน” เพื่อดูว่าโค้ดพิมพ์อะไรออกมา" : "กำลังเตรียม Python…"}
+            emptyText={pyReady ? t("codingWorkspace.empty") : t("codingWorkspace.loading")}
           >
             {inputResolverRef.current ? (
               <InputPrompt
@@ -640,22 +638,22 @@ const handleSubmit = async () => {
         footer={
           <WorkbenchFooter
             title={exTitle(currentEx)}
-            meta={`ข้อ ${currentExIdx + 1} / ${exercises.length} · ผ่านแล้ว ${completionCount} ข้อ`}
+            meta={t("exercise.meta", { n: currentExIdx + 1, total: exercises.length, done: completionCount })}
             done={Boolean(passedExercises[currentExIdx])}
             items={exercises.map((exercise, index) => ({
               id: exercise.exercise_id ?? index,
-              label: exTitle(exercise) || `โจทย์ที่ ${index + 1}`,
+              label: exTitle(exercise) || t("exercise.untitled", { n: index + 1 }),
               done: Boolean(passedExercises[index]),
               active: index === currentExIdx,
               onSelect: () => setCurrentExIdx(index),
             }))}
-            listLabel="แบบฝึกหัดในบทนี้"
+            listLabel={t("exercise.listLabel")}
             back={currentExIdx > 0
-              ? { label: "ข้อก่อน", onClick: () => setCurrentExIdx((index) => Math.max(0, index - 1)) }
-              : { label: "บทเรียน", onClick: backToLesson }}
+              ? { label: t("exercise.previous"), onClick: () => setCurrentExIdx((index) => Math.max(0, index - 1)) }
+              : { label: t("exercise.lesson"), onClick: backToLesson }}
             next={isLastExercise
-              ? { label: "กลับบทเรียน", onClick: backToLesson, highlight: Boolean(passedExercises[currentExIdx]) }
-              : { label: "ข้อถัดไป", onClick: () => setCurrentExIdx((index) => Math.min(exercises.length - 1, index + 1)), highlight: Boolean(passedExercises[currentExIdx]) }}
+              ? { label: t("exercise.backToLesson"), onClick: backToLesson, highlight: Boolean(passedExercises[currentExIdx]) }
+              : { label: t("exercise.next"), onClick: () => setCurrentExIdx((index) => Math.min(exercises.length - 1, index + 1)), highlight: Boolean(passedExercises[currentExIdx]) }}
           />
         }
         lumiOpen={isAiOpen}

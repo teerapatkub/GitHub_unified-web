@@ -29,42 +29,6 @@ import { buildLumiMessages } from '../../utils/lumiChat';
 import { useTranslation } from 'react-i18next';
 import InlineCodeText from '../ui/InlineCodeText.jsx';
 
-// Labels for a beginner: what each button does, in their language. The
-// grader's log lines start with a mark (✓ / ✗) the terminal colours by.
-const WORDS = {
-  th: {
-    coins: 'เหรียญ', instructions: 'โจทย์', example: 'ตัวอย่าง', input: 'ถ้าป้อน', output: 'ต้องได้', reward: 'รางวัล',
-    hideAi: 'ปิด Lumi', openAi: 'ถาม Lumi', run: 'ลองรัน', runTests: 'ตรวจคำตอบ', passed: 'ผ่านแล้ว',
-    output_: 'ผลลัพธ์', empty: 'กด “ลองรัน” เพื่อดูว่าโค้ดพิมพ์อะไรออกมา', clear: 'ล้างแชท', ask: 'ถาม Lumi เช่น ทำไมโค้ดนี้ error',
-    loading: 'กำลังเตรียม Python…', copy: 'คัดลอกโค้ด', shot: 'บันทึกภาพโค้ด',
-    grading: 'กำลังตรวจกับตัวอย่าง…', pass: (n) => `✓ ผ่านตัวอย่างที่ ${n}`, fail: (n) => `✗ ไม่ผ่านตัวอย่างที่ ${n}`,
-    expected: 'ควรได้', got: 'ได้จริง', allPassed: '✓ ผ่านครบ กด “ส่งคำตอบ” ได้เลย',
-    rewardLine: (xp, coins) => `ได้รับ +${xp} XP และ +${coins} เหรียญ`, submitted: 'ส่งคำตอบแล้ว',
-    submitError: '✗ ส่งไม่สำเร็จ', submitFallback: 'ส่งคำตอบไม่ได้', copied: 'คัดลอกโค้ดแล้ว', copyFailed: 'เบราว์เซอร์นี้คัดลอกโค้ดไม่ได้',
-    submitHint: 'ต้องกด “ตรวจคำตอบ” ให้ผ่านก่อนจึงส่งได้',
-    reset: 'เริ่มโค้ดใหม่จากตอนต้นแล้ว', resetLabel: 'เริ่มโค้ดใหม่', backToLearn: 'กลับไปหน้าบทเรียน', help: 'ช่วยเหลือ',
-    aiHint: 'ขอคำใบ้ หรือให้ช่วยดูว่าโค้ดผิดตรงไหน', more: 'เครื่องมือเพิ่มเติม',
-    step1: 'แก้หรือเขียนโค้ดในช่องทางขวา', step2: 'กด “ตรวจคำตอบ” ระบบจะลองโค้ดกับตัวอย่าง', step3: 'ผ่านแล้วกด “ส่งคำตอบ” เพื่อรับรางวัล',
-    reroll: 'เปลี่ยนโจทย์', rerollsLeft: (n) => `เปลี่ยนโจทย์ได้อีก ${n} ครั้ง`, solvedMeta: 'ส่งแล้ว กำลังโหลดโจทย์ใหม่',
-  },
-  en: {
-    coins: 'coins', instructions: 'Instructions', example: 'Example', input: 'Input', output: 'Output', reward: 'Reward',
-    hideAi: 'Hide Lumi', openAi: 'Ask Lumi', run: 'Run', runTests: 'Check answer', passed: 'Passed',
-    output_: 'Output', empty: 'Press “Run” to see what your code prints.', clear: 'Clear chat', ask: 'Ask Lumi, e.g. why does this error?',
-    loading: 'Getting Python ready…', copy: 'Copy code', shot: 'Save a picture of the code',
-    grading: 'Checking against the example…', pass: (n) => `✓ Example ${n} passed`, fail: (n) => `✗ Example ${n} failed`,
-    expected: 'Expected', got: 'Got', allPassed: '✓ All passed. You can submit now.',
-    rewardLine: (xp, coins) => `+${xp} XP and +${coins} coins`, submitted: 'Answer submitted.',
-    submitError: '✗ Could not submit', submitFallback: 'Unable to submit.', copied: 'Code copied.', copyFailed: 'This browser cannot copy the code.',
-    submitHint: 'Pass “Check answer” first to submit.',
-    reset: 'Code reset to the start.', resetLabel: 'Start over', backToLearn: 'Back to lessons', help: 'Help',
-    aiHint: 'Get a hint or have your code looked at', more: 'More tools',
-    step1: 'Fix or write the code on the right', step2: 'Press “Check answer” to test it on the example', step3: 'Once it passes, press “Submit” for the reward',
-    reroll: 'New task', rerollsLeft: (n) => `${n} new tasks left`, solvedMeta: 'Submitted, loading the next task',
-  },
-};
-
-
 export default function CodingWorkspace({
   taskId,
   sectionLabel,
@@ -86,8 +50,7 @@ export default function CodingWorkspace({
   onTaskSubmitted,
   workspaceNotice = '',
 }) {
-  const { i18n } = useTranslation();
-  const w = String(i18n.language || 'th').startsWith('en') ? WORDS.en : WORDS.th;
+  const { t, i18n } = useTranslation();
   const [code, setCode] = useState(initialCode);
   const [terminalLines, setTerminalLines] = useState([]);
   // Python runs in the shared Web Worker (usePyodide) so an infinite loop in a
@@ -127,14 +90,23 @@ export default function CodingWorkspace({
     }
   }, [chatHistory]);
 
+  // A new task starts clean. The greeting is read through a ref so that
+  // switching language does not wipe the learner's code.
+  const starterRef = useRef(starterMessage);
+  starterRef.current = starterMessage;
   useEffect(() => {
     setCode(initialCode);
     setTerminalLines([]);
     setIsSuccess(false);
     setHasPassedTests(false);
-    setChatHistory([{ role: 'ai', text: starterMessage }]);
+    setChatHistory([{ role: 'ai', text: starterRef.current }]);
     stopLumi();
-  }, [initialCode, starterMessage, taskId, stopLumi]);
+  }, [initialCode, taskId, stopLumi]);
+
+  // While the chat is still only the greeting, it follows a language switch.
+  useEffect(() => {
+    setChatHistory((prev) => (prev.length === 1 && prev[0].role === 'ai' ? [{ role: 'ai', text: starterMessage }] : prev));
+  }, [starterMessage]);
 
   // Interactive input() for the worker: show the prompt and resolve when the
   // learner presses Enter (see handleInputKeyDown).
@@ -170,7 +142,7 @@ export default function CodingWorkspace({
     });
 
     if (!result.success && !result.interrupted && result.error && result.error !== 'Timeout') {
-      const explained = friendlyPyError(result.error);
+      const explained = friendlyPyError(result.error, i18n.resolvedLanguage);
       if (explained.message) appendLine(explained.message);
     }
     setIsRunning(false);
@@ -179,7 +151,7 @@ export default function CodingWorkspace({
   const handleRunTests = async () => {
     if (pyStatus !== 'ready' || isRunning) return;
     setIsRunning(true);
-    setTerminalLines([w.grading]);
+    setTerminalLines([t('codingWorkspace.grading')]);
     let allPassed = true;
     setIsSuccess(false);
     setHasPassedTests(false);
@@ -225,11 +197,11 @@ export default function CodingWorkspace({
       const actual = normalizeText(captured);
       const expected = normalizeText(test.expected);
       if (actual.includes(expected)) {
-        appendLine(w.pass(index + 1));
+        appendLine(t('codingWorkspace.pass', { n: index + 1 }));
       } else {
-        appendLine(w.fail(index + 1));
-        appendLine(`${w.expected}: ${expected}`);
-        appendLine(`${w.got}: ${actual}`);
+        appendLine(t('codingWorkspace.fail', { n: index + 1 }));
+        appendLine(`${t('terminal.expected')}: ${expected}`);
+        appendLine(`${t('terminal.got')}: ${actual}`);
         allPassed = false;
         break;
       }
@@ -240,7 +212,7 @@ export default function CodingWorkspace({
     if (allPassed) {
       setIsSuccess(true);
       setHasPassedTests(true);
-      appendLine(w.allPassed);
+      appendLine(t('codingWorkspace.allPassed'));
     }
   };
 
@@ -249,15 +221,15 @@ export default function CodingWorkspace({
     setIsSubmitting(true);
     try {
       const result = await onSubmitTask({ taskId, code });
-      appendLine(w.rewardLine(result?.reward?.xp || rewardXp, result?.reward?.coins || rewardCoins));
-      appendLine(result?.message || w.submitted);
+      appendLine(t('codingWorkspace.rewardLine', { xp: result?.reward?.xp || rewardXp, coins: result?.reward?.coins || rewardCoins }));
+      appendLine(result?.message || t('codingWorkspace.submitted'));
       setIsSuccess(true);
       setHasPassedTests(false);
       onTaskSubmitted?.(result);
     } catch (error) {
       const failure = error?.response?.data;
-      appendLine(`${w.submitError}: ${failure?.detail || failure?.error || error.message || w.submitFallback}`);
-      if (failure?.hint) appendLine(`คำแนะนำ: ${failure.hint}`);
+      appendLine(`${t('codingWorkspace.submitError')}: ${failure?.detail || failure?.error || error.message || t('codingWorkspace.submitFallback')}`);
+      if (failure?.hint) appendLine(t('codingWorkspace.tip', { hint: failure.hint }));
     } finally {
       setIsSubmitting(false);
     }
@@ -286,7 +258,7 @@ export default function CodingWorkspace({
     const userLevel = storedUser?.level || storedUser?.user?.level || 1;
     const newHistory = [...chatHistory, { role: 'user', text: messageToSend }];
 
-    setChatHistory([...newHistory, { role: 'ai', text: 'Lumi กำลังอ่านโจทย์และโค้ดของคุณ...', pending: true }]);
+    setChatHistory([...newHistory, { role: 'ai', text: t('codingWorkspace.lumiReading'), pending: true }]);
     setChatInput('');
 
     // Sends the problem, the code and the chat so far. This used to send only
@@ -304,17 +276,17 @@ export default function CodingWorkspace({
     );
 
     let text = result.text;
-    if (result.stopped) text = text ? `${text} …` : 'หยุดคำตอบแล้ว ถามใหม่ได้เลยนะคะ';
-    else if (result.failed && !text) text = 'ตอนนี้ Lumi ตอบไม่ได้ชั่วคราว ลองถามใหม่อีกครั้งนะคะ';
+    if (result.stopped) text = text ? `${text} …` : t('codingWorkspace.lumiStopped');
+    else if (result.failed && !text) text = t('codingWorkspace.lumiFailed');
     setChatHistory([...newHistory, { role: 'ai', text }]);
   };
 
   const copyCode = async () => {
     try {
       await navigator.clipboard.writeText(code);
-      appendLine(w.copied);
+      appendLine(t('codingWorkspace.copied'));
     } catch {
-      appendLine(w.copyFailed);
+      appendLine(t('codingWorkspace.copyFailed'));
     }
   };
 
@@ -322,7 +294,7 @@ export default function CodingWorkspace({
     setCode(initialCode);
     setHasPassedTests(false);
     setIsSuccess(false);
-    setTerminalLines([w.reset]);
+    setTerminalLines([t('codingWorkspace.reset')]);
   };
 
   const hasInput = String(example?.input ?? '').trim() !== '';
@@ -334,39 +306,39 @@ export default function CodingWorkspace({
           className="mb-3 inline-flex min-h-target items-center gap-1.5 rounded-lg py-1 text-sm font-semibold text-slate-500 transition-colors hover:text-slate-900"
         >
           <ArrowLeft size={16} aria-hidden="true" />
-          {w.backToLearn}
+          {t('codingWorkspace.backToLearn')}
         </Link>
         <p className={`text-sm font-bold ${tone.text}`}>{sectionLabel}</p>
         <h1 className="mt-1 text-xl font-black leading-snug text-slate-900">{title}</h1>
       </div>
 
-      <BriefHeading>{w.instructions}</BriefHeading>
+      <BriefHeading>{t('codingWorkspace.instructions')}</BriefHeading>
       <div className="space-y-3 px-5 py-4 text-[15px] leading-7 text-slate-800">
         {instructions.map((instruction) => (
           <p key={instruction}><InlineCodeText text={instruction} /></p>
         ))}
         {example && String(example.output ?? '').trim() ? (
           <div className="rounded-xl border border-slate-200 bg-white p-3 font-mono text-[13px] leading-6">
-            <p className="mb-1 font-sans text-xs font-bold text-slate-500">{w.example}</p>
-            {hasInput ? <p className="whitespace-pre-wrap text-slate-600">{w.input}: {example.input}</p> : null}
-            <p className="whitespace-pre-wrap font-bold text-slate-900">{w.output}: {example.output}</p>
+            <p className="mb-1 font-sans text-xs font-bold text-slate-500">{t('codingWorkspace.example')}</p>
+            {hasInput ? <p className="whitespace-pre-wrap text-slate-600">{t('codingWorkspace.input')}: {example.input}</p> : null}
+            <p className="whitespace-pre-wrap font-bold text-slate-900">{t('codingWorkspace.output')}: {example.output}</p>
           </div>
         ) : null}
         <ol className="space-y-1.5 text-sm text-slate-600">
-          <li><span className="font-bold text-slate-800">1.</span> {w.step1}</li>
-          <li><span className="font-bold text-slate-800">2.</span> {w.step2}</li>
-          <li><span className="font-bold text-slate-800">3.</span> {w.step3}</li>
+          <li><span className="font-bold text-slate-800">1.</span> {t('codingWorkspace.step1')}</li>
+          <li><span className="font-bold text-slate-800">2.</span> {t('codingWorkspace.step2')}</li>
+          <li><span className="font-bold text-slate-800">3.</span> {t('codingWorkspace.step3')}</li>
         </ol>
         {(rewardXp > 0 || rewardCoins > 0) ? (
           <p className="inline-flex items-center gap-2 rounded-lg bg-amber-50 px-3 py-1.5 text-sm font-bold text-amber-800">
             <Coins size={15} aria-hidden="true" />
-            {w.reward} +{rewardXp} XP · +{rewardCoins} {w.coins}
+            {t('codingWorkspace.reward')} +{rewardXp} XP · +{rewardCoins} {t('codingWorkspace.coins')}
           </p>
         ) : null}
         {workspaceNotice ? <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm font-semibold text-amber-800">{workspaceNotice}</p> : null}
       </div>
 
-      <BriefHeading>{w.help}</BriefHeading>
+      <BriefHeading>{t('codingWorkspace.help')}</BriefHeading>
       <div className="px-5 py-4">
         <button
           type="button"
@@ -375,8 +347,8 @@ export default function CodingWorkspace({
         >
           <img src="/data_MiNiGame/NPC_lumi/lumi_smile.png" alt="" className="h-9 w-9 shrink-0 rounded-full bg-sky-50 object-contain" />
           <span className="min-w-0">
-            <span className="block text-sm font-bold text-slate-900">{w.openAi}</span>
-            <span className="block text-xs text-slate-500">{w.aiHint}</span>
+            <span className="block text-sm font-bold text-slate-900">{t('codingWorkspace.openAi')}</span>
+            <span className="block text-xs text-slate-500">{t('codingWorkspace.aiHint')}</span>
           </span>
         </button>
       </div>
@@ -387,7 +359,6 @@ export default function CodingWorkspace({
     <div className="mx-auto flex h-full min-h-0 max-w-[1600px] flex-col">
       <CodeWorkbench
         accent={accent === 'rose' ? 'rose' : 'blue'}
-        isThai={w === WORDS.th}
         brief={brief}
         fileTabs={<FileTab name="main.py" active onSelect={() => {}} />}
         editor={
@@ -418,18 +389,18 @@ export default function CodingWorkspace({
         }
         toolbarStart={
           <WorkbenchMenu
-            label={w.more}
+            label={t('workbench.moreTools')}
             items={[
-              { id: 'copy', icon: Copy, label: w.copy, onClick: copyCode },
-              { id: 'reset', icon: RotateCcw, label: w.resetLabel, onClick: resetCode },
-              { id: 'lumi', icon: MessageSquareCode, label: w.openAi, onClick: () => setIsAiOpen(true) },
+              { id: 'copy', icon: Copy, label: t('codingWorkspace.copy'), onClick: copyCode },
+              { id: 'reset', icon: RotateCcw, label: t('codingWorkspace.resetLabel'), onClick: resetCode },
+              { id: 'lumi', icon: MessageSquareCode, label: t('codingWorkspace.openAi'), onClick: () => setIsAiOpen(true) },
             ]}
           />
         }
         toolbarEnd={
           <>
             <ToolButton icon={Play} onClick={handleRun} disabled={isRunning || isLoading}>
-              {w.run}
+              {t('codingWorkspace.run')}
             </ToolButton>
             {/* One filled button at a time: "check" until the answer passes,
                 then "send". Send stays visible but disabled before that, with
@@ -457,9 +428,9 @@ export default function CodingWorkspace({
                   disabled={isRunning || isLoading}
                   data-tour="ai-task-tests"
                 >
-                  {w.runTests}
+                  {t('codingWorkspace.runTests')}
                 </ToolButton>
-                <span title={w.submitHint} className="hidden sm:inline-flex">
+                <span title={t('codingWorkspace.submitHint')} className="hidden sm:inline-flex">
                   <ToolButton icon={Send} disabled data-tour="ai-task-submit">{submitLabel}</ToolButton>
                 </span>
               </>
@@ -469,9 +440,9 @@ export default function CodingWorkspace({
         terminal={
           <OutputPanel
             ref={terminalRef}
-            title={w.output_}
+            title={t('workbench.output')}
             lines={terminalLines}
-            emptyText={isLoading ? w.loading : w.empty}
+            emptyText={isLoading ? t('codingWorkspace.loading') : t('codingWorkspace.empty')}
           >
             {inputResolverRef.current ? (
               <InputPrompt
@@ -486,7 +457,7 @@ export default function CodingWorkspace({
         footer={
           <WorkbenchFooter
             title={title}
-            meta={isSuccess && !hasPassedTests ? w.solvedMeta : `${sectionLabel} · ${w.rerollsLeft(rerollsRemaining)}`}
+            meta={isSuccess && !hasPassedTests ? t('codingWorkspace.solvedMeta') : `${sectionLabel} · ${t('codingWorkspace.rerollsLeft', { n: rerollsRemaining })}`}
             extra={
               <button
                 type="button"
@@ -495,7 +466,7 @@ export default function CodingWorkspace({
                 className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-slate-300 px-3 text-sm font-bold text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <RefreshCcw size={15} className={rerolling ? 'animate-spin' : ''} aria-hidden="true" />
-                {w.reroll}
+                {t('codingWorkspace.reroll')}
               </button>
             }
           />
@@ -510,7 +481,6 @@ export default function CodingWorkspace({
             onStop={lumi.stop}
             onClear={() => setChatHistory([{ role: 'ai', text: starterMessage }])}
             onClose={() => setIsAiOpen(false)}
-            isThai={w === WORDS.th}
           />
         }
         onLumiClose={() => setIsAiOpen(false)}

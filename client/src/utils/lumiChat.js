@@ -11,8 +11,8 @@ const HISTORY_TURNS = 6;
 // model reads every character before it writes the first one (CPU-only host).
 const MAX_CODE_CHARS = 4000;
 
-const SYSTEM_INTRO = 'คุณคือ Lumi ผู้ช่วยสอน Python ของผู้เรียนที่เพิ่งเริ่มต้น ตอบเป็นภาษาไทย สั้น ตรงประเด็น';
-const NO_FULL_SOLUTION = 'ตอบเรื่องโจทย์ข้อนี้โดยตรง ถ้าผู้เรียนขอให้เขียนโค้ดให้ อย่าเฉลยทั้งข้อ ให้บอกแนวทางและชี้จุดที่ต้องแก้แทน';
+const SYSTEM_INTRO = 'คุณคือ Lumi ผู้ช่วยสอน Python ของผู้เรียนที่เพิ่งเริ่มต้น ตอบเป็นภาษาไทย สั้น ตรงประเด็น'; // i18n-ignore: sent to the model, not shown
+const NO_FULL_SOLUTION = 'ตอบเรื่องโจทย์ข้อนี้โดยตรง ถ้าผู้เรียนขอให้เขียนโค้ดให้ อย่าเฉลยทั้งข้อ ให้บอกแนวทางและชี้จุดที่ต้องแก้แทน'; // i18n-ignore: sent to the model, not shown
 
 const asText = (value) => (Array.isArray(value) ? value.join('\n') : String(value ?? '')).trim();
 
@@ -27,11 +27,11 @@ const asText = (value) => (Array.isArray(value) ? value.join('\n') : String(valu
  */
 export function buildLumiMessages({ title, description, level, code, history = [], userText }) {
   const lines = [SYSTEM_INTRO, NO_FULL_SOLUTION];
-  if (asText(title)) lines.push(`โจทย์: ${asText(title)}`);
-  if (asText(description)) lines.push(`คำอธิบายโจทย์:\n${asText(description)}`);
-  if (asText(level)) lines.push(`ระดับของผู้เรียน: ${asText(level)}`);
+  if (asText(title)) lines.push(`โจทย์: ${asText(title)}`); // i18n-ignore: sent to the model, not shown
+  if (asText(description)) lines.push(`คำอธิบายโจทย์:\n${asText(description)}`); // i18n-ignore: sent to the model, not shown
+  if (asText(level)) lines.push(`ระดับของผู้เรียน: ${asText(level)}`); // i18n-ignore: sent to the model, not shown
   const source = String(code ?? '');
-  if (source.trim()) lines.push(`โค้ดล่าสุดของผู้เรียน:\n${source.slice(0, MAX_CODE_CHARS)}`);
+  if (source.trim()) lines.push(`โค้ดล่าสุดของผู้เรียน:\n${source.slice(0, MAX_CODE_CHARS)}`); // i18n-ignore: sent to the model, not shown
 
   const earlier = history
     .filter((m) => (m?.role === 'user' || m?.role === 'ai') && asText(m.text) && !m.pending)

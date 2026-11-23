@@ -3,8 +3,6 @@
 export const PENDING_FILES = [
   'components/CompetitiveGenerator.jsx',
   'components/SettingsModal.jsx',
-  'components/learning/AiTaskPage.jsx',
-  'components/learning/CodingWorkspace.jsx',
   'components/learning/ProgressCelebration.jsx',
   'components/shop/CosmeticTryButton.jsx',
   'components/shop/PurchaseConfirmDialog.jsx',
@@ -25,12 +23,10 @@ export const PENDING_FILES = [
   'pages/Arcade/widgets/BattleRoyaleGameplayView.jsx',
   'pages/Arcade/widgets/PublicRoomBrowser.jsx',
   'pages/CompetitiveArena.jsx',
-  'pages/ExercisePage.jsx',
   'pages/MiNi_Game.jsx',
   'pages/ProfilePage.jsx',
   'pages/ShopPage.jsx',
   'pages/leaderboard-data.js',
   'themes/themes.js',
   'utils/gameModeAccess.js',
-  'utils/lumiChat.js',
 ];
