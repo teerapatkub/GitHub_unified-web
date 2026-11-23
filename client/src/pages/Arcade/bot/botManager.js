@@ -2,7 +2,21 @@
 // Manager for real-time Arcade Battle Royale Bot AI Engines
 
 import { BotAIEngine } from './botAI.js';
+import i18n from '../../../i18n.js';
+import { translateWith } from '../translations.js';
+import { SHOP_UI_META } from '../constants.js';
 import arcadeConfig from '../../../../../shared/arcadeConfig.json';
+
+// Bot messages are shown to the player the moment they happen, so the language is
+// read here, at that moment, not captured when the match started.
+const say = (key, params = {}) => {
+  const lang = i18n.language === 'th' ? 'th' : 'en';
+  const meta = params.item ? SHOP_UI_META.find((m) => m.id === params.item.id) : null;
+  const item = params.item
+    ? (meta ? `${meta.icon} ${translateWith(lang, meta.nameKey)}` : (params.item.name || params.item.type))
+    : undefined;
+  return translateWith(lang, key, { ...params, item });
+};
 
 class BotManager {
   constructor() {
@@ -100,7 +114,7 @@ class BotManager {
           if (playerShield && releaseShield?.(playerShield)) {
             // Player's Shield blocks the incoming item entirely — including
             // economic ones like cashSteal/taxCollection, not just debuffs.
-            notify(`🛡️ เกราะของคุณป้องกันการโจมตีจาก ${attackerName} ด้วยไอเทม ${item.name || item.type}!`, "success");
+            notify(say('playerShieldBlockedMsg', { attacker: attackerName, item }), "success");
             return;
           }
 
@@ -133,7 +147,7 @@ class BotManager {
             activeEffects: [...prev.activeEffects.filter(e => e.type !== newEffect.type), newEffect]
           }));
 
-          notify(`🚨 ${attackerName} ใช้ไอเทม ${item.name || item.type} โจมตีใส่คุณ!`, "error");
+          notify(say('botAttackedYouMsg', { attacker: attackerName, item }), "error");
         }
         // Scenario B: Bot affects another Bot
         else if (this.botMap.has(targetName)) {
@@ -145,12 +159,12 @@ class BotManager {
               : Math.min(arcadeConfig.cashSteal.flatAmount, targetBot.cash);
             targetBot.cash -= stolen;
             if (attackerBot) attackerBot.cash += stolen;
-            notify(`💸 ${attackerName} ขโมยเงิน 🪙 ${stolen} จาก ${targetName}!`, "warning");
+            notify(say('botStoleCashMsg', { attacker: attackerName, amount: stolen, target: targetName }), "warning");
             return;
           }
           const targetBot = this.botMap.get(targetName);
           const result = targetBot.receiveAttack(attackerName, item);
-          notify(result.msg, "warning");
+          notify(say(result.msgKey, result.msgParams), "warning");
         }
       }, scoreboard);
     }

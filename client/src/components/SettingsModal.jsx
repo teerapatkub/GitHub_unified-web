@@ -38,7 +38,7 @@ export default function SettingsModal({ open, onClose, volume, onVolumeChange })
                                 className={`flex-1 py-3 px-4 rounded-xl border-2 text-sm font-bold transition-all ${i18n.language === 'th' ? 'bg-blue-50 text-blue-700 border-blue-500 shadow-sm' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50 hover:border-slate-300'}`}
                                 onClick={() => i18n.changeLanguage('th')}
                             >
-                                ภาษาไทย
+                                {/* i18n-ignore: a language is named in its own language in both UIs */}ภาษาไทย
                             </button>
                         </div>
                     </div>

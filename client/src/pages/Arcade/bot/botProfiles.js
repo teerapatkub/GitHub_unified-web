@@ -1,5 +1,6 @@
 // client/src/pages/Arcade/bot/botProfiles.js
 // Definitions of Bot AI Personas & Decision Weights for Arcade Battle Royale
+// `descriptionKey` is a key into pages/Arcade/translations.js, translated where it is shown.
 
 export const BOT_PERSONALITIES = {
   SPEED: 'SPEED',         // High coding speed, focuses on pure points
@@ -18,7 +19,7 @@ export const BOT_PROFILES = [
     accuracy: 0.95,
     attackChance: 0.2,        // 20% chance to buy attack item
     favoriteItems: ['scoreMultiplier', 'inkFog'],
-    description: 'สายสปีด พิมพ์โค้ดเร็วมาก มุ่งเน้นเก็บคะแนนนำก่อนใคร'
+    descriptionKey: 'botDescSpeed'
   },
   {
     id: 'bot_bughunter',
@@ -29,7 +30,7 @@ export const BOT_PROFILES = [
     accuracy: 0.85,
     attackChance: 0.8,        // 80% chance to buy attack items
     favoriteItems: ['timeFreeze', 'inkFog', 'mirrorMode', 'screenShake'],
-    description: 'สายก่อกวน ชอบซื้อไอเทมหมึกบังตา แช่แข็ง กลับหัวโค้ด ยิงใส่ผู้เล่น'
+    descriptionKey: 'botDescSaboteur'
   },
   {
     id: 'bot_nullpointer',
@@ -40,7 +41,7 @@ export const BOT_PROFILES = [
     accuracy: 0.90,
     attackChance: 0.4,
     favoriteItems: ['blackout', 'screenDimmer', 'timeFreeze'],
-    description: 'สายแก้แค้น จะจดจำและยิงไอเทมสวนคืนใส่คนที่เคยโจมตีมันเท่านั้น'
+    descriptionKey: 'botDescRevenge'
   },
   {
     id: 'bot_codemaster',
@@ -51,7 +52,7 @@ export const BOT_PROFILES = [
     accuracy: 0.98,
     attackChance: 0.5,
     favoriteItems: ['shield', 'scoreMultiplier', 'timeFreeze'],
-    description: 'สายโปร บาลานซ์การพิมพ์โค้ด การกางเกราะป้องกัน และการยิงก่อกวน'
+    descriptionKey: 'botDescBalanced'
   },
   {
     id: 'bot_syntaxpro',
@@ -62,7 +63,7 @@ export const BOT_PROFILES = [
     accuracy: 0.92,
     attackChance: 0.3,
     favoriteItems: ['scoreMultiplier', 'shield'],
-    description: 'สายปั๊มคะแนน ซื้อ Score Booster และตั้งรับกางเกราะ'
+    descriptionKey: 'botDescBooster'
   }
 ];
 

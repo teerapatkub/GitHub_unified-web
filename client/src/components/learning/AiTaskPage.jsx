@@ -165,8 +165,8 @@ export default function AiTaskPage({ mode = 'exercise', user, onUserRefresh }) {
       nextQueue.push({
         id: `task-success-${Date.now()}`,
         type: 'success',
-        title: mode === 'challenge' ? t('aiTask.challengeCleared') : t('aiTask.missionComplete'),
-        subtitle: mode === 'challenge' ? t('aiTask.challengeClearedBody') : t('aiTask.missionCompleteBody'),
+        title: { key: mode === 'challenge' ? 'aiTask.challengeCleared' : 'aiTask.missionComplete' },
+        subtitle: { key: mode === 'challenge' ? 'aiTask.challengeClearedBody' : 'aiTask.missionCompleteBody' },
         rewards: {
           xp: Number(result?.reward?.xp || 0),
           coins: Number(result?.reward?.coins || 0),
@@ -178,10 +178,10 @@ export default function AiTaskPage({ mode = 'exercise', user, onUserRefresh }) {
       nextQueue.push({
         id: `level-up-${Date.now()}`,
         type: 'levelup',
-        title: t('aiTask.levelUp', { level: result?.celebration?.newLevel }),
+        title: { key: 'aiTask.levelUp', params: { level: result?.celebration?.newLevel } },
         subtitle: result?.celebration?.tierChanged
-          ? t('aiTask.tierUp', { tier: result?.celebration?.newTier })
-          : t('aiTask.levelUpBody'),
+          ? { key: 'aiTask.tierUp', params: { tier: result?.celebration?.newTier } }
+          : { key: 'aiTask.levelUpBody' },
         previousLevel: Number(result?.celebration?.previousLevel || 1),
         newLevel: Number(result?.celebration?.newLevel || 1),
         rewards: {
@@ -197,7 +197,7 @@ export default function AiTaskPage({ mode = 'exercise', user, onUserRefresh }) {
     if (nextQueue.length > 0) {
       setCelebrationQueue((prev) => [...prev, ...nextQueue]);
     }
-  }, [mode, t]);
+  }, [mode]);
 
   const activeCelebration = celebrationQueue[0] || null;
   const closeCelebration = useCallback(() => {

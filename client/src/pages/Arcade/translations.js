@@ -382,7 +382,53 @@ export const TRANSLATIONS = {
     task2Title: "Medium: Anagram check",
     task2Desc: "Write a python function `is_anagram(s, t)` returning True if they are anagrams.",
     task3Title: "Hard: Two Sum Solver",
-    task3Desc: "Write a function `two_sum(nums, target)` returning indices of numbers adding up to target."
+    task3Desc: "Write a function `two_sum(nums, target)` returning indices of numbers adding up to target.",
+    matchStarted: "🎮 Match started!",
+    loadingArcadeStats: "Loading Arcade stats...",
+    loadingArcadeHistory: "Loading Arcade history...",
+    loadingArcadeRoundResults: "Loading Arcade round results...",
+    loadingArcadeRooms: "Loading Arcade rooms...",
+    roomsLoadFailed: "Could not load the room list.",
+    submittedThisRound: "✓ Answer submitted for this round",
+    editLockedUntilRoundEnds: "You can't edit your code until the round ends · wait for the result, then go on to the next round",
+    spectateHintAfterSubmit: "Meanwhile, tap a player's name to see their code · items can be used again next round",
+    answerSaveFailed: "Could not save your answer. Please retry.",
+    codeRanServerChecks: "Code ran. The server will check your answer after submission.",
+    roomNameRequired: "Please enter a room name.",
+    roomCreated: "Room \"{{name}}\" (code: {{code}}) created!",
+    roomCreateFailed: "Could not create the room.",
+    roomCreateError: "Something went wrong creating the room.",
+    roomJoined: "Joined room \"{{name}}\".",
+    roomJoinFailed: "Could not join the room.",
+    roomJoinError: "Something went wrong joining the room.",
+    matchStartFailed: "Could not start the match.",
+    matchStartError: "Something went wrong starting the game.",
+    roomSettingsSaved: "Room settings updated.",
+    roomSettingsFailed: "Could not update the settings.",
+    roomSettingsError: "Something went wrong saving the room settings.",
+    hostTransferred: "Host role passed to {{name}}.",
+    hostTransferFailed: "Could not pass the host role.",
+    hostTransferError: "Something went wrong passing the host role.",
+    playerKicked: "{{name}} was removed from the room.",
+    kickFailed: "Could not remove the player.",
+    kickError: "Something went wrong removing the player.",
+    botAdded: "🤖 Bot \"{{name}}\" joined the room!",
+    botAddFailed: "Could not add a bot.",
+    botAddError: "Something went wrong adding the bot.",
+    leaveRoomFailed: "Could not leave the room.",
+    leaveRoomConnError: "Connection problem. Please try leaving the room again.",
+    postMatchFailed: "Could not complete the post-match choice.",
+    postMatchConnError: "Connection problem. Please try again.",
+    botBlockedMsg: "🛡️ {{name}} blocked {{item}} with a shield!",
+    botHitMsg: "💥 {{name}} was hit with {{item}}!",
+    playerShieldBlockedMsg: "🛡️ Your shield blocked {{attacker}}'s {{item}}!",
+    botAttackedYouMsg: "🚨 {{attacker}} hit you with {{item}}!",
+    botStoleCashMsg: "💸 {{attacker}} stole 🪙 {{amount}} from {{target}}!",
+    botDescSpeed: "Speed type: types code very fast and aims to take the lead on points first",
+    botDescSaboteur: "Troublemaker: loves buying Ink Fog, Freeze and Mirror items to hit players with",
+    botDescRevenge: "Revenge type: remembers who attacked it and only hits back at them",
+    botDescBalanced: "Pro type: balances typing code, putting up shields and sabotage",
+    botDescBooster: "Score grinder: buys Score Booster and keeps a shield up"
   },
   th: {
     draft_restoring: "กำลังกู้คืนข้อมูลเกมที่บันทึกไว้…",
@@ -757,7 +803,53 @@ export const TRANSLATIONS = {
     task2Title: "กลาง: ตรวจสอบแอนนาแกรม",
     task2Desc: "เขียนฟังก์ชัน `is_anagram(s, t)` ส่งกลับ True หากทั้งสองคำสร้างจากกลุ่มอักษรเดียวกัน",
     task3Title: "ยาก: ผลรวมสองจำนวน (Two Sum)",
-    task3Desc: "เขียนฟังก์ชัน `two_sum(nums, target)` คืนค่าดัชนีของเลขสองตำแหน่งในอาร์เรย์ที่บวกได้เป้าหมาย"
+    task3Desc: "เขียนฟังก์ชัน `two_sum(nums, target)` คืนค่าดัชนีของเลขสองตำแหน่งในอาร์เรย์ที่บวกได้เป้าหมาย",
+    matchStarted: "🎮 เริ่มการแข่งขัน!",
+    loadingArcadeStats: "กำลังโหลดสถิติ Arcade...",
+    loadingArcadeHistory: "กำลังโหลดประวัติ Arcade...",
+    loadingArcadeRoundResults: "กำลังโหลดผลรอบ Arcade...",
+    loadingArcadeRooms: "กำลังโหลดห้อง Arcade...",
+    roomsLoadFailed: "โหลดรายการห้องไม่สำเร็จ",
+    submittedThisRound: "✓ ส่งคำตอบรอบนี้แล้ว",
+    editLockedUntilRoundEnds: "แก้โค้ดไม่ได้จนจบรอบ · รอผลแล้วไปต่อรอบถัดไป",
+    spectateHintAfterSubmit: "ระหว่างนี้กดที่ชื่อผู้เล่นเพื่อดูโค้ดคนอื่นได้ · ไอเทมใช้ได้อีกครั้งในรอบถัดไป",
+    answerSaveFailed: "บันทึกคำตอบไม่สำเร็จ กรุณาลองอีกครั้ง",
+    codeRanServerChecks: "โค้ดรันแล้ว เซิร์ฟเวอร์จะตรวจคำตอบหลังส่ง",
+    roomNameRequired: "กรุณาระบุชื่อห้องแข่งขัน",
+    roomCreated: "สร้างห้อง \"{{name}}\" (รหัส: {{code}}) สำเร็จ!",
+    roomCreateFailed: "สร้างห้องไม่สำเร็จ",
+    roomCreateError: "เกิดข้อผิดพลาดในการสร้างห้อง",
+    roomJoined: "เข้าร่วมห้อง \"{{name}}\" เรียบร้อยแล้ว",
+    roomJoinFailed: "ไม่สามารถเข้าร่วมห้องได้",
+    roomJoinError: "เกิดข้อผิดพลาดในการเข้าร่วมห้อง",
+    matchStartFailed: "ไม่สามารถเริ่มการแข่งขันได้",
+    matchStartError: "เกิดข้อผิดพลาดในการเริ่มเกม",
+    roomSettingsSaved: "อัปเดตการตั้งค่าห้องสำเร็จ",
+    roomSettingsFailed: "ไม่สามารถอัปเดตการตั้งค่าได้",
+    roomSettingsError: "เกิดข้อผิดพลาดในการตั้งค่าห้อง",
+    hostTransferred: "โอนสิทธิ์หัวห้องให้คุณ {{name}} แล้ว",
+    hostTransferFailed: "โอนสิทธิ์ไม่สำเร็จ",
+    hostTransferError: "เกิดข้อผิดพลาดในการโอนสิทธิ์",
+    playerKicked: "เตะผู้เล่น {{name}} ออกจากห้องแล้ว",
+    kickFailed: "เตะผู้เล่นไม่สำเร็จ",
+    kickError: "เกิดข้อผิดพลาดในการเตะผู้เล่น",
+    botAdded: "🤖 เพิ่มบอท \"{{name}}\" เข้าร่วมห้องแล้ว!",
+    botAddFailed: "ไม่สามารถเพิ่มบอทได้",
+    botAddError: "เกิดข้อผิดพลาดในการเพิ่มบอท",
+    leaveRoomFailed: "ไม่สามารถออกจากห้องได้",
+    leaveRoomConnError: "การเชื่อมต่อขัดข้อง กรุณาลองออกจากห้องอีกครั้ง",
+    postMatchFailed: "ไม่สามารถดำเนินการหลังจบเกมได้",
+    postMatchConnError: "การเชื่อมต่อขัดข้อง กรุณาลองอีกครั้ง",
+    botBlockedMsg: "🛡️ {{name}} กางเกราะป้องกันไอเทม {{item}} ได้สำเร็จ!",
+    botHitMsg: "💥 {{name}} โดนโจมตีด้วยไอเทม {{item}}!",
+    playerShieldBlockedMsg: "🛡️ เกราะของคุณป้องกันการโจมตีจาก {{attacker}} ด้วยไอเทม {{item}}!",
+    botAttackedYouMsg: "🚨 {{attacker}} ใช้ไอเทม {{item}} โจมตีใส่คุณ!",
+    botStoleCashMsg: "💸 {{attacker}} ขโมยเงิน 🪙 {{amount}} จาก {{target}}!",
+    botDescSpeed: "สายสปีด พิมพ์โค้ดเร็วมาก มุ่งเน้นเก็บคะแนนนำก่อนใคร",
+    botDescSaboteur: "สายก่อกวน ชอบซื้อไอเทมหมึกบังตา แช่แข็ง กลับหัวโค้ด ยิงใส่ผู้เล่น",
+    botDescRevenge: "สายแก้แค้น จะจดจำและยิงไอเทมสวนคืนใส่คนที่เคยโจมตีมันเท่านั้น",
+    botDescBalanced: "สายโปร บาลานซ์การพิมพ์โค้ด การกางเกราะป้องกัน และการยิงก่อกวน",
+    botDescBooster: "สายปั๊มคะแนน ซื้อ Score Booster และตั้งรับกางเกราะ"
   }
 };
 
@@ -765,5 +857,14 @@ export const TRANSLATIONS = {
 // English then to the literal key itself (matches the original inline
 // behavior in ArcadeBattleRoyale.jsx before this file was split out).
 export function makeTranslator(lang) {
-  return (key) => TRANSLATIONS[lang]?.[key] || TRANSLATIONS.en[key] || key;
+  return (key, params) => translateWith(lang, key, params);
+}
+
+// The same lookup with {{name}} placeholders filled in. A plain function of the
+// language, so code outside React (the bot classes) can translate at the moment
+// a message is shown, in whichever language is active then.
+export function translateWith(lang, key, params) {
+  const text = TRANSLATIONS[lang]?.[key] || TRANSLATIONS.en[key] || key;
+  if (!params) return text;
+  return text.replace(/\{\{(\w+)\}\}/g, (match, name) => (params[name] === undefined ? match : String(params[name])));
 }

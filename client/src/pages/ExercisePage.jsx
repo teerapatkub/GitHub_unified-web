@@ -350,8 +350,8 @@ const handleSubmit = async () => {
           ? [{
               id: `exercise-success-${Date.now()}`,
               type: "success",
-              title: t("exercise.celebrateTitle"),
-              subtitle: t("exercise.celebrateBody"),
+              title: { key: "exercise.celebrateTitle" },
+              subtitle: { key: "exercise.celebrateBody" },
               rewards: {
                 xp: Number(result?.xp_reward || 0),
                 coins: Number(result?.currency_reward || 0),
@@ -362,10 +362,10 @@ const handleSubmit = async () => {
           ? [{
               id: `exercise-level-up-${Date.now()}`,
               type: "levelup",
-              title: t("exercise.levelUp", { level: result?.celebration?.newLevel }),
+              title: { key: "exercise.levelUp", params: { level: result?.celebration?.newLevel } },
               subtitle: result?.celebration?.tierChanged
-                ? t("exercise.tierUp", { tier: result?.celebration?.newTier })
-                : t("exercise.levelUpBody"),
+                ? { key: "exercise.tierUp", params: { tier: result?.celebration?.newTier } }
+                : { key: "exercise.levelUpBody" },
               previousLevel: Number(result?.celebration?.previousLevel || 1),
               newLevel: Number(result?.celebration?.newLevel || 1),
               rewards: {

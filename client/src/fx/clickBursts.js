@@ -2,6 +2,7 @@
 // (fix list item 8). The names are the `fx` field of a MOUSE_EFFECT item's
 // effects in the database (server/migrate-cosmetics-refresh.js).
 import { particle, rand, pick } from './fxLayer.js';
+import i18n from '../i18n.js';
 import {
   drawLeaf, drawSnowflake, drawTwinkle, drawBubble, drawFish, drawMonster, drawSnowman,
   drawPetal, drawBlossom, drawStar, drawPlanet, drawSprite, boltPoints, drawBolt, hexPath,
@@ -89,7 +90,7 @@ const speech = (layer, x, y, text, color) => {
 // Each click shows the next face, so a player clicking around meets all ten
 // before one repeats.
 let nextMonster = 0;
-const SHOUTS = ['แฮ่!', 'บู!', 'ฮึ่ม!', 'ว้าว!', 'งั่ม!', 'จ๊ะเอ๋!'];
+const SHOUT_KEYS = ['fx.shout1', 'fx.shout2', 'fx.shout3', 'fx.shout4', 'fx.shout5', 'fx.shout6'];
 
 function popMonster(layer, x, y, { size = 64, delay = 0, vx = 0, hop = false, shout = true } = {}) {
   const m = MONSTERS[nextMonster % MONSTERS.length];
@@ -114,7 +115,7 @@ function popMonster(layer, x, y, { size = 64, delay = 0, vx = 0, hop = false, sh
       ctx.restore();
     },
   }));
-  if (shout && !delay) speech(layer, x, y - size * 1.05, pick(SHOUTS), m.body === '#facc15' ? '#a16207' : m.body);
+  if (shout && !delay) speech(layer, x, y - size * 1.05, i18n.t(pick(SHOUT_KEYS)), m.body === '#facc15' ? '#a16207' : m.body);
   return m;
 }
 
@@ -131,7 +132,7 @@ function monsterParade(layer, x, y, { reduced }) {
     const offset = (i - (count - 1) / 2) * 62;
     popMonster(layer, x + offset, y, { size: 50, delay: i * 0.12, vx: offset * 0.4, hop: !reduced, shout: false });
   }
-  if (!reduced) speech(layer, x, y - 90, 'ขบวนมอนสเตอร์!', '#7c3aed');
+  if (!reduced) speech(layer, x, y - 90, i18n.t('fx.monsterParade'), '#7c3aed');
 }
 
 // --------------------------------------------------------------- leaves ---

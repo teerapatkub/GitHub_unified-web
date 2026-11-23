@@ -1,9 +1,29 @@
 import { AnimatePresence, motion as Motion, useReducedMotion } from 'framer-motion';
 import { ArrowUp, Coins, Sparkles, Star, Trophy } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { I18N_KEY_PREFIX } from '../../auth/session';
 
 const MOTION_TRANSITION = { duration: 0.42, ease: [0.22, 1, 0.36, 1] };
 
+// A title or subtitle is a string, or { key, params } so an open celebration
+// follows a language switch. A param value starting with 'i18n:' is a key too.
+function useCelebrationText() {
+  const { t } = useTranslation();
+  return (value) => {
+    if (!value || typeof value !== 'object') return value;
+    const params = Object.fromEntries(
+      Object.entries(value.params || {}).map(([name, param]) => [
+        name,
+        typeof param === 'string' && param.startsWith(I18N_KEY_PREFIX) ? t(param.slice(I18N_KEY_PREFIX.length)) : param,
+      ]),
+    );
+    return t(value.key, params);
+  };
+}
+
 export default function ProgressCelebration({ event, onClose }) {
+  const { t } = useTranslation();
+  const text = useCelebrationText();
   const prefersReducedMotion = useReducedMotion();
 
   if (!event) return null;
@@ -86,7 +106,7 @@ export default function ProgressCelebration({ event, onClose }) {
                   isLevelUp ? 'text-amber-700' : 'text-blue-600'
                 }`}
               >
-                {isLevelUp ? 'Level Promotion' : 'Quest Complete'}
+                {isLevelUp ? t('celebration.levelPromotion') : t('celebration.questComplete')}
               </Motion.p>
 
               <Motion.h2
@@ -95,7 +115,7 @@ export default function ProgressCelebration({ event, onClose }) {
                 transition={{ ...MOTION_TRANSITION, delay: prefersReducedMotion ? 0 : 0.18 }}
                 className="mt-3 text-3xl font-black tracking-tight text-slate-950 sm:text-5xl"
               >
-                {event.title}
+                {text(event.title)}
               </Motion.h2>
 
               {event.subtitle ? (
@@ -105,7 +125,7 @@ export default function ProgressCelebration({ event, onClose }) {
                   transition={{ ...MOTION_TRANSITION, delay: prefersReducedMotion ? 0 : 0.24 }}
                   className="mt-4 max-w-xl text-sm font-medium leading-6 text-slate-600 sm:text-base"
                 >
-                  {event.subtitle}
+                  {text(event.subtitle)}
                 </Motion.p>
               ) : null}
 
@@ -121,7 +141,7 @@ export default function ProgressCelebration({ event, onClose }) {
                 {event.rewards?.coins ? (
                   <CelebrationStat
                     icon={<Coins size={18} />}
-                    label="Coins"
+                    label={t('celebration.coins')}
                     value={`+${event.rewards.coins}`}
                     tone={isLevelUp ? 'amber' : 'blue'}
                   />
@@ -129,7 +149,7 @@ export default function ProgressCelebration({ event, onClose }) {
                 {isLevelUp ? (
                   <CelebrationStat
                     icon={<ArrowUp size={18} />}
-                    label="Level"
+                    label={t('celebration.level')}
                     value={`LV ${event.previousLevel} → LV ${event.newLevel}`}
                     tone="rose"
                   />
@@ -154,7 +174,7 @@ export default function ProgressCelebration({ event, onClose }) {
                     : 'bg-slate-950 text-white shadow-[0_14px_28px_rgba(15,23,42,0.18)]'
                 }`}
               >
-                ไปต่อ
+                {t('celebration.continue')}
               </Motion.button>
             </div>
           </div>

@@ -42,7 +42,7 @@ import RoundHistoryPanel from './widgets/RoundHistoryPanel.jsx';
 import PlayerStatsCard from './widgets/PlayerStatsCard.jsx';
 import PastMatchesPanel from './widgets/PastMatchesPanel.jsx';
 import ChatPanel from './widgets/ChatPanel.jsx';
-import { TRANSLATIONS } from './translations.js';
+import { translateWith } from './translations.js';
 import { roomViewForPlayer } from './rematch-view.js';
 import { API_BASE } from '../../config/api.js';
 import { requestJson } from '../../config/api-client.js';
@@ -65,7 +65,7 @@ export default function ArcadeBattleRoyale({ user: propUser, onLogout }) {
   // effects down and re-ran them — meaning each render fired another fetch
   // instead of one every 2s.
   const t = useCallback(
-    (key) => TRANSLATIONS[lang][key] || TRANSLATIONS['en'][key] || key,
+    (key, params) => translateWith(lang, key, params),
     [lang]
   );
 
@@ -400,7 +400,7 @@ export default function ArcadeBattleRoyale({ user: propUser, onLogout }) {
         if (serverPhase === PHASES.ROUND_1) {
 
           setOpponents(prev => prev.map(o => ({ ...o, progress: 0 })));
-          notify("🎮 เริ่มการแข่งขัน!", "success");
+          notify(t('matchStarted'), "success");
         } else if (serverPhase === PHASES.ROUND_2) {
 
           setOpponents(prev => prev.map(o => ({ ...o, progress: 0 })));
@@ -675,8 +675,8 @@ export default function ArcadeBattleRoyale({ user: propUser, onLogout }) {
                 handleJoinRoom={handleJoinRoom}
                 t={t}
               />
-              {statsLoaded ? <PlayerStatsCard stats={playerStats} playerName={playerState.name} t={t} /> : <SkeletonLoading variant="cards" label="กำลังโหลดสถิติ Arcade..." />}
-              {historyLoaded ? <PastMatchesPanel matches={pastMatches} total={pastMatchesTotal} t={t} lang={lang} /> : <SkeletonLoading variant="list" label="กำลังโหลดประวัติ Arcade..." />}
+              {statsLoaded ? <PlayerStatsCard stats={playerStats} playerName={playerState.name} t={t} /> : <SkeletonLoading variant="cards" label={t('loadingArcadeStats')} />}
+              {historyLoaded ? <PastMatchesPanel matches={pastMatches} total={pastMatchesTotal} t={t} lang={lang} /> : <SkeletonLoading variant="list" label={t('loadingArcadeHistory')} />}
               </>
             ) : (
               /* VIEW B: ROOM LOBBY (WAITING IN JOINED ROOM) */
@@ -968,7 +968,7 @@ export default function ArcadeBattleRoyale({ user: propUser, onLogout }) {
             })()}
 
             {/* Phase 8.3 — this player's own code from each round they played */}
-            {roundHistoryLoaded ? <RoundHistoryPanel history={roundHistory} t={t} /> : <SkeletonLoading variant="list" label="กำลังโหลดผลรอบ Arcade..." />}
+            {roundHistoryLoaded ? <RoundHistoryPanel history={roundHistory} t={t} /> : <SkeletonLoading variant="list" label={t('loadingArcadeRoundResults')} />}
 
             <div className="flex flex-wrap items-center justify-center gap-4 pt-4">
               <button

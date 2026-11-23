@@ -184,13 +184,13 @@ export default function useRoundJudging({ playerState, setPlayerState, currentRo
       if ([400, 403, 409].includes(response.status) && pendingAnswerRef.current?.scope === scope) {
         pendingAnswerRef.current = null;
       }
-      if (!response.ok || !result.success) throw new Error(result.error || (lang === 'en' ? 'Could not save your answer. Please retry.' : 'บันทึกคำตอบไม่สำเร็จ กรุณาลองอีกครั้ง'));
+      if (!response.ok || !result.success) throw new Error(result.error || t('answerSaveFailed'));
       if (scopeRef.current !== scope) return;
       setPlayerState(prev => ({ ...prev, ...(body.code !== undefined ? { code: body.code } : {}), hasSubmittedThisRound: true }));
       notify(t('submittedWaitingForResult'), 'success');
     } catch (error) {
       if (scopeRef.current === scope) {
-        notify(error.message || (lang === 'en' ? 'Could not save your answer. Please retry.' : 'บันทึกคำตอบไม่สำเร็จ กรุณาลองอีกครั้ง'), 'error');
+        notify(error.message || t('answerSaveFailed'), 'error');
       }
     } finally {
       if (scopeRef.current === scope) setIsGrading(false);
@@ -237,9 +237,7 @@ export default function useRoundJudging({ playerState, setPlayerState, currentRo
       .map(l => l.text);
 
     if (!canRunCases) {
-      setConsoleOutput(lines.join('\n').trim() || (lang === 'en'
-        ? 'Code ran. The server will check your answer after submission.'
-        : 'โค้ดรันแล้ว เซิร์ฟเวอร์จะตรวจคำตอบหลังส่ง'));
+      setConsoleOutput(lines.join('\n').trim() || t('codeRanServerChecks'));
       return;
     }
 
@@ -255,7 +253,7 @@ export default function useRoundJudging({ playerState, setPlayerState, currentRo
       // shared Thai explanation instead of the raw traceback (the same one the
       // learning pages use), falling back to the raw text if it is unrecognised.
       const rawError = errorLine.slice(TRIAL_CODE_ERROR.length);
-      const explained = friendlyPyError(rawError);
+      const explained = friendlyPyError(rawError, lang);
       setConsoleOutput([t('trialCodeError'), explained.message || rawError, printed]
         .filter(Boolean).join('\n'));
       return;

@@ -182,7 +182,7 @@ export default function useRoomLifecycle({
   const handleCreateRoom = async (e) => {
     e.preventDefault();
     if (!createForm.room_name.trim()) {
-      notify("กรุณาระบุชื่อห้องแข่งขัน", "error");
+      notify(t('roomNameRequired'), "error");
       return;
     }
     try {
@@ -208,12 +208,12 @@ export default function useRoomLifecycle({
         setRoomParticipants(data.participants || []);
         setShowCreateModal(false);
         setCreateForm(newRoomForm());
-        notify(`สร้างห้อง "${data.room.room_name}" (รหัส: ${data.room.room_code}) สำเร็จ!`, "success");
+        notify(t('roomCreated', { name: data.room.room_name, code: data.room.room_code }), "success");
       } else {
-        notify(data.error || "สร้างห้องไม่สำเร็จ", "error");
+        notify(data.error || t('roomCreateFailed'), "error");
       }
     } catch {
-      notify("เกิดข้อผิดพลาดในการสร้างห้อง", "error");
+      notify(t('roomCreateError'), "error");
     }
   };
 
@@ -236,12 +236,12 @@ export default function useRoomLifecycle({
         setJoinPasswordPrompt(null);
         setInputPassword('');
         setSearchCode('');
-        notify(`เข้าร่วมห้อง "${data.room.room_name}" เรียบร้อยแล้ว`, "success");
+        notify(t('roomJoined', { name: data.room.room_name }), "success");
       } else {
-        notify(data.error || "ไม่สามารถเข้าร่วมห้องได้", "error");
+        notify(data.error || t('roomJoinFailed'), "error");
       }
     } catch {
-      notify("เกิดข้อผิดพลาดในการเข้าร่วมห้อง", "error");
+      notify(t('roomJoinError'), "error");
     }
   };
 
@@ -268,10 +268,10 @@ export default function useRoomLifecycle({
       });
       const data = await res.json();
       if (!data.success) {
-        notify(data.error || "ไม่สามารถเริ่มการแข่งขันได้", "error");
+        notify(data.error || t('matchStartFailed'), "error");
       }
     } catch {
-      notify("เกิดข้อผิดพลาดในการเริ่มเกม", "error");
+      notify(t('matchStartError'), "error");
     }
   };
 
@@ -297,12 +297,12 @@ export default function useRoomLifecycle({
       const data = await res.json();
       if (data.success) {
         setShowSettingsModal(false);
-        notify("อัปเดตการตั้งค่าห้องสำเร็จ", "success");
+        notify(t('roomSettingsSaved'), "success");
       } else {
-        notify(data.error || "ไม่สามารถอัปเดตการตั้งค่าได้", "error");
+        notify(data.error || t('roomSettingsFailed'), "error");
       }
     } catch {
-      notify("เกิดข้อผิดพลาดในการตั้งค่าห้อง", "error");
+      notify(t('roomSettingsError'), "error");
     }
   };
 
@@ -317,12 +317,12 @@ export default function useRoomLifecycle({
       });
       const data = await res.json();
       if (data.success) {
-        notify(`โอนสิทธิ์หัวห้องให้คุณ ${targetUser} แล้ว`, "success");
+        notify(t('hostTransferred', { name: targetUser }), "success");
       } else {
-        notify(data.error || "โอนสิทธิ์ไม่สำเร็จ", "error");
+        notify(data.error || t('hostTransferFailed'), "error");
       }
     } catch {
-      notify("เกิดข้อผิดพลาดในการโอนสิทธิ์", "error");
+      notify(t('hostTransferError'), "error");
     }
   };
 
@@ -337,12 +337,12 @@ export default function useRoomLifecycle({
       });
       const data = await res.json();
       if (data.success) {
-        notify(`เตะผู้เล่น ${targetUser} ออกจากห้องแล้ว`, "success");
+        notify(t('playerKicked', { name: targetUser }), "success");
       } else {
-        notify(data.error || "เตะผู้เล่นไม่สำเร็จ", "error");
+        notify(data.error || t('kickFailed'), "error");
       }
     } catch {
-      notify("เกิดข้อผิดพลาดในการเตะผู้เล่น", "error");
+      notify(t('kickError'), "error");
     }
   };
 
@@ -358,12 +358,12 @@ export default function useRoomLifecycle({
       const data = await res.json();
       if (data.success) {
         setRoomParticipants(data.participants || []);
-        notify(`🤖 เพิ่มบอท "${data.bot_name}" เข้าร่วมห้องแล้ว!`, "success");
+        notify(t('botAdded', { name: data.bot_name }), "success");
       } else {
-        notify(data.error || "ไม่สามารถเพิ่มบอทได้", "error");
+        notify(data.error || t('botAddFailed'), "error");
       }
     } catch {
-      notify("เกิดข้อผิดพลาดในการเพิ่มบอท", "error");
+      notify(t('botAddError'), "error");
     }
   };
 
@@ -378,12 +378,12 @@ export default function useRoomLifecycle({
         });
         const data = await res.json();
         if (!res.ok || !data.success) {
-          notify(data.error || "ไม่สามารถออกจากห้องได้", "error");
+          notify(data.error || t('leaveRoomFailed'), "error");
           return false;
         }
       } catch (err) {
         console.error("Error leaving room:", err);
-        notify("การเชื่อมต่อขัดข้อง กรุณาลองออกจากห้องอีกครั้ง", "error");
+        notify(t('leaveRoomConnError'), "error");
         return false;
       }
     }
@@ -411,12 +411,12 @@ export default function useRoomLifecycle({
         });
         const data = await res.json();
         if (!res.ok || !data.success) {
-          notify(data.error || "ไม่สามารถดำเนินการหลังจบเกมได้", "error");
+          notify(data.error || t('postMatchFailed'), "error");
           return false;
         }
       } catch (err) {
         console.error("Error handling finish choice:", err);
-        notify("การเชื่อมต่อขัดข้อง กรุณาลองอีกครั้ง", "error");
+        notify(t('postMatchConnError'), "error");
         return false;
       }
     }

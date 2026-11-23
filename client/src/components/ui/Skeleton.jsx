@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 
 export function SkeletonBlock({ className = '' }) {
   return <div aria-hidden="true" className={`rounded-lg bg-pysim-surface-high motion-safe:animate-pulse ${className}`} />;
@@ -39,7 +40,13 @@ export function SkeletonCards({ count = 3, image = false }) {
   );
 }
 
-export default function SkeletonLoading({ variant = 'cards', label = 'กำลังโหลดข้อมูล...', className = '' }) {
+// `label` is text the caller already translated. `labelKey` is a key translated
+// here, for callers (main.jsx) that cannot call a hook. useSuspense is off
+// because this is also the Suspense fallback: it must not suspend itself, and
+// before the first locale file arrives the English default shows.
+export default function SkeletonLoading({ variant = 'cards', label, labelKey = 'skeleton.loading', className = '' }) {
+  const { t } = useTranslation(undefined, { useSuspense: false });
+  const shownLabel = label ?? t(labelKey, { defaultValue: 'Loading...' });
   let content;
 
   if (variant === 'profile') {
@@ -97,8 +104,8 @@ export default function SkeletonLoading({ variant = 'cards', label = 'กำล�
   }
 
   return (
-    <div role="status" aria-busy="true" aria-label={label} className={`w-full ${className}`}>
-      <span className="sr-only">{label}</span>
+    <div role="status" aria-busy="true" aria-label={shownLabel} className={`w-full ${className}`}>
+      <span className="sr-only">{shownLabel}</span>
       {content}
     </div>
   );

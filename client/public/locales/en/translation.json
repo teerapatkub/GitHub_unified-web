@@ -267,6 +267,12 @@
       "cancel": "Cancel",
       "buy": "Confirm purchase",
       "buying": "Buying…"
+    },
+    "rarity": {
+      "common": "Common",
+      "rare": "Rare",
+      "epic": "Epic",
+      "legendary": "Legendary"
     }
   },
   "leaderboard": {
@@ -591,7 +597,8 @@
     "remaining": "{{n}} more levels to go",
     "levelN": "Level {{n}}",
     "goLearn": "Go to the lessons to earn levels",
-    "howToLevel": "Pass exercises and challenges to earn XP. Each time the XP bar fills up, your level goes up by one."
+    "howToLevel": "Pass exercises and challenges to earn XP. Each time the XP bar fills up, your level goes up by one.",
+    "lockMessage": "Game modes unlock at {{rank}} rank (level {{level}}). You are level {{current}}, {{remaining}} to go. Keep going in the lessons."
   },
   "login": {
     "rule8": "At least 8 characters",
@@ -1373,5 +1380,25 @@
     "verified": "The solution passed {{n}} test cases · not posted yet",
     "otherTopic": "This problem was made from topic {{topic}}, not the topic selected now. You can use it as it is, or generate a new one.",
     "apply": "Use this problem in the form"
+  },
+  "celebration": {
+    "continue": "Continue",
+    "levelPromotion": "Level Promotion",
+    "questComplete": "Quest Complete",
+    "coins": "Coins",
+    "level": "Level"
+  },
+  "skeleton": {
+    "loading": "Loading...",
+    "page": "Loading the page..."
+  },
+  "fx": {
+    "shout1": "Rawr!",
+    "shout2": "Boo!",
+    "shout3": "Grr!",
+    "shout4": "Wow!",
+    "shout5": "Nom!",
+    "shout6": "Peekaboo!",
+    "monsterParade": "Monster parade!"
   }
 }

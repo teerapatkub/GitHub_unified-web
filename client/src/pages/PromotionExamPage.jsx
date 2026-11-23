@@ -70,8 +70,8 @@ export default function PromotionExamPage({ user, onUserRefresh, onNavigate }) {
         setCelebration({
           id: `promotion-pass-${Date.now()}`,
           type: 'levelup',
-          title: t('promotion.clearedTitle', { n: data?.user?.level || user?.level || 1 }),
-          subtitle: t('promotion.clearedSubtitle', { tier: data?.user?.skill_tier || t('promotion.nextTier') }),
+          title: { key: 'promotion.clearedTitle', params: { n: data?.user?.level || user?.level || 1 } },
+          subtitle: { key: 'promotion.clearedSubtitle', params: { tier: data?.user?.skill_tier || 'i18n:promotion.nextTier' } },
           previousLevel: Number(data?.celebration?.previousLevel || Math.max(1, (data?.user?.level || 1) - 1)),
           newLevel: Number(data?.celebration?.newLevel || data?.user?.level || 1),
           tierLabel: data?.celebration?.newTier

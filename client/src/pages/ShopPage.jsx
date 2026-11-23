@@ -592,7 +592,7 @@ export default function ShopPage() {
                                         <span className="text-5xl group-hover:scale-110 transition-transform duration-300">{item.icon.value}</span>
                                     )}
                                     <span className={`absolute top-3 right-3 text-label font-bold uppercase tracking-widest px-2 py-1 rounded bg-white/80 backdrop-blur-sm ${rarityColors[item.rarity] || rarityColors.common}`}>
-                                        {item.rarity}
+                                        {t(`shop.rarity.${String(item.rarity).toLowerCase()}`, { defaultValue: item.rarity })}
                                     </span>
                                     {item.owned && (
                                         <span className={`absolute top-3 left-3 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-label font-black text-white shadow ${isInUse(item) ? 'bg-pysim-primary' : 'bg-pysim-success-strong'}`}>
