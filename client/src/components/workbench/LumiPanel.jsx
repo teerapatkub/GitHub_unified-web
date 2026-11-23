@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Send, Square, X } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 
 // Lumi's chat as a side panel of the code workbench (CodeWorkbench.jsx).
 // The page owns the conversation (it knows the task and the code to send);
@@ -15,8 +16,8 @@ export default function LumiPanel({
   onStop,
   onClear,
   onClose,
-  isThai = true,
 }) {
+  const { t } = useTranslation();
   const [draft, setDraft] = useState('');
   const endRef = useRef(null);
   const inputRef = useRef(null);
@@ -24,9 +25,15 @@ export default function LumiPanel({
   useEffect(() => { endRef.current?.scrollIntoView({ block: 'end' }); }, [messages]);
   useEffect(() => { inputRef.current?.focus({ preventScroll: true }); }, []);
 
-  const words = isThai
-    ? { title: 'Lumi ผู้ช่วยเขียนโค้ด', clear: 'ล้างแชท', close: 'ปิดแชท', ask: 'ถามเรื่องโจทย์หรือโค้ดของคุณ…', send: 'ส่งข้อความ', stop: 'หยุดคำตอบ', tryThese: 'ลองถามแบบนี้' }
-    : { title: 'Lumi, your coding helper', clear: 'Clear', close: 'Close chat', ask: 'Ask about the task or your code…', send: 'Send', stop: 'Stop', tryThese: 'Try asking' };
+  const words = {
+    title: t('workbench.lumiTitle'),
+    clear: t('workbench.clearChat'),
+    close: t('workbench.closeChat'),
+    ask: t('workbench.askLumi'),
+    send: t('workbench.send'),
+    stop: t('workbench.stop'),
+    tryThese: t('workbench.tryAsking'),
+  };
 
   const submit = (text) => {
     const value = String(text ?? draft).trim();

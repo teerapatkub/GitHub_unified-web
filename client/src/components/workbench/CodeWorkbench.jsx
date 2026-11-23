@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { BookOpenText, Code2 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { ACCENTS } from './accents.js';
 
 // The one coding screen shared by Exercise, Debug Lab and Challenge.
@@ -32,8 +33,8 @@ export default function CodeWorkbench({
   lumiOpen = false,
   lumiPanel = null,
   onLumiClose,
-  isThai = true,
 }) {
+  const { t } = useTranslation();
   const [phoneView, setPhoneView] = useState('brief');
   const tone = ACCENTS[accent] || ACCENTS.blue;
 
@@ -64,8 +65,8 @@ export default function CodeWorkbench({
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_18px_48px_rgba(15,23,42,0.08)]">
       <div className="flex shrink-0 gap-1 border-b border-slate-200 bg-slate-100 p-1 lg:hidden">
-        {switchButton('brief', isThai ? 'โจทย์' : 'Task', BookOpenText)}
-        {switchButton('code', isThai ? 'เขียนโค้ด' : 'Code', Code2)}
+        {switchButton('brief', t('workbench.task'), BookOpenText)}
+        {switchButton('code', t('workbench.code'), Code2)}
       </div>
 
       <div
@@ -103,7 +104,7 @@ export default function CodeWorkbench({
 
         {lumiOpen && lumiPanel ? (
           <aside
-            aria-label={isThai ? 'แชทกับ Lumi' : 'Chat with Lumi'}
+            aria-label={t('workbench.chatWithLumi')}
             className="absolute inset-0 z-30 flex min-h-0 flex-col border-slate-200 bg-white lg:static lg:z-auto lg:border-l"
           >
             {lumiPanel}

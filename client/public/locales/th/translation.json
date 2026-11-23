@@ -488,5 +488,93 @@
     "wearNow": "ไปใส่เลย",
     "next": "ถัดไป ({{left}})",
     "great": "เยี่ยม!"
+  },
+  "workbench": {
+    "task": "โจทย์",
+    "code": "เขียนโค้ด",
+    "chatWithLumi": "แชทกับ Lumi",
+    "lumiTitle": "Lumi ผู้ช่วยเขียนโค้ด",
+    "clearChat": "ล้างแชท",
+    "closeChat": "ปิดแชท",
+    "askLumi": "ถามเรื่องโจทย์หรือโค้ดของคุณ…",
+    "send": "ส่งข้อความ",
+    "stop": "หยุดคำตอบ",
+    "tryAsking": "ลองถามแบบนี้",
+    "output": "ผลลัพธ์",
+    "programInput": "ป้อนข้อมูลให้โปรแกรม",
+    "passed": "ผ่านแล้ว",
+    "allProblems": "โจทย์ทั้งหมด",
+    "moreTools": "เครื่องมือเพิ่มเติม"
+  },
+  "terminal": {
+    "passed": "ผ่าน",
+    "expected": "ควรได้",
+    "got": "ได้จริง",
+    "checking": "กำลังตรวจ"
+  },
+  "tour": {
+    "skip": "ข้าม",
+    "back": "ย้อนกลับ",
+    "next": "ถัดไป",
+    "done": "เริ่มเลย!",
+    "close": "ปิดบทแนะนำ",
+    "label": "บทแนะนำ"
+  },
+  "routeTitles": {
+    "arcadeHistory": "ประวัติการเล่น Arcade",
+    "arcade": "Arcade",
+    "competitiveArena": "Competitive Arena",
+    "learn": "บทเรียน",
+    "lesson": "บทเรียน",
+    "exercise": "แบบฝึกหัด",
+    "miniGame": "มินิเกม",
+    "debug": "ฝึกแก้บั๊ก",
+    "challenge": "ความท้าทาย",
+    "promotionExam": "สอบเลื่อนขั้น",
+    "profile": "โปรไฟล์",
+    "achievements": "ความสำเร็จ",
+    "leaderboard": "ตารางอันดับ",
+    "shop": "ร้านค้า",
+    "login": "เข้าสู่ระบบ",
+    "admin": "ผู้ดูแลระบบ"
+  },
+  "modeHeader": {
+    "modes": {
+      "learn": "บทเรียน",
+      "competitive": "Competitive",
+      "arcade": "Arcade"
+    },
+    "pages": {
+      "shop": "ร้านค้าของตกแต่ง",
+      "leaderboard": "ตารางอันดับ",
+      "profile": "โปรไฟล์",
+      "appearance": "แต่งโปรไฟล์",
+      "achievements": "ความสำเร็จ"
+    },
+    "help": "วิธีใช้งานหน้านี้",
+    "lockMessage": "โหมดแข่งขันปลดล็อกที่เลเวล {{min}} · ตอนนี้คุณเลเวล {{level}}",
+    "backToLearning": "PyArena — กลับไปหน้าบทเรียน",
+    "viewProfile": "ดูโปรไฟล์",
+    "logout": "ออกจากระบบ",
+    "coins": "เหรียญ",
+    "more": "เมนูเพิ่มเติม",
+    "switchLanguage": "เปลี่ยนภาษาเป็นอังกฤษ",
+    "changeLanguage": "เปลี่ยนภาษา",
+    "otherLanguage": "English",
+    "modesLabel": "โหมดของ PyArena",
+    "pagesOf": "หน้าใน{{mode}}"
+  },
+  "app": {
+    "signInAgain": "กรุณาเข้าสู่ระบบอีกครั้ง",
+    "retry": "ลองใหม่",
+    "loadingPage": "กำลังโหลดหน้า...",
+    "checkingSession": "กำลังตรวจสอบการเข้าสู่ระบบ..."
+  },
+  "pyodide": {
+    "loading": "⏳ กำลังโหลด Python (ครั้งแรกอาจใช้เวลาสองสามวินาที)...",
+    "ready": "✅ Python 3.12 พร้อมแล้ว!",
+    "running": ">>> กำลังรัน...",
+    "timeout": "⏰ โค้ดรันนานเกินไป จึงถูกหยุด (อาจมีลูปที่วนไม่รู้จบ)",
+    "banner": "Python 3.12 (Pyodide WebAssembly)"
   }
 }

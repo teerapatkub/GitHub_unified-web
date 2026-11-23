@@ -488,5 +488,93 @@
     "wearNow": "Wear it now",
     "next": "Next ({{left}})",
     "great": "Great!"
+  },
+  "workbench": {
+    "task": "Task",
+    "code": "Code",
+    "chatWithLumi": "Chat with Lumi",
+    "lumiTitle": "Lumi, your coding helper",
+    "clearChat": "Clear",
+    "closeChat": "Close chat",
+    "askLumi": "Ask about the task or your code…",
+    "send": "Send",
+    "stop": "Stop",
+    "tryAsking": "Try asking",
+    "output": "Output",
+    "programInput": "Type input for the program",
+    "passed": "Passed",
+    "allProblems": "All problems",
+    "moreTools": "More tools"
+  },
+  "terminal": {
+    "passed": "Passed",
+    "expected": "Expected",
+    "got": "Got",
+    "checking": "Checking"
+  },
+  "tour": {
+    "skip": "Skip",
+    "back": "Back",
+    "next": "Next",
+    "done": "Let's go!",
+    "close": "Close the tour",
+    "label": "Guided tour"
+  },
+  "routeTitles": {
+    "arcadeHistory": "Arcade match history",
+    "arcade": "Arcade",
+    "competitiveArena": "Competitive Arena",
+    "learn": "Lessons",
+    "lesson": "Lesson",
+    "exercise": "Exercise",
+    "miniGame": "Mini-game",
+    "debug": "Debug practice",
+    "challenge": "Challenge",
+    "promotionExam": "Promotion exam",
+    "profile": "Profile",
+    "achievements": "Achievements",
+    "leaderboard": "Leaderboard",
+    "shop": "Shop",
+    "login": "Sign in",
+    "admin": "Admin"
+  },
+  "modeHeader": {
+    "modes": {
+      "learn": "Learning",
+      "competitive": "Competitive",
+      "arcade": "Arcade"
+    },
+    "pages": {
+      "shop": "Cosmetic shop",
+      "leaderboard": "Leaderboard",
+      "profile": "Profile",
+      "appearance": "Customize profile",
+      "achievements": "Achievements"
+    },
+    "help": "How this page works",
+    "lockMessage": "Competitive modes unlock at level {{min}} · Your level: {{level}}",
+    "backToLearning": "PyArena — back to learning",
+    "viewProfile": "View profile",
+    "logout": "Log out",
+    "coins": "Coins",
+    "more": "More",
+    "switchLanguage": "Switch language to Thai",
+    "changeLanguage": "Change language",
+    "otherLanguage": "ภาษาไทย",
+    "modesLabel": "PyArena modes",
+    "pagesOf": "{{mode}} pages"
+  },
+  "app": {
+    "signInAgain": "Please sign in again",
+    "retry": "Try again",
+    "loadingPage": "Loading the page...",
+    "checkingSession": "Checking your sign-in..."
+  },
+  "pyodide": {
+    "loading": "⏳ Loading Python (the first time may take a few seconds)...",
+    "ready": "✅ Python 3.12 is ready!",
+    "running": ">>> Running...",
+    "timeout": "⏰ The code ran too long and was stopped (it may have an endless loop)",
+    "banner": "Python 3.12 (Pyodide WebAssembly)"
   }
 }

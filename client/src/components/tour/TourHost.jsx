@@ -99,5 +99,5 @@ export default function TourHost({ tourId, user, autoStart, fallback = false }) 
     if (!user?.tutorials_seen?.includes(tourId)) rememberOnAccount(tourId, user);
   }, [tourId, user]);
 
-  return open ? <GuidedTour steps={steps} onClose={close} isThai={isThai} /> : null;
+  return open ? <GuidedTour steps={steps} onClose={close} /> : null;
 }

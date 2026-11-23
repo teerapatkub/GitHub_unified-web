@@ -59,7 +59,7 @@ export default function App() {
     const savedVolume = localStorage.getItem('musicVolume') || 50;
     if (audioRef.current) {
       audioRef.current.volume = savedVolume / 100;
-      audioRef.current.play().catch(() => console.log("รอ User คลิกหน้าเว็บก่อนเล่นเพลง"));
+      audioRef.current.play().catch(() => console.log('Background music waits for the first click on the page'));
     }
   }, []);
 
@@ -115,14 +115,14 @@ function SupabaseConnectionTest() {
 
   return (
     <section className="mx-auto w-full max-w-3xl p-6 text-white" aria-label="Supabase connection test">
-      <h1 className="mb-4 text-2xl font-bold">Supabase connection test</h1>
+      <h1 className="mb-4 text-2xl font-bold">{'Supabase connection test'}</h1>
       <p>Read-only query: arcade_items (up to 20 public shop items).</p>
       {result.loading && <SkeletonLoading variant="table" label="Connecting to Supabase…" className="mt-4" />}
       {result.error && <p role="alert" className="mt-4 text-red-300">{result.error}</p>}
       {result.data !== null && (
         <>
           <p role="status" className="mt-4">Connected. Returned {result.data.length} rows.</p>
-          {result.data.length === 0 && <p>No visible rows. The table may be empty or row-level security may hide its rows.</p>}
+          {result.data.length === 0 && <p>{'No visible rows. The table may be empty or row-level security may hide its rows.'}</p>}
           <pre className="mt-4 max-w-full overflow-auto rounded bg-black/30 p-4">{JSON.stringify(result.data, null, 2)}</pre>
         </>
       )}
@@ -140,12 +140,12 @@ function AppContent() {
   const navigate = useNavigate();
   const location = useLocation();
   useModeTransition(location.pathname);
-  const { t, i18n: appI18n } = useTranslation();
+  const { t } = useTranslation();
 
   // One title per page, in the reader's language (Spec 0005 #11).
   useEffect(() => {
-    document.title = titleForPath(location.pathname, appI18n.language === 'en' ? 'en' : 'th');
-  }, [location.pathname, appI18n.language]);
+    document.title = titleForPath(location.pathname, t);
+  }, [location.pathname, t]);
 
   // Cached cosmetics are presentation only; access starts closed until /auth/me verifies it.
   const [user, setUser] = useState(null);
@@ -188,19 +188,19 @@ function AppContent() {
 
   const getPresenceInfo = useCallback((pathname) => {
     if (pathname.startsWith('/admin')) {
-      return { mode: 'admin', activityLabel: 'อยู่ในหน้าแอดมิน' };
+      return { mode: 'admin', activityLabel: 'อยู่ในหน้าแอดมิน' }; // i18n-ignore: presence label shown to admins, who use Thai
     }
     if (pathname.startsWith('/lesson')) {
-      return { mode: 'learn', activityLabel: 'กำลังอ่านบทเรียน' };
+      return { mode: 'learn', activityLabel: 'กำลังอ่านบทเรียน' }; // i18n-ignore: presence label shown to admins, who use Thai
     }
     if (pathname.startsWith('/exercise') || pathname.startsWith('/debug')) {
-      return { mode: 'exercise', activityLabel: 'กำลังทำแบบฝึกหัด' };
+      return { mode: 'exercise', activityLabel: 'กำลังทำแบบฝึกหัด' }; // i18n-ignore: presence label shown to admins, who use Thai
     }
     if (pathname.startsWith('/mini-game')) {
-      return { mode: 'mini-game', activityLabel: 'กำลังเล่นมินิเกม' };
+      return { mode: 'mini-game', activityLabel: 'กำลังเล่นมินิเกม' }; // i18n-ignore: presence label shown to admins, who use Thai
     }
     if (pathname.startsWith('/challenge')) {
-      return { mode: 'challenge', activityLabel: 'กำลังทำความท้าทาย' };
+      return { mode: 'challenge', activityLabel: 'กำลังทำความท้าทาย' }; // i18n-ignore: presence label shown to admins, who use Thai
     }
     if (
       pathname.startsWith('/online') ||
@@ -209,12 +209,12 @@ function AppContent() {
       pathname.startsWith('/join-room') ||
       pathname.startsWith('/lobby')
     ) {
-      return { mode: 'online', activityLabel: 'กำลังเล่นโหมดออนไลน์' };
+      return { mode: 'online', activityLabel: 'กำลังเล่นโหมดออนไลน์' }; // i18n-ignore: presence label shown to admins, who use Thai
     }
     if (pathname.startsWith('/shop')) {
-      return { mode: 'shop', activityLabel: 'กำลังดูร้านค้า' };
+      return { mode: 'shop', activityLabel: 'กำลังดูร้านค้า' }; // i18n-ignore: presence label shown to admins, who use Thai
     }
-    return { mode: 'learn', activityLabel: 'กำลังดูบทเรียน' };
+    return { mode: 'learn', activityLabel: 'กำลังดูบทเรียน' }; // i18n-ignore: presence label shown to admins, who use Thai
   }, []);
 
   useEffect(() => {
@@ -327,7 +327,7 @@ function AppContent() {
   const handleLoginSuccess = async () => {
     try {
       const player = await currentPlayer();
-      if (!player) throw new Error('กรุณาเข้าสู่ระบบอีกครั้ง');
+      if (!player) throw new Error(t('app.signInAgain'));
       syncUserToState(player);
       setAuthError('');
       if (player.level > 0 || player.role === 'admin') {
@@ -401,15 +401,15 @@ function AppContent() {
   // Lessons / Debug Lab / Challenge, shown as the header's second row on every
   // learning page - the coding pages included (สิ่งที่ต้องแก้ไข.md ข้อ 4).
   const learningSubnav = isLearningRoute ? [
-    { path: '/learn', label: t('navbar.learn', 'บทเรียน'), icon: BookOpen,
+    { path: '/learn', label: t('navbar.learn'), icon: BookOpen,
       active: !location.pathname.startsWith('/debug') && !location.pathname.startsWith('/challenge') },
-    { path: '/debug', label: t('navbar.debug', 'แก้ไขโค้ด'), icon: FlaskConical, active: location.pathname.startsWith('/debug') },
-    { path: '/challenge', label: t('navbar.challenge', 'ความท้าทาย'), icon: Target, active: location.pathname.startsWith('/challenge') },
+    { path: '/debug', label: t('navbar.debug'), icon: FlaskConical, active: location.pathname.startsWith('/debug') },
+    { path: '/challenge', label: t('navbar.challenge'), icon: Target, active: location.pathname.startsWith('/challenge') },
   ] : undefined;
   const isAdminUser = user?.role === 'admin';
   const guard = (kind, element) => {
     const access = accessForRoute({ ready: authReady, user, kind });
-    if (access === 'waiting') return <SkeletonLoading variant={kind === 'admin' ? 'dashboard' : 'cards'} label="กำลังตรวจสอบการเข้าสู่ระบบ..." className="mx-auto max-w-6xl p-6" />;
+    if (access === 'waiting') return <SkeletonLoading variant={kind === 'admin' ? 'dashboard' : 'cards'} label={t('app.checkingSession')} className="mx-auto max-w-6xl p-6" />;
     if (access === 'login') {
       const from = location.pathname + location.search + location.hash;
       return <Navigate to={loginUrlFor(from)} state={{ from }} replace />;
@@ -425,7 +425,7 @@ function AppContent() {
 
   return (
     <div className="min-h-screen w-full max-w-full overflow-x-hidden bg-transparent text-slate-800 font-sans transition-colors duration-300 relative">
-      {authError && <div role="alert" className="relative z-50 bg-rose-50 p-4 text-center text-sm text-rose-700">{authError} <button className="underline" onClick={() => window.location.reload()}>ลองใหม่</button></div>}
+      {authError && <div role="alert" className="relative z-50 bg-rose-50 p-4 text-center text-sm text-rose-700">{authError} <button className="underline" onClick={() => window.location.reload()}>{t('app.retry')}</button></div>}
       <MouseEffectLayer user={user} />
       <ThemeSceneLayer />
       <AchievementUnlockPopup user={user} pathname={location.pathname} onUserRefresh={refreshUserProfile} />
@@ -451,12 +451,12 @@ function AppContent() {
           : isCodingWorkspace
             ? 'app-coding-workspace box-border overflow-hidden p-4'
             : 'app-page-content pb-8'}>
-            <Suspense fallback={<SkeletonLoading variant="cards" label="กำลังโหลดหน้า..." className="mx-auto max-w-6xl p-6" />}>
+            <Suspense fallback={<SkeletonLoading variant="cards" label={t('app.loadingPage')} className="mx-auto max-w-6xl p-6" />}>
               <Routes location={location}>
                 <Route path="/" element={
                   authReady
                     ? <Navigate to={isAuthenticated ? (isAdminUser ? "/admin/dashboard" : "/learn") : "/login"} replace />
-                    : <SkeletonLoading variant="cards" label="กำลังตรวจสอบการเข้าสู่ระบบ..." className="mx-auto max-w-6xl p-6" />
+                    : <SkeletonLoading variant="cards" label={t('app.checkingSession')} className="mx-auto max-w-6xl p-6" />
                 } />
                 <Route
                   path="/shop"
@@ -466,7 +466,7 @@ function AppContent() {
                   path="/login"
                   element={
                     !authReady
-                      ? <SkeletonLoading variant="form" label="กำลังตรวจสอบการเข้าสู่ระบบ..." className="mx-auto max-w-xl p-6" />
+                      ? <SkeletonLoading variant="form" label={t('app.checkingSession')} className="mx-auto max-w-xl p-6" />
                       : leavesLoginPage({ user, recovery: isRecovery(), oauthReturn: isOAuthReturn() })
                       ? <Navigate to={returnDestination(location) || (isAdminUser ? "/admin/dashboard" : "/learn")} replace />
                       : <FriendLogin onLoginSuccess={handleLoginSuccess} sessionUser={user} />

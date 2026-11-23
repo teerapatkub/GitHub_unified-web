@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { MoreHorizontal } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 
 // The "⋯" button left of the toolbar: actions a learner needs now and then
 // (copy, start over, ask Lumi) kept out of the row that holds Run and Send.
 // items: [{ id, icon, label, onClick, disabled }]
-export default function WorkbenchMenu({ items, label = 'เครื่องมือเพิ่มเติม' }) {
+export default function WorkbenchMenu({ items, label }) {
+  const { t } = useTranslation();
+  const menuLabel = label ?? t('workbench.moreTools');
   const [open, setOpen] = useState(false);
   const rootRef = useRef(null);
 
@@ -27,8 +30,8 @@ export default function WorkbenchMenu({ items, label = 'เครื่องม
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
         aria-haspopup="menu"
-        aria-label={label}
-        title={label}
+        aria-label={menuLabel}
+        title={menuLabel}
         className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900"
       >
         <MoreHorizontal className="h-4 w-4" aria-hidden="true" />

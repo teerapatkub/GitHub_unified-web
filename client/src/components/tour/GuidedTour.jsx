@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useTranslation } from 'react-i18next';
 import { motion as Motion, useReducedMotion } from 'framer-motion';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { padRect, placeBubble, stepRect, visibleSteps } from '../../utils/tourLayout.js';
@@ -24,7 +25,8 @@ const viewportSize = () => ({ width: window.innerWidth, height: window.innerHeig
 
 // Mounted only while the tour is open (TourHost), so every opening starts at
 // step one.
-export default function GuidedTour({ steps, onClose, isThai }) {
+export default function GuidedTour({ steps, onClose }) {
+  const { t } = useTranslation();
   const reduceMotion = useReducedMotion();
   const [index, setIndex] = useState(0);
   const [spot, setSpot] = useState(null);
@@ -109,9 +111,14 @@ export default function GuidedTour({ steps, onClose, isThai }) {
   const place = phone
     ? { side: 'phone', left: 12, top: viewport.height - bubbleSize.height - 12 }
     : placeBubble(spot, bubbleSize, viewport);
-  const words = isThai
-    ? { skip: 'ข้าม', back: 'ย้อนกลับ', next: 'ถัดไป', done: 'เริ่มเลย!', close: 'ปิดบทแนะนำ', label: 'บทแนะนำ' }
-    : { skip: 'Skip', back: 'Back', next: 'Next', done: "Let's go!", close: 'Close the tour', label: 'Guided tour' };
+  const words = {
+    skip: t('tour.skip'),
+    back: t('tour.back'),
+    next: t('tour.next'),
+    done: t('tour.done'),
+    close: t('tour.close'),
+    label: t('tour.label'),
+  };
 
   return createPortal(
     <div className="fixed inset-0 z-[300]" role="presentation" onClick={(event) => event.stopPropagation()}>
