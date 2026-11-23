@@ -1,7 +1,6 @@
 // Files that still hold hardcoded Thai or English text. Paths are relative to
 // client/src. Each conversion task removes its files; the list must end empty.
 export const PENDING_FILES = [
-  'auth/session.js',
   'components/CompetitiveGenerator.jsx',
   'components/SettingsModal.jsx',
   'components/learning/AiTaskPage.jsx',
@@ -27,10 +26,8 @@ export const PENDING_FILES = [
   'pages/Arcade/widgets/PublicRoomBrowser.jsx',
   'pages/CompetitiveArena.jsx',
   'pages/ExercisePage.jsx',
-  'pages/FriendLogin.jsx',
   'pages/LearningPage.jsx',
   'pages/LessonPage.jsx',
-  'pages/Login.jsx',
   'pages/MiNi_Game.jsx',
   'pages/ProfilePage.jsx',
   'pages/PromotionExamPage.jsx',

@@ -104,7 +104,7 @@ test('Supabase sign-out failure still clears the cached player', async () => {
   supabaseSignOutError = new Error('Supabase unavailable');
   await authSession.acceptEmailSession({ access_token: 'access', refresh_token: 'refresh' });
 
-  await assert.rejects(authSession.signOut(), /ออกจากระบบไม่สำเร็จ/);
+  await assert.rejects(authSession.signOut(), /i18n:auth.signOutFailed/);
   assert.equal(supabaseSignOutCalls, 1);
   assert.equal(storage.has('user'), false);
 
