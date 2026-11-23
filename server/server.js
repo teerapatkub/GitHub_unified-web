@@ -1602,7 +1602,7 @@ const serializeLearningTask = (row) => {
     };
 };
 
-const createLearningTaskRecord = async (executor, { userId, mode, level, lang = 'th' }) => {
+const createLearningTaskRecord = async (executor, { userId, mode, level, lang = 'th', rerollsUsed = 0 }) => {
     // The bank first, the model only when the bank has nothing left to give.
     // A banked problem has been run against its own reference solution; a
     // generated one has never been run by anybody.
@@ -1612,7 +1612,7 @@ const createLearningTaskRecord = async (executor, { userId, mode, level, lang = 
     const [insertResult] = await executor.execute(
         `INSERT INTO learning_ai_tasks
         (user_id, mode, title, section_label, subtitle, accent, instructions_json, example_input, example_output, starter_code, test_cases_json, reward_xp, reward_coins, rerolls_used, max_rerolls, status, ai_payload, problem_id, lang)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 3, 'ACTIVE', ?, ?, ?) RETURNING task_id`,
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 3, 'ACTIVE', ?, ?, ?) RETURNING task_id`,
         [
             userId,
             config.mode,
@@ -1627,6 +1627,7 @@ const createLearningTaskRecord = async (executor, { userId, mode, level, lang = 
             JSON.stringify(generatedTask.testCases),
             generatedTask.rewardXp,
             generatedTask.rewardCoins,
+            rerollsUsed,
             JSON.stringify(generatedTask),
             generatedTask.problemId ?? null,
             lang,
@@ -2181,8 +2182,8 @@ app.get('/api/learning/ai-task', async (req, res) => {
         await schemaOnce(ensureLearningAiTaskSchema);
         const [existingRows] = await db.execute(
             `SELECT * FROM learning_ai_tasks
-             WHERE user_id = ? AND mode = ? AND status = 'ACTIVE'
-             ORDER BY (lang = ?) DESC, updated_at DESC
+             WHERE user_id = ? AND mode = ? AND status = 'ACTIVE' AND lang = ?
+             ORDER BY updated_at DESC
              LIMIT 1`,
             [userId, normalizedMode, lang]
         );
@@ -2195,7 +2196,17 @@ app.get('/api/learning/ai-task', async (req, res) => {
         if (prewarm) return res.json({ success: true, task: null, source: 'none' });
         const [users] = await db.execute('SELECT level FROM users WHERE user_id = ? LIMIT 1', [userId]);
         const level = Number(users[0]?.level || 1);
-        const task = await createLearningTaskRecord(db, { userId, mode: normalizedMode, level, lang });
+        // A learner holds at most one active task per mode per language, so a
+        // language switch must not hand out a fresh set of rerolls: the new
+        // task starts with the most the learner has already used in this mode.
+        const [used] = await db.execute(
+            `SELECT COALESCE(MAX(rerolls_used), 0) AS used FROM learning_ai_tasks
+             WHERE user_id = ? AND mode = ? AND status = 'ACTIVE'`,
+            [userId, normalizedMode]
+        );
+        const task = await createLearningTaskRecord(db, {
+            userId, mode: normalizedMode, level, lang, rerollsUsed: Number(used[0]?.used || 0),
+        });
         res.json({ success: true, task, source: 'generated' });
     } catch (error) {
         console.error('❌ /api/learning/ai-task error:', describeError(error));
@@ -2210,18 +2221,20 @@ app.post('/api/learning/ai-task/reroll', async (req, res) => {
     try {
         await schemaOnce(ensureLearningAiTaskSchema);
         const [taskRows] = await db.execute(
-            `SELECT * FROM learning_ai_tasks
-             WHERE user_id = ? AND mode = ? AND status = 'ACTIVE'
-             ORDER BY updated_at DESC
+            `SELECT *, (SELECT COALESCE(MAX(s.rerolls_used), 0) FROM learning_ai_tasks s
+                         WHERE s.user_id = t.user_id AND s.mode = t.mode AND s.status = 'ACTIVE') AS rerolls_any_lang
+             FROM learning_ai_tasks t
+             WHERE t.user_id = ? AND t.mode = ? AND t.status = 'ACTIVE' AND t.lang = ?
+             ORDER BY t.updated_at DESC
              LIMIT 1`,
-            [userId, normalizedMode]
+            [userId, normalizedMode, requestLang(req)]
         );
         if (taskRows.length === 0) {
             return res.status(404).json({ error: msg(req, 'learning.noTaskToReroll') });
         }
         const currentTask = taskRows[0];
         const maxRerolls = Number(currentTask.max_rerolls || 3);
-        const rerollsUsed = Number(currentTask.rerolls_used || 0);
+        const rerollsUsed = Math.max(Number(currentTask.rerolls_used || 0), Number(currentTask.rerolls_any_lang || 0));
         if (rerollsUsed >= maxRerolls) {
             return res.status(400).json({ error: msg(req, 'learning.rerollLimit'), rerollsRemaining: 0 });
         }
@@ -2259,6 +2272,12 @@ app.post('/api/learning/ai-task/reroll', async (req, res) => {
                 lang,
                 currentTask.task_id,
             ]
+        );
+        // The same allowance applies to the learner's task in the other language.
+        await db.execute(
+            `UPDATE learning_ai_tasks SET rerolls_used = ?
+             WHERE user_id = ? AND mode = ? AND status = 'ACTIVE' AND task_id <> ?`,
+            [nextRerollCount, userId, normalizedMode, currentTask.task_id]
         );
         const [updatedRows] = await db.execute('SELECT * FROM learning_ai_tasks WHERE task_id = ?', [currentTask.task_id]);
         res.json({ success: true, task: serializeLearningTask(updatedRows[0]) });
@@ -2348,8 +2367,9 @@ app.post('/api/learning/ai-task/submit', async (req, res) => {
         await connection.execute(
             `UPDATE learning_ai_tasks
              SET status = 'COMPLETED', completed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
-             WHERE task_id = ?`,
-            [taskId]
+             WHERE user_id = ? AND mode = ? AND status = 'ACTIVE'
+               AND (task_id = ? OR lang <> ?)`,
+            [userId, normalizedMode, taskId, task.lang]
         );
 
         const [userRows] = await connection.execute(

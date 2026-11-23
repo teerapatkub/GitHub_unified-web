@@ -282,8 +282,37 @@ test('a problem drawn from the bank is worded in the request language, with the 
     }
   });
 
+  await t.test('switching language gives an English task, keeps the Thai one, and does not reset rerolls', async () => {
+    await db.query('DELETE FROM learning_ai_tasks WHERE user_id = $1', [server.userId]);
+    const get = async (lang) => (await server.call(`/api/learning/ai-task?userId=${server.userId}&mode=exercise`, { method: 'GET', lang })).body.task;
+    const thai = await get('th');
+    // One reroll spent in Thai.
+    const rerolled = (await server.call('/api/learning/ai-task/reroll', { body: { userId: server.userId, mode: 'exercise' }, lang: 'th' })).body.task;
+    assert.equal(rerolled.taskId, thai.taskId);
+    assert.equal(rerolled.rerollsUsed, 1);
+
+    const english = await get('en');
+    assert.notEqual(english.taskId, rerolled.taskId);
+    assert.doesNotMatch(english.title, /[฀-๿]/);
+    assert.equal(english.rerollsUsed, 1, 'a language switch must not hand out fresh rerolls');
+    const { rows: active } = await db.query("SELECT lang FROM learning_ai_tasks WHERE user_id = $1 AND mode = 'exercise' AND status = 'ACTIVE' ORDER BY lang", [server.userId]);
+    assert.deepEqual(active.map(r => r.lang), ['en', 'th'], 'one active task per language');
+
+    // Back to Thai: the original task, not a new one.
+    assert.equal((await get('th')).taskId, rerolled.taskId);
+    assert.equal((await get('en')).taskId, english.taskId);
+
+    // A reroll in English spends the shared allowance.
+    await server.call('/api/learning/ai-task/reroll', { body: { userId: server.userId, mode: 'exercise' }, lang: 'en' });
+    assert.equal((await get('th')).rerollsUsed, 2);
+    await server.call('/api/learning/ai-task/reroll', { body: { userId: server.userId, mode: 'exercise' }, lang: 'th' });
+    const refused = await server.call('/api/learning/ai-task/reroll', { body: { userId: server.userId, mode: 'exercise' }, lang: 'en' });
+    assert.equal(refused.status, 400, 'three rerolls in total, in any language');
+  });
+
   await t.test('a reroll follows the language of the reroll request', async () => {
-    await drawIn('th');
+    await db.query('DELETE FROM learning_ai_tasks WHERE user_id = $1', [server.userId]);
+    await drawIn('en');
     const res = await server.call('/api/learning/ai-task/reroll', { body: { userId: server.userId, mode: 'exercise' }, lang: 'en' });
     assert.equal(res.status, 200, JSON.stringify(res.body));
     const { rows: [row] } = await db.query('SELECT lang FROM learning_ai_tasks WHERE user_id = $1', [server.userId]);

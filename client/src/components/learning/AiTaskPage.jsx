@@ -34,7 +34,11 @@ const MODE_COPY = {
 };
 
 export default function AiTaskPage({ mode = 'exercise', user, onUserRefresh }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  // The task is worded in one language, and the server keeps one per language:
+  // the cache and the load follow the UI language, a different-language task
+  // being a different record (the code typed for a task id is untouched).
+  const lang = String(i18n.resolvedLanguage || '').startsWith('en') ? 'en' : 'th';
   const [task, setTask] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -47,8 +51,8 @@ export default function AiTaskPage({ mode = 'exercise', user, onUserRefresh }) {
   const modeCopy = MODE_COPY[mode] || MODE_COPY.exercise;
   const tutorial = getWebTutorial(mode === 'challenge' ? 'challenge-page' : 'debug-page');
   const cacheKey = useMemo(
-    () => (userId ? `learning-ai-task:${userId}:${mode}` : null),
-    [mode, userId]
+    () => (userId ? `learning-ai-task:${userId}:${mode}:${lang}` : null),
+    [lang, mode, userId]
   );
   const alwaysGenerateOnEnter = mode === 'exercise';
 

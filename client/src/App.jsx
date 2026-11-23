@@ -144,7 +144,8 @@ function AppContent() {
   const navigate = useNavigate();
   const location = useLocation();
   useModeTransition(location.pathname);
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const taskLang = String(i18n.resolvedLanguage || '').startsWith('en') ? 'en' : 'th';
 
   // One title per page, in the reader's language (Spec 0005 #11).
   useEffect(() => {
@@ -273,7 +274,7 @@ function AppContent() {
         if (response.ok) {
           const payload = await response.json();
           if (payload?.task) {
-            sessionStorage.setItem(`learning-ai-task:${user.user_id}:challenge`, JSON.stringify(payload.task));
+            sessionStorage.setItem(`learning-ai-task:${user.user_id}:challenge:${taskLang}`, JSON.stringify(payload.task));
           }
         }
       } catch {
@@ -302,7 +303,7 @@ function AppContent() {
       window.removeEventListener('focus', onFocus);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.user_id]);
+  }, [user?.user_id, taskLang]);
 
   useEffect(() => {
     if (!user || user.isGuest || !user.user_id) return;
