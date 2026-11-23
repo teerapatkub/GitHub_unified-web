@@ -58,37 +58,63 @@ export function listSourceFiles(dir = SRC) {
 }
 
 // Returns the source as lines with comments removed (line numbers preserved),
-// paired with the raw line so an i18n-ignore marker can be honoured.
-function codeLines(source) {
-  let inBlock = false;
-  return source.split(/\r?\n/).map((raw) => {
-    let line = raw;
-    let code = '';
-    while (line.length) {
-      if (inBlock) {
-        const end = line.indexOf('*/');
-        if (end === -1) { line = ''; break; }
-        line = line.slice(end + 2);
-        inBlock = false;
-      } else {
-        const block = line.indexOf('/*');
-        const found = /(^|[^:'"`\\])\/\//.exec(line); // not the // inside a URL or string
-        const lineComment = found ? found.index + found[1].length : -1;
-        if (lineComment !== -1 && (block === -1 || lineComment < block)) {
-          code += line.slice(0, lineComment);
-          line = '';
-        } else if (block !== -1) {
-          code += line.slice(0, block);
-          line = line.slice(block + 2);
-          inBlock = true;
-        } else {
-          code += line;
-          line = '';
-        }
-      }
+// paired with the raw line so an i18n-ignore marker can be honoured. A small
+// tokenizer decides what is a comment: `/*` and `//` inside a string, template
+// literal or regex literal (path="/x/*", 'http://x') are code, not comments.
+// A ' or " string ends at the line end, so an apostrophe in JSX text ("Don't")
+// cannot swallow the rest of the file.
+export function codeLines(source) {
+  const raws = source.split(/\r?\n/);
+  const text = raws.join('\n');
+  const codes = [];
+  let code = '';
+  let mode = 'code'; // code | line | block | ' | " | ` | regex
+  let inClass = false; // inside [...] of a regex literal
+  let lastSignificant = '';
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    const next = text[i + 1];
+    if (c === '\n') {
+      codes.push(code);
+      code = '';
+      if (mode === 'line' || mode === "'" || mode === '"' || mode === 'regex') mode = 'code';
+      continue;
     }
-    return { raw, code };
-  });
+    if (mode === 'line') continue;
+    if (mode === 'block') {
+      if (c === '*' && next === '/') { i++; mode = 'code'; }
+      continue;
+    }
+    if (mode === "'" || mode === '"' || mode === '`') {
+      code += c;
+      if (c === '\\' && next !== undefined && next !== '\n') { code += next; i++; }
+      else if (c === mode) { mode = 'code'; lastSignificant = c; }
+      continue;
+    }
+    if (mode === 'regex') {
+      code += c;
+      if (c === '\\' && next !== undefined && next !== '\n') { code += next; i++; }
+      else if (c === '[') inClass = true;
+      else if (c === ']') inClass = false;
+      else if (c === '/' && !inClass) { mode = 'code'; lastSignificant = ')'; }
+      continue;
+    }
+    // mode === 'code'
+    if (c === '/' && next === '/') { mode = 'line'; i++; continue; }
+    if (c === '/' && next === '*') { mode = 'block'; i++; continue; }
+    if (c === "'" || c === '"' || c === '`') { mode = c; code += c; continue; }
+    // A / after an operator or opening bracket starts a regex literal.
+    if (c === '/' && (lastSignificant === '' || '(,=:[!&|?{};+-*%<>~^'.includes(lastSignificant))) {
+      mode = 'regex';
+      inClass = false;
+      code += c;
+      continue;
+    }
+    code += c;
+    if (!/\s/.test(c)) lastSignificant = c;
+  }
+  codes.push(code);
+  return raws.map((raw, i) => ({ raw, code: codes[i] ?? '' }));
 }
 
 // Returns [{ line, text }] for every line of code (comments removed) that has
@@ -159,4 +185,19 @@ test('pending list only names files that still need work', () => {
     return !thai && !english;
   });
   assert.deepEqual(stale, [], 'Remove these files from PENDING_FILES, they now pass the scan');
+});
+
+test('scanner is not fooled by comment markers inside strings', () => {
+  const afterGlob = ['<Route path="/admin/add-lesson/*" />', 'const a = "ไทย";'].join('\n');
+  assert.deepEqual(findThaiLines(afterGlob).map((h) => h.line), [2]);
+
+  const afterUrl = ["const u = 'http://x';", "const b = 'ไทย';"].join('\n');
+  assert.deepEqual(findThaiLines(afterUrl).map((h) => h.line), [2]);
+
+  assert.deepEqual(findThaiLines("const x = 'x'; // ไทย"), []);
+  assert.deepEqual(findThaiLines("const x = 'x';// ไทย"), []);
+  assert.deepEqual(findThaiLines('/* ไทย\n ไทย */\nconst y = 1;'), []);
+  assert.deepEqual(findThaiLines('{/* ไทย */}'), []);
+  assert.deepEqual(findThaiLines("<p>Don't</p>\nconst z = 'ไทย';").map((h) => h.line), [2]);
+  assert.deepEqual(findThaiLines('const r = /[ก-ฮ]*\\//;').map((h) => h.line), [1]);
 });
