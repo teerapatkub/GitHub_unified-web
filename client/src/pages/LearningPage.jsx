@@ -25,11 +25,6 @@ export default function LearningPage({ onNavigate, user }) {
   const userId = user?.user_id;
   const userLevel = user?.level;
 
-  const resolveText = (key, fallback) => {
-    const translated = t(key);
-    return !translated || translated === key ? fallback : translated;
-  };
-
   // The level bar comes from the server (server/levels.js, fix list item 11).
   // There used to be a 120 x level curve here as well, which disagreed with the
   // server's; with no progression yet (a guest, a cached account) the bar is
@@ -44,8 +39,8 @@ export default function LearningPage({ onNavigate, user }) {
   const xpProgressPercent = Number(progression.xpProgressPercent || 0);
   const promotionExamEligible = Boolean(progression.promotionExamEligible);
   const promotionStageLabel = progression.promotionStage === "intermediate_to_advanced"
-    ? "Intermediate → Advanced"
-    : "Beginner → Intermediate";
+    ? t("learning.stageIntermediate")
+    : t("learning.stageBeginner");
 
   const containerVariants = {
     hidden: { opacity: 0 },
@@ -71,7 +66,7 @@ export default function LearningPage({ onNavigate, user }) {
         // added by an admin, including modules with the same display title.
         if (!signal.aborted) setModules(Array.isArray(res.data) ? res.data : []);
       } catch (err) {
-        if (!signal.aborted) console.error('โหลดข้อมูลบทเรียนไม่สำเร็จ:', err);
+        if (!signal.aborted) console.error('Could not load the course content:', err);
       } finally {
         if (!signal.aborted) setLoading(false);
       }
@@ -141,7 +136,7 @@ export default function LearningPage({ onNavigate, user }) {
   if (loading) {
     return (
       <div className="mode-entry mode-entry--learn min-h-screen bg-pysim-surface px-4 py-8 sm:px-6">
-        <SkeletonLoading variant="dashboard" label={`กำลังเตรียมบทเรียนให้คุณ ${user?.username || ''}...`} className="mx-auto max-w-7xl" />
+        <SkeletonLoading variant="dashboard" label={t('learning.loading', { name: user?.username || '' })} className="mx-auto max-w-7xl" />
       </div>
     );
   }
@@ -160,15 +155,15 @@ export default function LearningPage({ onNavigate, user }) {
           <div className="mode-entry-card space-y-6 rounded-xl border border-slate-200 bg-pysim-surface-low p-6">
             <div className="flex flex-col items-center text-center">
               <div className="mb-4 flex h-20 w-20 items-center justify-center overflow-hidden rounded-full border-4 border-white python-gradient">
-                <span className="text-3xl" role="img" aria-label="avatar">
+                <span className="text-3xl" role="img" aria-label={t("learning.avatar")}>
                   👨‍💻
                 </span>
               </div>
               <h2 className="text-xl font-bold tracking-tight text-pysim-primary">
-                {user?.username || "Python Scholar"}
+                {user?.username || t("learning.scholar")}
               </h2>
               <p className="text-xs font-semibold uppercase tracking-wider text-pysim-outline">
-                เลเวล {currentLevel}
+                {t("learning.level", { n: currentLevel })}
               </p>
             </div>
 
@@ -179,7 +174,7 @@ export default function LearningPage({ onNavigate, user }) {
               >
                 <div className="mb-2 flex items-center justify-between px-1">
                   <span className="text-sm font-medium text-pysim-on-surface-variant">
-                    ความคืบหน้า XP
+                    {t("learning.xpProgress")}
                   </span>
                   <span className="text-sm font-bold text-pysim-primary">
                     {totalXp.toLocaleString()} XP
@@ -192,28 +187,28 @@ export default function LearningPage({ onNavigate, user }) {
                   ></div>
                 </div>
                 <div className="mt-2 flex items-center justify-between text-label font-semibold text-pysim-outline">
-                  <span>LV. {currentLevel}</span>
+                  <span>{t("learning.levelShort", { n: currentLevel })}</span>
                   <span>
-                    {atMaxLevel ? 'MAX' : `${currentLevelXp.toLocaleString()} / ${xpNeededThisLevel.toLocaleString()} XP`}
+                    {atMaxLevel ? t("learning.maxLevel") : `${currentLevelXp.toLocaleString()} / ${xpNeededThisLevel.toLocaleString()} XP`}
                   </span>
-                  <span>{atMaxLevel ? '' : `LV. ${currentLevel + 1}`}</span>
+                  <span>{atMaxLevel ? '' : t("learning.levelShort", { n: currentLevel + 1 })}</span>
                 </div>
               </div>
 
               <div className="flex items-center justify-between px-2">
                 <span className="text-sm font-medium text-pysim-on-surface-variant">
-                  สตรีค
+                  {t("learning.streak")}
                 </span>
                 <div className="flex items-center gap-1">
                   <span
                     className="text-pysim-secondary-container"
                     role="img"
-                    aria-label="fire"
+                    aria-label={t("learning.fire")}
                   >
                     🔥
                   </span>
                   <span className="text-sm font-bold text-pysim-secondary">
-                    {streakDays} วัน
+                    {t("learning.streakDays", { n: streakDays })}
                   </span>
                 </div>
               </div>
@@ -225,10 +220,10 @@ export default function LearningPage({ onNavigate, user }) {
         <section className="min-w-0 flex-1 space-y-8">
           <header className="space-y-1">
             <h2 className="text-2xl font-black tracking-tight text-pysim-primary">
-              {resolveText("learning.allLessons", "บทเรียนทั้งหมด")}
+              {t("learning.allLessons")}
             </h2>
             <p className="max-w-2xl text-sm text-pysim-on-surface-variant">
-              {resolveText("learning.allLessonsHint", "เรียนตามลำดับจากบนลงล่าง หมวดที่มีแม่กุญแจจะเปิดเมื่อเลเวลถึง")}
+              {t("learning.allLessonsHint")}
             </p>
           </header>
 
@@ -237,13 +232,13 @@ export default function LearningPage({ onNavigate, user }) {
               <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                 <div>
                   <p className="text-xs font-black uppercase tracking-[0.24em] text-violet-600">
-                    พร้อมสอบเลื่อนขั้น
+                    {t("learning.promotionReady")}
                   </p>
                   <h2 className="mt-2 text-2xl font-black tracking-tight text-slate-950">
-                    ถึงเวลาสอบเลื่อนขั้นแล้ว
+                    {t("learning.promotionTime")}
                   </h2>
                   <p className="mt-2 max-w-2xl text-sm font-medium leading-6 text-slate-600">
-                    คุณมี XP ถึงเกณฑ์สำหรับด่าน {promotionStageLabel} แล้ว หากสอบผ่านจะปลดล็อกระดับถัดไปและเนื้อหาใหม่ทันที
+                    {t("learning.promotionBody", { stage: promotionStageLabel })}
                   </p>
                 </div>
                 <button
@@ -251,7 +246,7 @@ export default function LearningPage({ onNavigate, user }) {
                   onClick={() => onNavigate("promotion-exam")}
                   className="inline-flex items-center justify-center rounded-2xl bg-[linear-gradient(135deg,#4f46e5,#9333ea)] px-5 py-3 text-sm font-black text-white shadow-[0_16px_30px_rgba(99,102,241,0.24)]"
                 >
-                  เข้าสอบเลื่อนขั้น
+                  {t("learning.promotionStart")}
                 </button>
               </div>
             </div>
@@ -302,17 +297,17 @@ export default function LearningPage({ onNavigate, user }) {
               id="learning-complete-title"
               className="text-2xl font-extrabold text-pysim-primary"
             >
-              เรียนครบทุกบทเรียนแล้ว
+              {t("learning.completeTitle")}
             </h2>
             <p className="mt-3 text-pysim-on-surface-variant">
-              ยินดีด้วย คุณทำแบบทดสอบหลังเรียนครบทุกบทเรียนแล้ว
+              {t("learning.completeBody")}
             </p>
             <button
               type="button"
               onClick={() => setShowCompleteModal(false)}
               className="mt-6 rounded-lg bg-pysim-primary px-6 py-3 text-sm font-bold text-white transition-opacity hover:opacity-90"
             >
-              ปิด
+              {t("learning.close")}
             </button>
           </div>
         </div>
@@ -341,6 +336,7 @@ const ModuleAccordion = ({
   userLevel,
 }) => {
   const [isOpen, setIsOpen] = useState(isFirst);
+  const { t } = useTranslation();
   const { title, lessons, required_level } = moduleData;
 
   const calculateProgress = () => {
@@ -361,25 +357,25 @@ const ModuleAccordion = ({
   // The server decides what "started" and "finished" mean - see
   // server/lessonProgress.js - so that this badge, the profile page and the
   // achievements agree. It used to read fields the API never sent, so every
-  // lesson said "ยังไม่เริ่ม" even to someone who had already passed exercises
+  // lesson said "Not started" even to someone who had already passed exercises
   // in it, which reads as the app having thrown their work away.
   const getLessonStatus = (lesson) => {
     if (lesson.is_completed) {
       return {
-        label: "เรียนเสร็จสิ้น",
+        label: t("learning.statusDone"),
         className: "bg-emerald-100 text-emerald-700",
       };
     }
 
     if (lesson.is_started) {
       return {
-        label: "กำลังเรียน",
+        label: t("learning.statusStarted"),
         className: "bg-amber-100 text-amber-700",
       };
     }
 
     return {
-      label: "ยังไม่เริ่ม",
+      label: t("learning.statusNotStarted"),
       className: "bg-pysim-surface-container text-pysim-on-surface-variant",
     };
   };
@@ -432,19 +428,19 @@ const ModuleAccordion = ({
 
             {isLocked ? (
               <span className="flex items-center gap-1 rounded bg-pysim-surface-high px-2 py-1 text-label font-bold text-pysim-outline">
-                ต้องการเลเวล {required_level}
+                {t("learning.needsLevel", { n: required_level })}
               </span>
             ) : progress >= 100 ? (
               <CheckCircle2 className="h-5 w-5 text-pysim-primary" />
             ) : progress > 0 ? (
               <span className="rounded bg-pysim-primary-fixed px-2 py-1 text-xs font-bold text-pysim-on-primary-fixed">
-                กำลังเรียน
+                {t("learning.statusStarted")}
               </span>
             ) : (
-              /* Every open chapter used to say กำลังเรียน even at 0%, so the
+              /* Every open chapter used to say "In progress" even at 0%, so the
                  badge said nothing (UI review 2026-11-18). */
               <span className="rounded px-2 py-1 text-xs font-bold text-pysim-on-surface-variant ring-1 ring-pysim-outline-variant">
-                ยังไม่เริ่ม
+                {t("learning.statusNotStarted")}
               </span>
             )}
           </div>
@@ -458,14 +454,14 @@ const ModuleAccordion = ({
                 ></div>
               </div>
               <p className="text-xs font-medium text-pysim-on-surface-variant">
-                {lessons?.length || 0} บทเรียนในหมวดนี้ • สำเร็จแล้ว {progress}%
+                {t("learning.lessonsInChapter", { n: lessons?.length || 0, progress })}
               </p>
             </div>
           )}
 
           {isLocked && (
             <p className="text-xs font-medium text-pysim-outline">
-              ยังไม่ปลดล็อก
+              {t("learning.notUnlocked")}
             </p>
           )}
         </div>
@@ -493,17 +489,17 @@ const ModuleAccordion = ({
                     userLevel < Number(lesson.required_level || 0);
 
                   // Sub-lessons open in order. Each one is written assuming the
-                  // one before it has been read - บทที่ 2 uses the variables
-                  // บทที่ 1 introduced - so a beginner who opens the middle of a
+                  // one before it has been read - lesson 2 uses the variables
+                  // lesson 1 introduced - so a beginner who opens the middle of a
                   // chapter first meets syntax nobody has explained to them and
                   // concludes they cannot do this.
                   //
                   // `opens_next` comes from the server and is deliberately not
-                  // the same as "เรียนเสร็จสิ้น": passing the post-test opens
+                  // the same as "Completed": passing the post-test opens
                   // the next lesson, while the badge also waits for every
                   // practice exercise. One exercise a learner is stuck on must
                   // not lock the rest of the course. Lessons with no post-test
-                  // at all - บทที่ 6 and all of บทที่ 8-9 - open the next one on
+                  // at all - lesson 6 and all of lessons 8-9 - open the next one on
                   // their exercises instead, so they cannot become a dead end.
                   const previousLesson = index > 0 ? lessons[index - 1] : null;
                   const sequenceLocked =
@@ -511,17 +507,17 @@ const ModuleAccordion = ({
                   const isLessonLocked = levelLocked || sequenceLocked;
 
                   const lessonStatus = levelLocked
-                    ? { label: "ล็อกอยู่", className: "bg-pysim-surface-dim text-pysim-outline" }
+                    ? { label: t("learning.statusLocked"), className: "bg-pysim-surface-dim text-pysim-outline" }
                     : sequenceLocked
-                      ? { label: "ต้องเรียนบทก่อนให้จบ", className: "bg-pysim-surface-dim text-pysim-outline" }
+                      ? { label: t("learning.statusFinishPrevious"), className: "bg-pysim-surface-dim text-pysim-outline" }
                       : getLessonStatus(lesson);
 
                   const lockReason = levelLocked
-                    ? `ต้องถึงเลเวล ${lesson.required_level} ก่อนถึงจะเรียนบทนี้ได้`
+                    ? t("learning.lockLevel", { n: lesson.required_level })
                     : sequenceLocked
                       ? (previousLesson.has_post_quiz
-                          ? `ทำแบบทดสอบท้ายบทของ "${previousLesson.title}" ให้ผ่านก่อน แล้วบทนี้จะเปิดให้เอง`
-                          : `ทำแบบฝึกหัดของ "${previousLesson.title}" ให้ครบก่อน แล้วบทนี้จะเปิดให้เอง`)
+                          ? t("learning.lockPostQuiz", { title: previousLesson.title })
+                          : t("learning.lockExercises", { title: previousLesson.title }))
                       : undefined;
 
                   return (
@@ -571,7 +567,7 @@ const ModuleAccordion = ({
                             color: "#111827",
                           }}
                         >
-                          ภาคปฏิบัติ {lesson.completed_count || 0}/{lesson.total_count || 0}
+                          {t("learning.practice", { done: lesson.completed_count || 0, total: lesson.total_count || 0 })}
                         </span>
                       </div>
                     </li>
@@ -591,10 +587,6 @@ const ModuleAccordion = ({
 // a phone's whole first screen and pushed "continue" below the fold.
 const NextStep = ({ lesson, lessonNumber, startedAlready, onContinue }) => {
   const { t } = useTranslation();
-  const resolveText = (key, fallback) => {
-    const translated = t(key);
-    return !translated || translated === key ? fallback : translated;
-  };
   const moduleTitle = lesson?.moduleData?.title;
 
   return (
@@ -605,17 +597,17 @@ const NextStep = ({ lesson, lessonNumber, startedAlready, onContinue }) => {
             <p className="text-sm font-bold text-pysim-secondary">
               {lesson
                 ? startedAlready
-                  ? resolveText("learning.nextUp", "ทำต่อจากครั้งก่อน")
-                  : resolveText("learning.firstUp", "เริ่มบทแรกได้เลย")
-                : resolveText("learning.allDone", "เรียนครบทุกบทที่เปิดอยู่แล้ว")}
+                  ? t("learning.nextUp")
+                  : t("learning.firstUp")
+                : t("learning.allDone")}
             </p>
             <h1 className="mt-1 text-2xl font-black leading-snug tracking-tight text-pysim-on-surface sm:text-3xl">
-              {lesson ? lesson.title : resolveText("learning.allDoneTitle", "เก่งมาก! รอบทใหม่หรือลองโหมดอื่นได้")}
+              {lesson ? lesson.title : t("learning.allDoneTitle")}
             </h1>
             {lesson && moduleTitle ? (
               <p className="mt-1.5 text-sm text-pysim-on-surface-variant">
                 {moduleTitle}
-                {lessonNumber > 0 ? ` · ${resolveText("learning.lessonNo", "บทที่")} ${lessonNumber} / ${(lesson.moduleData.lessons || []).length}` : ""}
+                {lessonNumber > 0 ? ` · ${t("learning.lessonNo")} ${lessonNumber} / ${(lesson.moduleData.lessons || []).length}` : ""}
               </p>
             ) : null}
           </div>
@@ -627,8 +619,8 @@ const NextStep = ({ lesson, lessonNumber, startedAlready, onContinue }) => {
           >
             <PlayCircle className="h-5 w-5" aria-hidden="true" />
             {lesson
-              ? startedAlready ? resolveText("learning.continue", "เรียนต่อ") : resolveText("learning.start", "เริ่มเรียน")
-              : resolveText("learning.viewSummary", "ดูสรุป")}
+              ? startedAlready ? t("learning.continue") : t("learning.start")
+              : t("learning.viewSummary")}
           </button>
         </div>
       </div>

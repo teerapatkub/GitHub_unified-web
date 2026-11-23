@@ -7,6 +7,7 @@ import { contentDescription, contentTitle } from "../utils/contentText";
 import usePyodide from "../hooks/usePyodide";
 import friendlyPyError from "../utils/friendlyPyError";
 import { sanitizePyErrorText } from "../utils/sanitizePyErrorText.js";
+import { authMessage } from "../auth/session.js";
 import { API_BASE, assetUrl } from '../config/api.js';
 import { splitCodeSlide } from '../utils/codeSlide.js';
 import WebTutorialModal from "../components/WebTutorialModal";
@@ -20,6 +21,9 @@ const Motion = motion;
 const buildSlideCodeKey = (slide, index) =>
   `${slide?.title || "slide"}-${slide?.src || "no-src"}-${index}`;
 
+// Quiz slides carry titleKey; lesson slides carry the title from the database.
+const slideTitle = (t, slide) => (slide?.titleKey ? t(slide.titleKey) : slide?.title);
+
 export default function LessonPage({
   onNavigate,
   lessonId,
@@ -28,7 +32,7 @@ export default function LessonPage({
   user,
 }) {
   const params = useParams();
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const resolvedLessonId = lessonId ?? params.lessonId;
   lessonId = resolvedLessonId;
   const lessonSource = moduleData ?? module;
@@ -39,7 +43,7 @@ export default function LessonPage({
   const displayedLesson = lessonDetails || lessonInfo;
   // English title and description when the lesson has them, Thai otherwise
   // (fix list item 16.10). The slides themselves are still Thai-only.
-  const lessonWord = i18n.language === "en" ? "Lesson" : "บทเรียน";
+  const lessonWord = t("lesson.word");
   const lessonTitle = contentTitle(i18n.language, displayedLesson);
   const lessonDescription = contentDescription(i18n.language, displayedLesson);
   const lessonFullTitle = displayedLesson
@@ -118,7 +122,7 @@ export default function LessonPage({
     const fetchLesson = async () => {
       if (!resolvedLessonId) {
         setSlides([]);
-        setFetchError("Missing lesson id.");
+        setFetchError("i18n:lesson.missingId");
         setLoading(false);
         return;
       }
@@ -143,11 +147,7 @@ export default function LessonPage({
             slidesRes.text(),
             quizRes.text(),
           ]);
-          throw new Error(
-            slidesText ||
-              quizText ||
-              `Unable to load lesson data (slides: ${slidesRes.status}, quizzes: ${quizRes.status})`
-          );
+          throw new Error(slidesText || quizText || "i18n:lesson.loadFailed");
         }
 
         const slidesData = await slidesRes.json();
@@ -174,10 +174,10 @@ export default function LessonPage({
 
         const quizSlides = (Array.isArray(rawQuizData) ? rawQuizData : []).map(
           (quiz) => ({
-            title:
+            titleKey:
               quiz.quiz_type === "pre"
-                ? "แบบทดสอบก่อนเรียน"
-                : "แบบทดสอบหลังเรียน",
+                ? "lesson.preTest"
+                : "lesson.postTest",
             quiz: true,
             quizId: quiz.quiz_type,
             questions: (quiz.questions || []).map((question) => ({
@@ -230,12 +230,12 @@ export default function LessonPage({
         ]);
       } catch (error) {
         if (controller.signal.aborted) return;
-        console.error("โหลดบทเรียนไม่สำเร็จ:", error);
+        console.error("Could not load the lesson:", error);
         setSlides([]);
         setFetchError(
           error instanceof Error
             ? error.message
-            : "Unable to load lesson data."
+            : "i18n:lesson.loadFailed"
         );
       } finally {
         if (!controller.signal.aborted) setLoading(false);
@@ -258,7 +258,7 @@ export default function LessonPage({
       .then((result) => {
         if (result && result.success === false && result.error && result.error !== "Timeout") {
           const cleanError = sanitizePyErrorText(result.error);
-          const explained = friendlyPyError(cleanError || result.error);
+          const explained = friendlyPyError(cleanError || result.error, i18n.resolvedLanguage);
 
           if (explained.message) {
             setTerminalOutput((prev) => [
@@ -321,7 +321,7 @@ export default function LessonPage({
     setQuizErrors({});
     setQuizStatusMessage("");
     if (!user?.user_id || user?.isGuest) {
-      setFetchError('กรุณาเข้าสู่ระบบก่อนส่งคำตอบ');
+      setFetchError("i18n:lesson.signInToSubmit");
       return;
     }
     try {
@@ -343,7 +343,7 @@ export default function LessonPage({
 
       if (!response.ok) {
         const payload = await response.json().catch(() => ({}));
-        throw new Error(payload?.error || "Unable to save quiz result.");
+        throw new Error(payload?.error || "i18n:lesson.saveFailed");
       }
       const result = await response.json();
       if (quizId === "post" && !result.passed) {
@@ -360,7 +360,7 @@ export default function LessonPage({
       setFetchError(
         error instanceof Error
           ? error.message
-          : "Unable to save quiz result."
+          : "i18n:lesson.saveFailed"
       );
       return;
     } finally {
@@ -402,7 +402,7 @@ export default function LessonPage({
   if (loading) {
     return (
       <div className="min-h-screen bg-pysim-surface px-4 py-8">
-        <SkeletonLoading variant="article" label="กำลังโหลดบทเรียน..." className="mx-auto max-w-5xl" />
+        <SkeletonLoading variant="article" label={t("lesson.loading")} className="mx-auto max-w-5xl" />
       </div>
     );
   }
@@ -412,14 +412,14 @@ export default function LessonPage({
       <div className="flex min-h-screen items-center justify-center bg-pysim-surface px-6">
         <div className="max-w-xl rounded-2xl bg-white p-8 text-center whisper-shadow">
           <h2 className="text-2xl font-bold text-slate-900">
-            Unable to load lesson
+            {t("lesson.loadFailedTitle")}
           </h2>
-          <p className="mt-3 text-slate-600">{fetchError}</p>
+          <p className="mt-3 text-slate-600">{authMessage(t, fetchError)}</p>
           <button
             onClick={() => onNavigate("learn")}
             className="mt-6 rounded-lg bg-slate-200 px-6 py-3 font-medium text-slate-700 transition-colors hover:bg-slate-300"
           >
-            Back to lessons
+            {t("lesson.backToLessons")}
           </button>
         </div>
       </div>
@@ -429,7 +429,7 @@ export default function LessonPage({
   if (!slide) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-pysim-surface text-pysim-on-surface-variant">
-        ไม่พบบทเรียน
+        {t("lesson.notFound")}
       </div>
     );
   }
@@ -474,12 +474,11 @@ export default function LessonPage({
               className="space-y-6"
             >
               <h2 className="text-2xl font-bold text-pysim-on-surface">
-                {slide.title}
+                {slideTitle(t, slide)}
               </h2>
               {isQuiz && quizId === "pre" && !quizLocked.pre ? (
                 <p className="rounded-lg bg-pysim-primary/5 px-4 py-3 text-sm text-pysim-on-surface">
-                  ยังไม่ต้องรู้คำตอบก็ได้ แบบทดสอบนี้ไม่มีผลต่อคะแนนหรือรางวัล
-                  ใช้เทียบกับแบบทดสอบหลังเรียน ว่าเรียนจบแล้วคุณเข้าใจขึ้นแค่ไหน
+                  {t("lesson.preNote")}
                 </p>
               ) : null}
 
@@ -493,9 +492,9 @@ export default function LessonPage({
                     </div>
                   )}
                   {slide.src && (slide.video ? (
-                    <video key={slide.src} src={slide.src} controls preload="metadata" aria-label={slide.title} className="mx-auto max-h-[420px] w-full rounded-lg" />
+                    <video key={slide.src} src={slide.src} controls preload="metadata" aria-label={slideTitle(t, slide)} className="mx-auto max-h-[420px] w-full rounded-lg" />
                   ) : (
-                    <SlideImage key={slide.src} src={slide.src} alt={slide.title || 'สไลด์บทเรียน'} />
+                    <SlideImage key={slide.src} src={slide.src} alt={slideTitle(t, slide) || t("lesson.slideAlt")} />
                   ))}
                 </div>
               )}
@@ -511,7 +510,7 @@ export default function LessonPage({
               {slide.code && (
                 <div className="rounded-xl bg-pysim-surface-low p-4">
                   <textarea
-                    aria-label="โค้ดตัวอย่าง แก้ไขแล้วกด Run Code ได้"
+                    aria-label={t("lesson.codeAria")}
                     value={currentCode}
                     onChange={(event) =>
                       setEditableCodes((prev) => ({
@@ -530,10 +529,10 @@ export default function LessonPage({
                   >
                     <Play size={16} />
                     {pyodideStatus === "loading"
-                      ? "กำลังโหลด Python..."
+                      ? t("lesson.loadingPython")
                       : isRunning
-                        ? "กำลังรัน..."
-                        : "Run Code"}
+                        ? t("lesson.running")
+                        : t("lesson.runCode")}
                   </button>
 
                   {terminalOutput.length > 0 && (
@@ -563,7 +562,7 @@ export default function LessonPage({
 
                   {codeParts?.output && (
                     <div className="mt-3 rounded-lg border border-pysim-outline-variant/20 bg-white px-4 py-3">
-                      <p className="text-xs font-bold text-pysim-on-surface-variant">ผลลัพธ์ที่ควรได้</p>
+                      <p className="text-xs font-bold text-pysim-on-surface-variant">{t("lesson.expectedOutput")}</p>
                       <pre className="mt-1 whitespace-pre-wrap font-mono text-sm text-pysim-on-surface">{codeParts.output}</pre>
                     </div>
                   )}
@@ -633,19 +632,19 @@ export default function LessonPage({
                           }
                         }
                         className="w-full rounded-lg border border-pysim-outline-variant/20 bg-white px-4 py-2 text-pysim-on-surface focus:outline-none focus:ring-2 focus:ring-pysim-primary/20"
-                        placeholder="พิมพ์คำตอบ..."
+                        placeholder={t("lesson.answerPlaceholder")}
                       />
                     )}
 
                     {quizErrors[index] && (
                       <p className="mt-2 text-sm font-medium text-pysim-error">
-                        กรุณาตอบข้อนี้
+                        {t("lesson.answerThis")}
                       </p>
                     )}
 
                     {quizLocked[quizId] && (
                       <p className="mt-2 text-sm font-bold text-pysim-primary">
-                        บันทึกคำตอบแล้ว
+                        {t("lesson.saved")}
                       </p>
                     )}
                   </div>
@@ -670,22 +669,22 @@ export default function LessonPage({
                   }`}
                 >
                   {isLocked
-                    ? `คะแนน ${scores[quizId] ?? 0} / ${slide.questions.length}`
-                    : "ส่งคำตอบ"}
+                    ? t("lesson.score", { score: scores[quizId] ?? 0, total: slide.questions.length })
+                    : t("lesson.submit")}
                 </button>
               )}
             </Motion.div>
           </AnimatePresence>
 
           {isQuiz && hasNext && !canGoNext() ? (
-            <p className="mt-6 text-right text-sm text-pysim-on-surface-variant">ตอบให้ครบทุกข้อก่อน แล้วจึงไปหน้าถัดไปได้</p>
+            <p className="mt-6 text-right text-sm text-pysim-on-surface-variant">{t("lesson.answerAll")}</p>
           ) : null}
           <div className="mt-6 flex items-center justify-between">
             {hasPrev ? (
               <button
                 onClick={() => setCurrentSlide((prev) => prev - 1)}
                 className="flex h-12 w-12 items-center justify-center rounded-xl bg-slate-200 text-slate-700 transition-colors hover:bg-slate-300"
-                aria-label="ย้อนกลับ"
+                aria-label={t("lesson.prev")}
               >
                 <ChevronLeft size={24} strokeWidth={2.75} />
               </button>
@@ -702,7 +701,7 @@ export default function LessonPage({
                     ? "bg-pysim-primary text-white shadow-sm hover:bg-pysim-primary/90"
                     : "cursor-not-allowed bg-slate-200 text-slate-500"
                 }`}
-                aria-label="ถัดไป"
+                aria-label={t("lesson.next")}
               >
                 <ChevronRight size={24} strokeWidth={2.75} />
               </button>
@@ -713,15 +712,15 @@ export default function LessonPage({
         </div>
 
 <div className="mt-12 flex items-center justify-between border-t border-pysim-outline-variant/10 pt-6">
-  {/* ปุ่มกลับ (ฝั่งซ้าย) */}
+  {/* Back button, left side */}
   <button
     onClick={() => onNavigate("learn")}
     className="rounded-lg bg-slate-200 px-6 py-3 font-medium text-slate-700 transition-colors hover:bg-slate-300"
   >
-    กลับ
+    {t("lesson.back")}
   </button>
 
-  {/* กลุ่มปุ่มฝั่งขวา (Mini Game + ไปทำแบบภาคปฏิบัติ) */}
+  {/* Right-side buttons: story challenge and practice */}
   <div className="flex items-center gap-3">
     <button
       onClick={() => (postTestPassed ? onNavigate?.("mini-game", lessonId) : restartLesson())}
@@ -732,7 +731,7 @@ export default function LessonPage({
           : "cursor-not-allowed bg-slate-200 text-slate-500"
       }`}
     >
-      เริ่มโจทย์แบบเนื้อเรื่อง
+      {t("lesson.startStory")}
     </button>
 
     <button
@@ -745,7 +744,7 @@ export default function LessonPage({
           : "cursor-not-allowed bg-slate-200 text-slate-500"
       }`}
     >
-      ไปทำแบบภาคปฏิบัติ
+      {t("lesson.goPractice")}
     </button>
   </div>
 </div>
@@ -753,7 +752,7 @@ export default function LessonPage({
     say so instead of leaving them silently dead (UI review 2026-11-18). */}
 {!postTestFinished ? (
   <p className="mt-3 text-right text-sm text-pysim-on-surface-variant">
-    ทำแบบทดสอบหลังเรียนให้เสร็จก่อน ปุ่มโจทย์แบบเนื้อเรื่องและแบบภาคปฏิบัติจะเปิดให้กด
+    {t("lesson.finishPostFirst")}
   </p>
 ) : null}
       </div>
@@ -773,25 +772,25 @@ export default function LessonPage({
       {showPostTestFailModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-pysim-on-surface/30 backdrop-blur-sm">
           <div className="w-full max-w-md space-y-4 rounded-xl bg-white p-8 text-center whisper-shadow">
-            <h2 className="text-2xl font-bold text-amber-600">ยังไม่ผ่านแบบทดสอบหลังเรียน</h2>
+            <h2 className="text-2xl font-bold text-amber-600">{t("lesson.failTitle")}</h2>
             <p className="text-pysim-on-surface">
-              ผลครั้งนี้จะไม่ถูกบันทึก เพราะคะแนนยังไม่ถึงเกณฑ์ผ่าน
+              {t("lesson.failBody")}
             </p>
             <p className="text-sm text-pysim-on-surface-variant">
-              กรุณากลับไปทบทวนบทเรียนแล้วลองใหม่อีกครั้ง
+              {t("lesson.failHint")}
             </p>
             <div className="flex justify-center gap-4 pt-4">
               <button
                 onClick={restartLesson}
                 className="rounded-lg bg-pysim-primary px-5 py-2 text-sm font-bold text-white transition-all hover:bg-pysim-primary/90"
               >
-                กลับไปเรียนใหม่
+                {t("lesson.relearn")}
               </button>
               <button
                 onClick={() => setShowPostTestFailModal(false)}
                 className="rounded-lg bg-slate-200 px-5 py-2 text-sm font-bold text-slate-700 transition-colors hover:bg-slate-300"
               >
-                ปิด
+                {t("lesson.close")}
               </button>
             </div>
           </div>
@@ -801,10 +800,10 @@ export default function LessonPage({
       {showSummary && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-pysim-on-surface/30 backdrop-blur-sm">
           <div className="w-full max-w-md space-y-4 rounded-xl bg-white p-8 text-center whisper-shadow">
-            <h2 className="text-2xl font-bold text-pysim-primary">สรุปผลการเรียน</h2>
+            <h2 className="text-2xl font-bold text-pysim-primary">{t("lesson.summaryTitle")}</h2>
 
             <p className="text-pysim-on-surface">
-              คะแนนก่อนเรียน:
+              {t("lesson.preScore")}
               <span className="font-bold text-pysim-primary">
                 {" "}
                 {scores.pre ?? 0} / {preTotal}
@@ -812,7 +811,7 @@ export default function LessonPage({
             </p>
 
             <p className="text-pysim-on-surface">
-              คะแนนหลังเรียน:
+              {t("lesson.postScore")}
               <span className="font-bold text-pysim-primary">
                 {" "}
                 {scores.post ?? 0} / {postTotal}
@@ -820,7 +819,7 @@ export default function LessonPage({
             </p>
 
             <p className="font-bold text-pysim-secondary">
-              ระดับพัฒนาการ: {Math.max(0, Math.round((((scores?.post ?? 0) / (postTotal || 1)) - ((scores?.pre ?? 0) / (preTotal || 1))) * 100))}%
+              {t("lesson.improvement", { n: Math.max(0, Math.round((((scores?.post ?? 0) / (postTotal || 1)) - ((scores?.pre ?? 0) / (preTotal || 1))) * 100)) })}
             </p>
 
             <div className="flex justify-center gap-4 pt-4">
@@ -833,16 +832,16 @@ export default function LessonPage({
                   }
                   restartLesson();
                 }}
-                data-label={postTestPassed ? "ไปทำแบบภาคปฏิบัติ" : "กลับไปเรียนใหม่"}
+                data-label={postTestPassed ? t("lesson.goPractice") : t("lesson.relearn")}
                 className="relative rounded-lg bg-pysim-primary px-5 py-2 text-sm font-bold text-transparent transition-all hover:bg-pysim-primary/90 before:absolute before:inset-0 before:flex before:items-center before:justify-center before:text-white before:content-[attr(data-label)]"
               >
-                ไปทำแบบภาคปฏิบัติ
+                {postTestPassed ? t("lesson.goPractice") : t("lesson.relearn")}
               </button>
               <button
                 onClick={() => setShowSummary(false)}
                 className="rounded-lg bg-slate-200 px-5 py-2 text-sm font-bold text-slate-700 transition-colors hover:bg-slate-300"
               >
-                ปิด
+                {t("lesson.close")}
               </button>
             </div>
           </div>

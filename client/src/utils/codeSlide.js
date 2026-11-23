@@ -7,10 +7,10 @@
 // The slide used to hand the whole text to Pyodide, so 106 of the 125 code
 // slides stopped at a SyntaxError on the first Thai line.
 
-const THAI = /[฀-๿]/;
+const THAI = /[฀-๿]/; // i18n-ignore: matches Thai in lesson content, never displayed
 const FENCE = /```[a-zA-Z]*\n([\s\S]*?)```/g;
-const OUTPUT_LABEL = /^ผลลัพธ์[^:]{0,30}:\s*$/;
-const EXAMPLE_LABEL = /^ตัวอย่างโค้ด\s*:?\s*$/;
+const OUTPUT_LABEL = /^ผลลัพธ์[^:]{0,30}:\s*$/; // i18n-ignore: label found in the Thai lesson content
+const EXAMPLE_LABEL = /^ตัวอย่างโค้ด\s*:?\s*$/; // i18n-ignore: label found in the Thai lesson content
 
 // Drops blank lines at both ends but keeps the first line's indentation.
 const trimBlankLines = (text) => text.replace(/^(?:[ \t]*\n)+/, '').replace(/(?:\n[ \t]*)+$/, '').replace(/^[ \t]+$/, '');
