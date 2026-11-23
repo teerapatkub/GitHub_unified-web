@@ -10,7 +10,9 @@ const MESSAGES = {
 // An unknown key is a programming error. Tests must fail on it; production must
 // still answer the player, so it returns the key. node --test sets
 // NODE_TEST_CONTEXT in every test process, and NODE_ENV=test covers other runners.
-const strict = () => process.env.NODE_ENV === 'test' || Boolean(process.env.NODE_TEST_CONTEXT);
+// A production process is never strict, whatever else is set.
+const strict = () => process.env.NODE_ENV !== 'production'
+  && (process.env.NODE_ENV === 'test' || Boolean(process.env.NODE_TEST_CONTEXT));
 
 // langOrReq is 'th' | 'en' or an Express request. {name} is replaced from vars;
 // a placeholder with no value is left as written.
