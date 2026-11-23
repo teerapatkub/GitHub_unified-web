@@ -86,6 +86,17 @@ const check = (ok, label, detail) => {
         const syntax = await gradeSubmission({ problem: stdioProblem, code: 'def (' });
         check(!syntax.allPassed, 'โค้ดที่ syntax ผิดไม่ผ่าน', `${syntax.passed}/${syntax.total}`);
 
+        // The language reaches the hint; the verdict does not depend on it.
+        const THAI = /[฀-๿]/;
+        const hintOf = (v) => v.results.map((r) => r.hint).find(Boolean) || '';
+        const syntaxEn = await gradeSubmission({ problem: stdioProblem, code: 'def (', lang: 'en' });
+        check(syntaxEn.passed === syntax.passed && syntaxEn.total === syntax.total && !syntaxEn.allPassed
+            && hintOf(syntaxEn) && !THAI.test(hintOf(syntaxEn)) && THAI.test(hintOf(syntax)),
+            'lang=en ให้ hint ภาษาอังกฤษ ไม่ส่ง lang ได้ไทย และผลตัดสินเหมือนเดิม', hintOf(syntaxEn).slice(0, 50));
+        const emptyEn = await gradeSubmission({ problem: stdioProblem, code: '   ', lang: 'en' });
+        check(emptyEn.error && !THAI.test(emptyEn.error) && THAI.test(empty.error),
+            'error ของ grader เองมีสองภาษา', emptyEn.error);
+
         // A warning on stderr is not a wrong answer. The runner used to treat
         // any stderr output as the verdict, so a correct program that emitted a
         // DeprecationWarning - or that a learner left a debug line in - was
