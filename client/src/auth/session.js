@@ -3,6 +3,7 @@ import { API_BASE } from '../config/api.js';
 import { getSupabaseClient } from '../supabaseClient.js';
 import { returnPath } from './return-path.js';
 import { fetchWhenServerReady } from '../config/startupRetry.js';
+import i18n from '../i18n.js';
 
 const originalFetch = window.fetch.bind(window);
 const apiOrigin = new URL(API_BASE || window.location.origin, window.location.origin).origin;
@@ -29,6 +30,10 @@ const isApi = (value) => {
   const url = new URL(value, window.location.origin);
   return url.origin === apiOrigin && /^\/(api(?:\/|$)|rooms(?:\/|$)|shop(?:\/|$)|user\/|achievements\/|music\/)/.test(url.pathname);
 };
+
+// The server answers in the language the player chose. Read on every request,
+// not at install time, so a language switch applies without a reload.
+const requestLanguage = () => (String(i18n.resolvedLanguage || '').startsWith('en') ? 'en' : 'th');
 
 export function initializeAuth() {
   if (ready) return ready;
@@ -69,6 +74,7 @@ export function installAuthTransport() {
     const headers = new Headers(input instanceof Request ? input.headers : undefined);
     new Headers(init.headers).forEach((value, key) => headers.set(key, value));
     headers.set('X-PyArena-Request', '1');
+    headers.set('X-PyArena-Lang', requestLanguage());
     if (session?.access_token && !headers.has('Authorization')) headers.set('Authorization', `Bearer ${session.access_token}`);
     return originalFetch(input, { ...init, headers, credentials: 'include' });
   };
@@ -77,6 +83,7 @@ export function installAuthTransport() {
       await initializeAuth();
       config.withCredentials = true;
       config.headers.set('X-PyArena-Request', '1');
+      config.headers.set('X-PyArena-Lang', requestLanguage());
       if (session?.access_token) config.headers.set('Authorization', `Bearer ${session.access_token}`);
     }
     return config;

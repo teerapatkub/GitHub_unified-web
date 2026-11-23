@@ -53,11 +53,15 @@ before(async () => {
       name: 'auth-test-supabase',
       enforce: 'pre',
       resolveId(source) {
+        if (source === '../i18n.js') return '\0auth-test-i18n';
         return source === '../supabaseClient.js' ? '\0auth-test-supabase' : null;
       },
       load(id) {
         if (id === '\0auth-test-supabase') {
           return 'export const getSupabaseClient = () => globalThis.__authTestSupabase;';
+        }
+        if (id === '\0auth-test-i18n') {
+          return 'export default { get resolvedLanguage() { return globalThis.__authTestLang; } };';
         }
         return null;
       },
@@ -161,6 +165,46 @@ test('a refused Google binding leaves no half-signed-in Supabase session behind'
   fetchResponse = async () => new Response(JSON.stringify({ message: 'บัญชีนี้เชื่อมกับการเข้าสู่ระบบอื่นแล้ว' }), { status: 409 });
   await assert.rejects(authSession.completeOAuthSignIn(), /เชื่อมกับการเข้าสู่ระบบอื่นแล้ว/);
   assert.equal(supabaseSignOutCalls, signOutsBefore + 1);
+});
+
+// The server answers in the language the player chose, so every API call says
+// which one. It is read per request: switching language needs no reload.
+test('API requests carry the chosen language, other URLs do not', async () => {
+  const seen = [];
+  fetchResponse = async (url, init = {}) => {
+    seen.push({ url: String(url), lang: new Headers(init.headers).get('X-PyArena-Lang') });
+    return new Response('{}', { status: 200 });
+  };
+  authSession.installAuthTransport();
+  const axios = (await import('axios')).default;
+  const axiosLang = async () => {
+    let lang;
+    await axios.get('/api/x', {
+      baseURL: 'http://localhost:5174',
+      adapter: async (config) => {
+        lang = config.headers.get('X-PyArena-Lang');
+        return { data: {}, status: 200, statusText: 'OK', headers: {}, config };
+      },
+    });
+    return lang;
+  };
+
+  globalThis.__authTestLang = 'en-GB';
+  await window.fetch('/api/x');
+  await window.fetch('/somewhere/else.json');
+  assert.deepEqual(seen.map((s) => s.lang), ['en', null]);
+  assert.equal(await axiosLang(), 'en');
+
+  globalThis.__authTestLang = 'th';
+  await window.fetch('/api/x');
+  assert.equal(seen[2].lang, 'th');
+  assert.equal(await axiosLang(), 'th');
+
+  for (const odd of [undefined, 'fr', '<script>']) {
+    globalThis.__authTestLang = odd;
+    await window.fetch('/api/x');
+    assert.equal(seen.at(-1).lang, 'th', String(odd));
+  }
 });
 
 // supabase-js re-announces SIGNED_IN for the same user every time the tab
