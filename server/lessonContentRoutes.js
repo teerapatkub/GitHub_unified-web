@@ -1,3 +1,4 @@
+const { msg } = require('./i18n/messages');
 const express = require('express');
 const { evaluateLesson } = require('./lessonProgress');
 
@@ -21,7 +22,7 @@ function createLessonContentRouter(db, { ensureQuizSchema = async () => {}, eval
   });
   router.param('lessonId', (req, res, next, value) => {
     const id = Number(value);
-    if (!Number.isInteger(id) || id < 1 || id > 2147483647) return res.status(400).json({ error: 'รหัสบทเรียนไม่ถูกต้อง' });
+    if (!Number.isInteger(id) || id < 1 || id > 2147483647) return res.status(400).json({ error: msg(req, 'lesson.badId') });
     next();
   });
   router.get('/course-content', async (req, res) => {
@@ -137,7 +138,7 @@ function createLessonContentRouter(db, { ensureQuizSchema = async () => {}, eval
       res.json(data);
     } catch (err) {
       console.error('Course content failed:', err.code || err.name);
-      const message = 'โหลดรายการบทเรียนไม่สำเร็จ';
+      const message = msg(req, 'lesson.listFailed');
       res.status(500).json({ error: message });
     }
   });
@@ -145,9 +146,9 @@ function createLessonContentRouter(db, { ensureQuizSchema = async () => {}, eval
   router.get('/lessons/:lessonId', async (req, res) => {
     try {
       const [rows] = await db.execute('SELECT lesson_id, module_id, title, description, title_en, description_en, order_index, required_level FROM lessons WHERE lesson_id = ?', [req.params.lessonId]);
-      if (!rows.length) return res.status(404).json({ error: 'ไม่พบบทเรียนนี้' });
+      if (!rows.length) return res.status(404).json({ error: msg(req, 'lesson.notFound') });
       res.json(rows[0]);
-    } catch (error) { res.status(500).json({ error: 'โหลดข้อมูลบทเรียนไม่สำเร็จ' }); }
+    } catch (error) { res.status(500).json({ error: msg(req, 'lesson.loadFailed') }); }
   });
 
   router.get('/lessons/:lessonId/slides', async (req, res) => {
@@ -192,12 +193,12 @@ function createLessonContentRouter(db, { ensureQuizSchema = async () => {}, eval
       const quizType = String(req.body?.quiz_type || '').trim().toLowerCase();
       const answers = req.body?.answers;
       if (!userId || !['pre', 'post'].includes(quizType) || !answers || typeof answers !== 'object' || Array.isArray(answers)) {
-        return res.status(400).json({ error: 'Invalid quiz result payload' });
+        return res.status(400).json({ error: msg(req, 'lesson.quizBadPayload') });
       }
       const questions = await quizQuestions(req.params.lessonId, quizType);
       if (!questions.length || questions.length > 100 || Object.keys(answers).length !== questions.length
         || questions.some((_, index) => !Object.hasOwn(answers, index))) {
-        return res.status(400).json({ error: 'Invalid quiz answers' });
+        return res.status(400).json({ error: msg(req, 'lesson.quizBadAnswers') });
       }
       const correct = gradeAnswers(questions, answers);
       const score = correct.filter(Boolean).length;
@@ -220,12 +221,12 @@ function createLessonContentRouter(db, { ensureQuizSchema = async () => {}, eval
         new_achievements: newAchievements });
     } catch (err) {
       console.error('Quiz grading failed:', err.code || err.name);
-      res.status(500).json({ error: 'บันทึกผลแบบทดสอบไม่สำเร็จ' });
+      res.status(500).json({ error: msg(req, 'lesson.quizSaveFailed') });
     }
   });
   router.get('/lessons/:lessonId/quiz-results/:userId', async (req, res) => {
     try {
-      if (Number(req.params.userId) !== Number(req.player?.user_id)) return res.status(403).json({ error: 'ดำเนินการได้เฉพาะบัญชีของคุณ' });
+      if (Number(req.params.userId) !== Number(req.player?.user_id)) return res.status(403).json({ error: msg(req, 'common.ownAccountOnly') });
       await ensureQuizSchema();
       const [rows] = await db.execute(
         `SELECT quiz_type, score, total_questions, answers_json, completed_at, updated_at
@@ -243,7 +244,7 @@ function createLessonContentRouter(db, { ensureQuizSchema = async () => {}, eval
       res.json(result);
     } catch (err) {
       console.error('Quiz results failed:', err.code || err.name);
-      res.status(500).json({ error: 'โหลดผลแบบทดสอบไม่สำเร็จ' });
+      res.status(500).json({ error: msg(req, 'lesson.quizLoadFailed') });
     }
   });
   return router;

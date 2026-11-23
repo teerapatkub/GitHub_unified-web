@@ -1,3 +1,4 @@
+const { msg } = require('./i18n/messages');
 const express = require('express');
 
 // Promotion exam: the gate between skill tiers (Beginner -> Intermediate ->
@@ -104,13 +105,13 @@ function createPromotionExamRouter(db, {
     const loadPlayer = async (req, res) => {
         const playerId = Number(req.player?.user_id);
         if (!playerId) {
-            res.status(401).json({ error: 'กรุณาเข้าสู่ระบบอีกครั้ง' });
+            res.status(401).json({ error: msg(req, 'common.signInAgain') });
             return null;
         }
         // The client still names itself; the session decides who is acting.
         const claimed = req.body?.userId ?? req.query?.userId;
         if (claimed != null && claimed !== '' && Number(claimed) !== playerId) {
-            res.status(403).json({ error: 'ดำเนินการได้เฉพาะบัญชีของคุณ' });
+            res.status(403).json({ error: msg(req, 'common.ownAccountOnly') });
             return null;
         }
         const [rows] = await db.execute(
@@ -118,7 +119,7 @@ function createPromotionExamRouter(db, {
             [playerId],
         );
         if (rows.length === 0) {
-            res.status(404).json({ error: 'ไม่พบผู้ใช้' });
+            res.status(404).json({ error: msg(req, 'common.userNotFound') });
             return null;
         }
         return rows[0];
@@ -133,12 +134,12 @@ function createPromotionExamRouter(db, {
             if (!player) return;
             const stage = currentStage(player);
             if (!stage) {
-                return res.status(409).json({ error: 'คุณอยู่ระดับสูงสุดแล้ว ไม่มีด่านเลื่อนขั้นให้สอบ' });
+                return res.status(409).json({ error: msg(req, 'promotion.topLevel') });
             }
             res.json({ exam: publicExam(stage) });
         } catch (error) {
             console.error('❌ GET /api/learning/promotion-exam error:', error?.message || error);
-            res.status(500).json({ error: 'โหลดแบบทดสอบเลื่อนขั้นไม่สำเร็จ' });
+            res.status(500).json({ error: msg(req, 'promotion.loadFailed') });
         }
     });
 
@@ -147,17 +148,17 @@ function createPromotionExamRouter(db, {
         try {
             const { examId, answers } = req.body || {};
             if (!answers || typeof answers !== 'object' || Array.isArray(answers)) {
-                return res.status(400).json({ error: 'ต้องส่งคำตอบมาด้วย' });
+                return res.status(400).json({ error: msg(req, 'promotion.needAnswers') });
             }
             const player = await loadPlayer(req, res);
             if (!player) return;
 
             const stage = currentStage(player);
             if (!stage) {
-                return res.status(409).json({ error: 'คุณอยู่ระดับสูงสุดแล้ว ไม่มีด่านเลื่อนขั้นให้สอบ' });
+                return res.status(409).json({ error: msg(req, 'promotion.topLevel') });
             }
             if (examId !== examIdFor(stage)) {
-                return res.status(409).json({ error: 'แบบทดสอบนี้ไม่ตรงกับระดับปัจจุบันของคุณ กรุณาโหลดหน้าใหม่' });
+                return res.status(409).json({ error: msg(req, 'promotion.wrongExam') });
             }
 
             const { fromTier, toTier } = PROMOTION_STAGES[stage];
@@ -168,7 +169,7 @@ function createPromotionExamRouter(db, {
                 return res.json({
                     ...result,
                     stage,
-                    message: `ได้ ${result.score} จาก ${result.totalQuestions} ข้อ ต้องได้อย่างน้อย ${result.passScore} ข้อจึงจะผ่าน ลองทบทวนแล้วสอบใหม่ได้`,
+                    message: msg(req, 'promotion.failedScore', { score: result.score, total: result.totalQuestions, pass: result.passScore }),
                 });
             }
 
@@ -181,14 +182,14 @@ function createPromotionExamRouter(db, {
                 [newLevel, player.user_id, player.level],
             );
             if (!update?.affectedRows) {
-                return res.status(409).json({ error: 'ระดับของคุณเปลี่ยนไประหว่างสอบ กรุณาโหลดหน้าใหม่' });
+                return res.status(409).json({ error: msg(req, 'promotion.levelChanged') });
             }
             await evaluateAchievements(player.user_id);
 
             res.json({
                 ...result,
                 stage,
-                message: `ผ่านแล้ว! เลื่อนขั้นเป็น ${toTier} (เลเวล ${newLevel})`,
+                message: msg(req, 'promotion.passed', { tier: toTier, level: newLevel }),
                 user: {
                     user_id: player.user_id,
                     username: player.username,
@@ -201,7 +202,7 @@ function createPromotionExamRouter(db, {
             });
         } catch (error) {
             console.error('❌ POST /api/learning/promotion-exam/submit error:', error?.message || error);
-            res.status(500).json({ error: 'ส่งคำตอบไม่สำเร็จ' });
+            res.status(500).json({ error: msg(req, 'promotion.submitFailed') });
         }
     });
 

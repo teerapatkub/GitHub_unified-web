@@ -1,3 +1,4 @@
+const { msg } = require('../i18n/messages');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
@@ -79,15 +80,15 @@ function installAuth(app, db, admin, env = process.env, options = {}) {
     catch (error) {
       // Never return upstream messages, passwords, SMTP credentials or reset links.
       console.error('Auth request failed:', ['AUTH_CONFIG', 'EMAIL_DELIVERY', 'ORIGIN'].includes(error.message) ? error.message : 'operation_failed');
-      return message(res, 503, error.message === 'EMAIL_DELIVERY' ? 'บันทึกบัญชีแล้ว แต่ส่งอีเมลไม่สำเร็จ กรุณาขอส่งใหม่หรือติดต่อผู้ดูแล' : 'ยังดำเนินการไม่ได้ กรุณาลองอีกครั้งหรือติดต่อผู้ดูแล', error.message === 'EMAIL_DELIVERY' ? 'EMAIL_DELIVERY' : undefined);
+      return message(res, 503, error.message === 'EMAIL_DELIVERY' ? msg(req, 'auth.emailDeliveryFailed') : msg(req, 'auth.unavailable'), error.message === 'EMAIL_DELIVERY' ? 'EMAIL_DELIVERY' : undefined);
     }
   };
 
   app.use((req, res, next) => {
     if (!req.path.startsWith('/api/auth/')) return next();
     const origin = req.get('origin');
-    if (origin && !origins.has(origin)) return message(res, 403, 'ไม่อนุญาตเว็บไซต์ต้นทางนี้');
-    if (req.method !== 'GET' && limit('ip:' + req.ip, 40)) return message(res, 429, 'ลองหลายครั้งเกินไป กรุณารอสักครู่');
+    if (origin && !origins.has(origin)) return message(res, 403, msg(req, 'auth.originBlocked'));
+    if (req.method !== 'GET' && limit('ip:' + req.ip, 40)) return message(res, 429, msg(req, 'auth.tooManyShort'));
     next();
   });
 
@@ -96,10 +97,10 @@ function installAuth(app, db, admin, env = process.env, options = {}) {
     const email = normalizeEmail(req.body.email);
     const password = req.body.password;
     if (!/^[^\s@<>]{2,40}$/.test(username) || !validEmail(email) || !strongPassword(password)) {
-      return message(res, 400, 'ตรวจชื่อผู้ใช้ อีเมล และรหัสผ่านให้ครบตามเงื่อนไข');
+      return message(res, 400, msg(req, 'auth.signUpInvalid'));
     }
     if (!admin) throw new Error('AUTH_CONFIG');
-    if (limit('signup:' + hashToken(email), 5, 3600000)) return message(res, 429, 'กรุณารอก่อนขออีเมลอีกครั้ง');
+    if (limit('signup:' + hashToken(email), 5, 3600000)) return message(res, 429, msg(req, 'auth.waitBeforeEmail'));
     const connection = await db.getConnection();
     const transaction = provisioning.transaction(connection);
     try {
@@ -123,10 +124,10 @@ function installAuth(app, db, admin, env = process.env, options = {}) {
           await resend(req, email);
           return res.status(200).json({
             confirmationRequired: true,
-            message: 'บัญชีถูกสร้างแล้วและส่งอีเมลยืนยันให้อีกครั้ง ข้อมูลผู้เล่นเดิมยังอยู่ครบ',
+            message: msg(req, 'auth.signUpResent'),
           });
         }
-        return message(res, 409, 'ชื่อผู้ใช้หรืออีเมลนี้มีบัญชีแล้ว กรุณาเข้าสู่ระบบหรือลืมรหัสผ่าน');
+        return message(res, 409, msg(req, 'auth.alreadyRegistered'));
       }
       // Confirmation is forced even if project auto-confirm was accidentally enabled.
       const operation = await provisioning.createOrRecover({
@@ -136,7 +137,7 @@ function installAuth(app, db, admin, env = process.env, options = {}) {
         password,
         createInput: { email, password, email_confirm: false },
       });
-      if (!operation) return message(res, 409, 'สร้างบัญชีไม่ได้ หากเคยสมัครแล้วให้เข้าสู่ระบบหรือติดต่อผู้ดูแล');
+      if (!operation) return message(res, 409, msg(req, 'auth.cannotCreate'));
       transaction.track(operation);
       const [created] = await connection.execute(
         `INSERT INTO users (username, email, password_hash, role, level, xp, virtual_currency)
@@ -144,7 +145,7 @@ function installAuth(app, db, admin, env = process.env, options = {}) {
       await connection.execute('INSERT INTO player_auth_identities (user_id, auth_user_id, email) VALUES (?, ?, ?)', [created.insertId, operation.authUserId, email]);
       await transaction.commit();
       await resend(req, email);
-      return res.status(201).json({ confirmationRequired: true, message: 'ส่งอีเมลยืนยันแล้ว กรุณาเปิดลิงก์ก่อนเข้าสู่ระบบ' });
+      return res.status(201).json({ confirmationRequired: true, message: msg(req, 'auth.confirmationSent') });
     } finally {
       await transaction.close();
     }
@@ -153,15 +154,15 @@ function installAuth(app, db, admin, env = process.env, options = {}) {
   app.post('/api/auth/sign-in', route(async (req, res) => {
     const identifier = String(req.body.identifier || '').trim();
     const password = req.body.password;
-    if (!identifier || typeof password !== 'string' || password.length > 128) return message(res, 400, 'กรอกอีเมลหรือชื่อผู้ใช้และรหัสผ่าน');
-    if (limit('login:' + hashToken(identifier.toLowerCase()), 12)) return message(res, 429, 'ลองหลายครั้งเกินไป กรุณารอ 15 นาที');
+    if (!identifier || typeof password !== 'string' || password.length > 128) return message(res, 400, msg(req, 'auth.signInNeedsFields'));
+    if (limit('login:' + hashToken(identifier.toLowerCase()), 12)) return message(res, 429, msg(req, 'auth.tooMany15'));
     const user = await findPlayer(identifier);
-    if (!accountEnabled(user)) return message(res, 401, 'เข้าสู่ระบบไม่ได้ กรุณาตรวจข้อมูลหรือสถานะบัญชี');
+    if (!accountEnabled(user)) return message(res, 401, msg(req, 'auth.signInUnavailable'));
     let binding = await bindingFor(user.user_id);
     if (!binding) {
-      if (!await bcrypt.compare(password, user.password_hash)) return message(res, 401, 'อีเมล ชื่อผู้ใช้ หรือรหัสผ่านไม่ถูกต้อง');
+      if (!await bcrypt.compare(password, user.password_hash)) return message(res, 401, msg(req, 'auth.badCredentials'));
       const email = normalizeEmail(req.body.migrationEmail || user.email);
-      if (!validEmail(email)) return message(res, 409, 'ยืนยันรหัสผ่านเดิมแล้ว กรุณาระบุอีเมลที่รับข้อความได้เพื่อเชื่อมบัญชี', 'EMAIL_REQUIRED');
+      if (!validEmail(email)) return message(res, 409, msg(req, 'auth.legacyNeedsEmail'), 'EMAIL_REQUIRED');
       const connection = await db.getConnection();
       const transaction = provisioning.transaction(connection);
       try {
@@ -171,7 +172,7 @@ function installAuth(app, db, admin, env = process.env, options = {}) {
         if (!binding) {
           await connection.execute('SELECT pg_advisory_xact_lock(hashtext(?))', ['auth:' + email]);
           const [duplicates] = await connection.execute('SELECT user_id FROM users WHERE lower(trim(email)) = ? AND user_id != ?', [email, user.user_id]);
-          if (duplicates.length) return message(res, 409, 'อีเมลซ้ำกับบัญชีอื่น กรุณาติดต่อผู้ดูแลเพื่อเชื่อมบัญชีโดยไม่สูญเสียข้อมูล');
+          if (duplicates.length) return message(res, 409, msg(req, 'auth.legacyEmailTaken'));
           const operation = await provisioning.createOrRecover({
             kind: 'legacy_link',
             subject: user.user_id,
@@ -179,7 +180,7 @@ function installAuth(app, db, admin, env = process.env, options = {}) {
             password,
             createInput: { email, password_hash: user.password_hash, email_confirm: false },
           });
-          if (!operation) return message(res, 409, 'เชื่อมบัญชีไม่ได้ กรุณาติดต่อผู้ดูแล ไม่ต้องสมัครผู้เล่นใหม่');
+          if (!operation) return message(res, 409, msg(req, 'auth.legacyLinkFailed'));
           transaction.track(operation);
           await connection.execute('INSERT INTO player_auth_identities (user_id, auth_user_id, email) VALUES (?, ?, ?)', [user.user_id, operation.authUserId, email]);
           await connection.execute('UPDATE users SET email = ? WHERE user_id = ?', [email, user.user_id]);
@@ -190,28 +191,28 @@ function installAuth(app, db, admin, env = process.env, options = {}) {
         await transaction.close();
       }
       await resend(req, binding.email);
-      return res.json({ confirmationRequired: true, message: 'เชื่อมบัญชีเดิมแล้ว กรุณายืนยันอีเมลหนึ่งครั้ง ข้อมูลเกมและรหัสผ่านเดิมยังอยู่ครบ' });
+      return res.json({ confirmationRequired: true, message: msg(req, 'auth.legacyLinked') });
     }
     await provisioning.completeIfPresent('legacy_link', user.user_id, binding.email, binding.auth_user_id);
     const { data, error } = await publicClient().auth.signInWithPassword({ email: binding.email, password });
     if (error) {
-      if (error.code === 'email_not_confirmed') return res.json({ confirmationRequired: true, message: 'กรุณายืนยันอีเมลก่อนเข้าสู่ระบบ หากไม่พบอีเมลสามารถขอส่งใหม่ได้' });
-      return message(res, 401, 'อีเมล ชื่อผู้ใช้ หรือรหัสผ่านไม่ถูกต้อง');
+      if (error.code === 'email_not_confirmed') return res.json({ confirmationRequired: true, message: msg(req, 'auth.confirmEmailFirst') });
+      return message(res, 401, msg(req, 'auth.badCredentials'));
     }
     return res.json({ session: data.session });
   }));
 
   app.post('/api/auth/resend', route(async (req, res) => {
     const email = normalizeEmail(req.body.email);
-    if (!validEmail(email)) return message(res, 400, 'กรุณากรอกอีเมลให้ถูกต้อง');
-    if (limit('mail:' + hashToken(email), 5, 3600000)) return message(res, 429, 'กรุณารอก่อนขออีเมลอีกครั้ง');
+    if (!validEmail(email)) return message(res, 400, msg(req, 'auth.emailInvalid'));
+    if (limit('mail:' + hashToken(email), 5, 3600000)) return message(res, 429, msg(req, 'auth.waitBeforeEmail'));
     await resend(req, email);
-    return res.json({ message: 'หากมีบัญชีที่รอยืนยัน ระบบจะส่งอีเมลให้ กรุณาตรวจกล่องจดหมายและสแปม' });
+    return res.json({ message: msg(req, 'auth.resendSent') });
   }));
   app.post('/api/auth/forgot-password', route(async (req, res) => {
     const email = normalizeEmail(req.body.email);
-    if (!validEmail(email)) return message(res, 400, 'กรุณากรอกอีเมลให้ถูกต้อง');
-    if (limit('mail:' + hashToken(email), 5, 3600000)) return message(res, 429, 'กรุณารอก่อนขออีเมลอีกครั้ง');
+    if (!validEmail(email)) return message(res, 400, msg(req, 'auth.emailInvalid'));
+    if (limit('mail:' + hashToken(email), 5, 3600000)) return message(res, 429, msg(req, 'auth.waitBeforeEmail'));
     // Only mapped accounts belong to this application. Legacy accounts must first
     // prove ownership with their existing password or through administrator support.
     const [bindings] = await db.execute('SELECT user_id FROM player_auth_identities WHERE lower(email) = ?', [email]);
@@ -219,7 +220,7 @@ function installAuth(app, db, admin, env = process.env, options = {}) {
       const { error } = await publicClient().auth.resetPasswordForEmail(email, { redirectTo: redirect(req, 'recovery') });
       if (error) throw new Error('EMAIL_DELIVERY');
     }
-    return res.json({ message: 'ถ้ามีบัญชีที่ใช้อีเมลนี้ เราส่งลิงก์ตั้งรหัสผ่านใหม่ไปให้แล้ว กรุณาเช็กกล่องจดหมาย (และโฟลเดอร์สแปม) ถ้าไม่ได้รับภายใน 10 นาที ให้ติดต่อผู้ดูแล' });
+    return res.json({ message: msg(req, 'auth.forgotSent') });
   }));
 
   const supabaseUserFor = async (req) => {
@@ -260,23 +261,23 @@ function installAuth(app, db, admin, env = process.env, options = {}) {
     throw new Error('USERNAME_UNAVAILABLE');
   };
   app.post('/api/auth/oauth/complete', route(async (req, res) => {
-    if (req.get('x-pyarena-request') !== '1') return message(res, 403, 'คำขอไม่ถูกต้อง');
+    if (req.get('x-pyarena-request') !== '1') return message(res, 403, msg(req, 'auth.badRequest'));
     const authUser = await supabaseUserFor(req);
-    if (!authUser) return message(res, 401, 'กรุณาเข้าสู่ระบบด้วย Google อีกครั้ง');
+    if (!authUser) return message(res, 401, msg(req, 'auth.googleSignInAgain'));
     const metadata = authUser.user_metadata || {};
     // An account that signed up by email and linked Google later keeps its
     // email sign-up metadata; the picture is then only on the Google identity.
     const googleIdentity = (authUser.identities || []).find((identity) => identity.provider === 'google')?.identity_data || {};
     const picture = metadata.avatar_url || metadata.picture || googleIdentity.avatar_url || googleIdentity.picture || null;
     const respond = async (user, created) => {
-      if (!accountEnabled(user)) return message(res, 403, 'บัญชีนี้ไม่พร้อมใช้งาน กรุณาติดต่อผู้ดูแล');
+      if (!accountEnabled(user)) return message(res, 403, msg(req, 'auth.accountUnavailable'));
       const extra = options.onOAuthSignIn ? await options.onOAuthSignIn({ user, created, picture }) : {};
       return res.status(created ? 201 : 200).json({ ...safeUser(user), ...extra, created });
     };
     const bound = await playerForAuthUser(authUser.id);
     if (bound) return respond(bound, false);
     const email = normalizeEmail(authUser.email);
-    if (!isGoogle(authUser) || !validEmail(email)) return message(res, 403, 'บัญชีนี้ต้องเข้าสู่ระบบด้วยอีเมลและรหัสผ่าน');
+    if (!isGoogle(authUser) || !validEmail(email)) return message(res, 403, msg(req, 'auth.emailPasswordOnly'));
 
     const connection = await db.getConnection();
     let outcome;
@@ -289,11 +290,11 @@ function installAuth(app, db, admin, env = process.env, options = {}) {
       } else {
         const [matches] = await connection.execute('SELECT * FROM users WHERE lower(trim(email)) = ? LIMIT 2 FOR UPDATE', [email]);
         if (matches.length > 1) {
-          outcome = { status: 409, text: 'อีเมลนี้ซ้ำกับหลายบัญชี กรุณาติดต่อผู้ดูแล' };
+          outcome = { status: 409, text: msg(req, 'auth.emailDuplicated') };
         } else if (matches.length === 1) {
           const player = matches[0];
           if (await bindingFor(player.user_id, connection)) {
-            outcome = { status: 409, text: 'บัญชีนี้เชื่อมกับการเข้าสู่ระบบอื่นแล้ว กรุณาเข้าสู่ระบบด้วยอีเมลและรหัสผ่าน' };
+            outcome = { status: 409, text: msg(req, 'auth.alreadyLinked') };
           } else if (!accountEnabled(player)) {
             outcome = { user: player, created: false };
           } else {
@@ -327,7 +328,7 @@ function installAuth(app, db, admin, env = process.env, options = {}) {
   // Google session so a browser that still holds one drops it.
   const cookieOptions = { httpOnly: true, sameSite: 'lax', secure: env.NODE_ENV === 'production', path: '/' };
   app.post('/api/auth/sign-out', route(async (req, res) => {
-    if (req.get('x-pyarena-request') !== '1') return message(res, 403, 'คำขอไม่ถูกต้อง');
+    if (req.get('x-pyarena-request') !== '1') return message(res, 403, msg(req, 'auth.badRequest'));
     res.clearCookie(LEGACY_GOOGLE_COOKIE, cookieOptions);
     return res.json({ success: true });
   }));
@@ -335,7 +336,7 @@ function installAuth(app, db, admin, env = process.env, options = {}) {
   // No old password store is allowed to bypass Supabase confirmation or recovery.
   app.use((req, res, next) => {
     if (['/login', '/register', '/api/login', '/api/register'].includes(req.path) && req.method === 'POST' || /^\/api\/(password\/|verify-email\/)/.test(req.path)) {
-      return message(res, 410, 'ระบบเข้าสู่ระบบเปลี่ยนแล้ว กรุณารีเฟรชและใช้หน้าเข้าสู่ระบบปัจจุบัน');
+      return message(res, 410, msg(req, 'auth.loginChanged'));
     }
     next();
   });
@@ -344,20 +345,20 @@ function installAuth(app, db, admin, env = process.env, options = {}) {
     if (publicRoutes.includes(req.path) || !/^\/(api(?:\/|$)|rooms(?:\/|$)|user\/|shop(?:\/|$)|achievements\/|music\/)/.test(req.path)) return next();
     try {
       req.player = await authenticate(req);
-      if (!req.player) return message(res, 401, 'กรุณาเข้าสู่ระบบอีกครั้ง');
+      if (!req.player) return message(res, 401, msg(req, 'common.signInAgain'));
       const mutating = !['GET', 'HEAD', 'OPTIONS'].includes(req.method);
-      if (mutating && (req.get('x-pyarena-request') !== '1' || (req.get('origin') && !origins.has(req.get('origin'))))) return message(res, 403, 'คำขอไม่ถูกต้อง');
-      if (mutating && req.player.role !== 'admin' && Number(req.player.level) < 10 && /^\/api\/(competitive\/challenges|arcade\/rooms)/.test(req.path)) return message(res, 403, 'โหมดแข่งขันปลดล็อกที่เลเวล 10');
+      if (mutating && (req.get('x-pyarena-request') !== '1' || (req.get('origin') && !origins.has(req.get('origin'))))) return message(res, 403, msg(req, 'auth.badRequest'));
+      if (mutating && req.player.role !== 'admin' && Number(req.player.level) < 10 && /^\/api\/(competitive\/challenges|arcade\/rooms)/.test(req.path)) return message(res, 403, msg(req, 'auth.competitiveLocked'));
       const adminOnly = /^\/api\/(admin|dashboard)(\/|$)/.test(req.path) || req.path === '/api/upload' || req.path === '/api/competitive/admin/overview' || /\/force-summary$/.test(req.path);
-      if (adminOnly && req.player.role !== 'admin') return message(res, 403, 'ต้องใช้สิทธิ์ผู้ดูแล');
+      if (adminOnly && req.player.role !== 'admin') return message(res, 403, msg(req, 'auth.adminRequired'));
       if (req.player.role !== 'admin') {
-        if (!actorMatches(req.player, req.body) || !actorMatches(req.player, req.query)) return message(res, 403, 'ดำเนินการได้เฉพาะบัญชีของคุณ');
+        if (!actorMatches(req.player, req.body) || !actorMatches(req.player, req.query)) return message(res, 403, msg(req, 'common.ownAccountOnly'));
         const privateId = /^\/api\/(?:user\/profile|mailbox|user-stats|shop\/inventory)\/(\d+)(?:\/read-all)?$/.exec(req.path)?.[1];
         const editedId = mutating && /^\/api\/profile\/(\d+)\//.exec(req.path)?.[1];
-        if ((privateId && Number(privateId) !== Number(req.player.user_id)) || (editedId && Number(editedId) !== Number(req.player.user_id))) return message(res, 403, 'ดำเนินการได้เฉพาะบัญชีของคุณ');
+        if ((privateId && Number(privateId) !== Number(req.player.user_id)) || (editedId && Number(editedId) !== Number(req.player.user_id))) return message(res, 403, msg(req, 'common.ownAccountOnly'));
       }
       next();
-    } catch { return message(res, 503, 'ตรวจสอบการเข้าสู่ระบบไม่ได้ กรุณาลองอีกครั้ง'); }
+    } catch { return message(res, 503, msg(req, 'auth.verifyFailed')); }
   });
   app.get('/api/auth/me', (req, res) => { res.set('Cache-Control', 'no-store'); res.json(safeUser(req.player)); });
   return { accountEnabled, ready, origins };

@@ -1,3 +1,4 @@
+const { msg } = require('./i18n/messages');
 const express = require('express');
 const { randomInt } = require('node:crypto');
 
@@ -51,7 +52,7 @@ function createPlacementRouter(db, { evaluateAchievements = async () => [] } = {
     const loadPlayer = async (req, res) => {
         const playerId = Number(req.player?.user_id);
         if (!playerId) {
-            res.status(401).json({ error: 'กรุณาเข้าสู่ระบบอีกครั้ง' });
+            res.status(401).json({ error: msg(req, 'common.signInAgain') });
             return null;
         }
         const [rows] = await db.execute(
@@ -59,7 +60,7 @@ function createPlacementRouter(db, { evaluateAchievements = async () => [] } = {
             [playerId],
         );
         if (rows.length === 0) {
-            res.status(404).json({ error: 'ไม่พบผู้ใช้' });
+            res.status(404).json({ error: msg(req, 'common.userNotFound') });
             return null;
         }
         return rows[0];
@@ -101,7 +102,7 @@ function createPlacementRouter(db, { evaluateAchievements = async () => [] } = {
             }))));
         } catch (err) {
             console.error('❌ GET /api/advanced-validation error:', err?.message || err);
-            res.status(500).json({ error: 'โหลดแบบวัดระดับไม่สำเร็จ' });
+            res.status(500).json({ error: msg(req, 'placement.loadFailed') });
         }
     });
 
@@ -117,7 +118,7 @@ function createPlacementRouter(db, { evaluateAchievements = async () => [] } = {
             res.json({ user: publicUser(player, placed ? BEGINNER_LEVEL : current) });
         } catch (err) {
             console.error('❌ POST /api/assessment/beginner error:', err?.message || err);
-            res.status(500).json({ error: 'บันทึกระดับเริ่มต้นไม่สำเร็จ' });
+            res.status(500).json({ error: msg(req, 'placement.saveBeginnerFailed') });
         }
     });
 
@@ -129,12 +130,12 @@ function createPlacementRouter(db, { evaluateAchievements = async () => [] } = {
             const optionId = Number(req.body?.option_id);
             const answers = req.body?.answers;
             if (!optionId || !answers || typeof answers !== 'object' || Array.isArray(answers)) {
-                return res.status(400).json({ error: 'ต้องส่งตัวเลือกระดับและคำตอบมาด้วย' });
+                return res.status(400).json({ error: msg(req, 'placement.needAnswers') });
             }
             const player = await loadPlayer(req, res);
             if (!player) return;
             if (Number(player.level ?? SIGNUP_LEVEL) !== SIGNUP_LEVEL) {
-                return res.status(409).json({ error: 'แบบวัดระดับใช้ได้เฉพาะตอนสมัครบัญชีใหม่' });
+                return res.status(409).json({ error: msg(req, 'placement.signupOnly') });
             }
 
             const [options] = await db.execute(
@@ -145,29 +146,29 @@ function createPlacementRouter(db, { evaluateAchievements = async () => [] } = {
             );
             const targetLevel = Number(options[0]?.level_value);
             if (!Number.isInteger(targetLevel) || targetLevel <= BEGINNER_LEVEL) {
-                return res.status(400).json({ error: 'ตัวเลือกนี้ไม่ต้องทำแบบวัดระดับ' });
+                return res.status(400).json({ error: msg(req, 'placement.optionNoTest') });
             }
 
             const [questions] = await db.execute('SELECT id, correct_answer FROM advanced_validation ORDER BY id');
             if (questions.length === 0) {
-                return res.status(503).json({ error: 'ยังไม่มีแบบวัดระดับในระบบ' });
+                return res.status(503).json({ error: msg(req, 'placement.noTest') });
             }
             const result = gradePlacement(questions, answers);
             if (!result.passed) {
                 return res.json({
                     ...result,
-                    message: `ได้ ${result.score} จาก ${result.totalQuestions} ข้อ ต้องได้อย่างน้อย ${result.passScore} ข้อจึงจะผ่าน`,
+                    message: msg(req, 'placement.failedScore', { score: result.score, total: result.totalQuestions, pass: result.passScore }),
                 });
             }
 
             if (!await placeAt(player, targetLevel)) {
-                return res.status(409).json({ error: 'ระดับของคุณเปลี่ยนไประหว่างทำแบบวัดระดับ กรุณาโหลดหน้าใหม่' });
+                return res.status(409).json({ error: msg(req, 'placement.levelChanged') });
             }
             await evaluateAchievements(player.user_id);
-            res.json({ ...result, message: `ผ่าน! เริ่มที่เลเวล ${targetLevel}`, user: publicUser(player, targetLevel) });
+            res.json({ ...result, message: msg(req, 'placement.passed', { level: targetLevel }), user: publicUser(player, targetLevel) });
         } catch (err) {
             console.error('❌ POST /api/assessment/submit error:', err?.message || err);
-            res.status(500).json({ error: 'ส่งคำตอบไม่สำเร็จ' });
+            res.status(500).json({ error: msg(req, 'placement.submitFailed') });
         }
     });
 

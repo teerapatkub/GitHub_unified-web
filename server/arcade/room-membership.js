@@ -1,3 +1,4 @@
+const { msg } = require('../i18n/messages');
 async function removeMemberLocked(connection, room, userName) {
   const [[member]] = await connection.query(
     `SELECT id, user_name, participant_kind FROM arcade_participants
@@ -64,7 +65,7 @@ function installArcadeRoomMembership(app, db) {
       const [[room]] = await connection.query('SELECT * FROM arcade_rooms WHERE room_id = ? FOR UPDATE', [req.params.id]);
       if (!room) {
         await connection.rollback();
-        return res.status(404).json({ error: 'ไม่พบห้อง' });
+        return res.status(404).json({ error: msg(req, 'arcade.roomNotFound') });
       }
       const [participants] = await connection.query(
         'SELECT id, user_name, participant_kind, match_id FROM arcade_participants WHERE room_id = ? ORDER BY id FOR UPDATE',
@@ -73,13 +74,13 @@ function installArcadeRoomMembership(app, db) {
       const actor = participants.find((participant) => participant.user_name === req.player.username);
       if (!actor || actor.participant_kind !== 'human' || room.host_name !== actor.user_name) {
         await connection.rollback();
-        return res.status(403).json({ error: 'สิทธิ์เฉพาะหัวห้องเท่านั้น' });
+        return res.status(403).json({ error: msg(req, 'arcade.hostOnly') });
       }
       const target = participants.find((participant) => participant.user_name === req.body.target_user_name);
       const rematchLobby = room.status === 'WAITING' && room.phase === 'LOBBY' && room.current_match_id;
       if (!target || target.participant_kind !== 'human' || (rematchLobby && target.match_id != null)) {
         await connection.rollback();
-        return res.status(400).json({ error: 'โอนตำแหน่งหัวห้องได้เฉพาะผู้เล่นจริงในห้อง' });
+        return res.status(400).json({ error: msg(req, 'arcade.transferHumansOnly') });
       }
 
       await connection.query('UPDATE arcade_rooms SET host_name = ?, updated_at = CURRENT_TIMESTAMP WHERE room_id = ?', [target.user_name, room.room_id]);
@@ -90,11 +91,11 @@ function installArcadeRoomMembership(app, db) {
         [target.user_name, room.room_id]
       );
       await connection.commit();
-      res.json({ success: true, message: `โอนตำแหน่งหัวห้องให้คุณ ${target.user_name} เรียบร้อยแล้ว` });
+      res.json({ success: true, message: msg(req, 'arcade.hostTransferred', { name: target.user_name }) });
     } catch (error) {
       if (connection) await connection.rollback();
       console.error('Arcade host transfer failed:', error.message);
-      res.status(500).json({ error: 'ดำเนินการไม่สำเร็จ กรุณาลองอีกครั้ง' });
+      res.status(500).json({ error: msg(req, 'arcade.actionFailed') });
     } finally {
       if (connection) connection.release();
     }
@@ -108,7 +109,7 @@ function installArcadeRoomMembership(app, db) {
       const [[room]] = await connection.query('SELECT * FROM arcade_rooms WHERE room_id = ? FOR UPDATE', [req.params.id]);
       if (!room) {
         await connection.rollback();
-        return res.status(404).json({ error: 'ไม่พบห้อง' });
+        return res.status(404).json({ error: msg(req, 'arcade.roomNotFound') });
       }
       const [[actor]] = await connection.query(
         "SELECT id FROM arcade_participants WHERE room_id = ? AND user_name = ? AND participant_kind = 'human' FOR UPDATE",
@@ -116,24 +117,24 @@ function installArcadeRoomMembership(app, db) {
       );
       if (!actor || room.host_name !== req.player.username) {
         await connection.rollback();
-        return res.status(403).json({ error: 'สิทธิ์เฉพาะหัวห้องเท่านั้น' });
+        return res.status(403).json({ error: msg(req, 'arcade.hostOnly') });
       }
       const targetName = req.body.target_user_name;
       if (!targetName || targetName === req.player.username) {
         await connection.rollback();
-        return res.status(400).json({ error: 'หัวห้องต้องใช้คำสั่งออกจากห้องสำหรับตนเอง' });
+        return res.status(400).json({ error: msg(req, 'arcade.hostUseLeave') });
       }
       const result = await removeMemberLocked(connection, room, targetName);
       if (!result.removed) {
         await connection.rollback();
-        return res.status(404).json({ error: 'ไม่พบผู้เล่นในห้องนี้' });
+        return res.status(404).json({ error: msg(req, 'arcade.kickNotFound') });
       }
       await connection.commit();
-      res.json({ success: true, message: `เตะผู้เล่น ${targetName} ออกจากห้องแล้ว` });
+      res.json({ success: true, message: msg(req, 'arcade.kicked', { name: targetName }) });
     } catch (error) {
       if (connection) await connection.rollback();
       console.error('Arcade kick failed:', error.message);
-      res.status(500).json({ error: 'ดำเนินการไม่สำเร็จ กรุณาลองอีกครั้ง' });
+      res.status(500).json({ error: msg(req, 'arcade.actionFailed') });
     } finally {
       if (connection) connection.release();
     }
@@ -142,16 +143,16 @@ function installArcadeRoomMembership(app, db) {
   app.post('/api/arcade/rooms/:id/leave', async (req, res) => {
     try {
       const result = await leaveArcadeRoom(db, req.params.id, req.player.username);
-      res.json({ success: true, ...result, message: 'ออกจากห้องเรียบร้อยแล้ว' });
+      res.json({ success: true, ...result, message: msg(req, 'arcade.left') });
     } catch (error) {
       console.error('Arcade leave failed:', error.message);
-      res.status(500).json({ error: 'ดำเนินการไม่สำเร็จ กรุณาลองอีกครั้ง' });
+      res.status(500).json({ error: msg(req, 'arcade.actionFailed') });
     }
   });
 
   app.post('/api/arcade/rooms/:id/finish-choice', async (req, res) => {
     const choice = req.body.choice;
-    if (!['LEAVE', 'REMAIN'].includes(choice)) return res.status(400).json({ error: 'Invalid finish choice' });
+    if (!['LEAVE', 'REMAIN'].includes(choice)) return res.status(400).json({ error: msg(req, 'arcade.badFinishChoice') });
 
     let connection;
     try {
@@ -160,7 +161,7 @@ function installArcadeRoomMembership(app, db) {
       const [[room]] = await connection.query('SELECT * FROM arcade_rooms WHERE room_id = ? FOR UPDATE', [req.params.id]);
       if (!room) {
         await connection.rollback();
-        return res.status(404).json({ error: 'ไม่พบห้อง' });
+        return res.status(404).json({ error: msg(req, 'arcade.roomNotFound') });
       }
       const [[member]] = await connection.query(
         "SELECT * FROM arcade_participants WHERE room_id = ? AND user_name = ? AND participant_kind = 'human' FOR UPDATE",
@@ -168,13 +169,13 @@ function installArcadeRoomMembership(app, db) {
       );
       if (!member) {
         await connection.rollback();
-        return res.status(403).json({ error: 'เฉพาะผู้เล่นในห้องเท่านั้น' });
+        return res.status(403).json({ error: msg(req, 'arcade.roomPlayersOnly') });
       }
       const [[match]] = await connection.query('SELECT ended_at FROM arcade_matches WHERE match_id = ?', [room.current_match_id]);
       const alreadyReopened = room.status === 'WAITING' && room.phase === 'LOBBY';
       if (!match?.ended_at || (room.phase !== 'RESULT' && !alreadyReopened)) {
         await connection.rollback();
-        return res.status(409).json({ error: 'การแข่งขันยังไม่จบ' });
+        return res.status(409).json({ error: msg(req, 'arcade.matchNotOver') });
       }
 
       if (choice === 'LEAVE') {
@@ -191,7 +192,7 @@ function installArcadeRoomMembership(app, db) {
         );
         if (Number(capacity.occupied) >= Number(room.max_players)) {
           await connection.rollback();
-          return res.status(409).json({ error: 'ห้องเต็มแล้ว ไม่สามารถเลือกอยู่ต่อได้' });
+          return res.status(409).json({ error: msg(req, 'arcade.stayRoomFull') });
         }
       }
 
@@ -230,7 +231,7 @@ function installArcadeRoomMembership(app, db) {
     } catch (error) {
       if (connection) await connection.rollback();
       console.error('Arcade finish choice failed:', error.message);
-      res.status(500).json({ error: 'ดำเนินการไม่สำเร็จ กรุณาลองอีกครั้ง' });
+      res.status(500).json({ error: msg(req, 'arcade.actionFailed') });
     } finally {
       if (connection) connection.release();
     }

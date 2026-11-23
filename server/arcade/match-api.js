@@ -1,3 +1,4 @@
+const { msg } = require('../i18n/messages');
 const arcadeConfig = require('../../shared/arcadeConfig.json');
 const { assignRoundKinds, roundSeconds } = require('./round-kinds');
 const arcadePhaseDurations = room => room?.round_duration_mode === 'quick' ? arcadeConfig.quickModePhaseDurations : arcadeConfig.phaseDurations;
@@ -77,16 +78,16 @@ function installArcadeMatchStart(app, db) {
         await connection.rollback();
         return res.status(status).json({ error });
       };
-      if (!room) return await reject(404, 'ไม่พบห้อง');
+      if (!room) return await reject(404, msg(req, 'arcade.roomNotFound'));
       let [participants] = await connection.query(
         'SELECT id, user_name, participant_kind, match_id FROM arcade_participants WHERE room_id = ? FOR UPDATE',
         [room.room_id]
       );
       if (room.host_name !== req.player.username || !participants.some(p => p.user_name === req.player.username && p.participant_kind === 'human')) {
-        return await reject(403, 'สิทธิ์เฉพาะหัวห้องเท่านั้น');
+        return await reject(403, msg(req, 'arcade.hostOnly'));
       }
       if (room.status !== 'WAITING' || room.phase !== 'LOBBY') {
-        return await reject(409, 'ห้องนี้เริ่มการแข่งขันแล้ว');
+        return await reject(409, msg(req, 'arcade.alreadyStarted'));
       }
       let previousMatch = null;
       if (room.current_match_id) {
@@ -101,7 +102,7 @@ function installArcadeMatchStart(app, db) {
       if (isRematch && !eligibleParticipants.some(participant => (
         participant.user_name === req.player.username && participant.participant_kind === 'human'
       ))) {
-        return await reject(409, 'หัวห้องต้องเลือกอยู่ต่อก่อนเริ่มการแข่งขันใหม่');
+        return await reject(409, msg(req, 'arcade.hostMustStay'));
       }
       if (isRematch) {
         await connection.query(
@@ -111,7 +112,7 @@ function installArcadeMatchStart(app, db) {
         );
         participants = eligibleParticipants;
       }
-      if (participants.length < 2) return await reject(400, 'ต้องมีผู้เล่นอย่างน้อย 2 คน');
+      if (participants.length < 2) return await reject(400, msg(req, 'arcade.needTwoPlayers'));
       // Mixed rooms then fit the draw to the round kinds (round-kinds.js).
       const fitted = await assignRoundKinds(connection, room, await drawArcadeRoundTasks(connection, room));
       const drawnTasks = fitted.taskIds;
@@ -140,7 +141,7 @@ function installArcadeMatchStart(app, db) {
       );
       await connection.query('DELETE FROM arcade_effects WHERE room_id = ?', [room.room_id]);
       await connection.commit();
-      res.json({ success: true, match_id: matchId, message: 'เริ่มการแข่งขันแล้ว!' });
+      res.json({ success: true, match_id: matchId, message: msg(req, 'arcade.matchStarted') });
       // Grade the bots' answer banks now, after the lock is gone (ADR 0005).
       if (drawnTasks && participants.some(p => p.participant_kind === 'bot')) {
         require('./bot-ticker').warmRoundAnswers(db, drawnTasks, fitted.kinds).catch(() => {});
@@ -148,7 +149,7 @@ function installArcadeMatchStart(app, db) {
     } catch (error) {
       if (connection) await connection.rollback();
       console.error('Arcade match action failed:', error.message);
-      res.status(500).json({ error: 'ดำเนินการไม่สำเร็จ กรุณาลองอีกครั้ง' });
+      res.status(500).json({ error: msg(req, 'arcade.actionFailed') });
     } finally {
       if (connection) connection.release();
     }

@@ -1,3 +1,4 @@
+const { msg, errorText } = require('../i18n/messages');
 const { useOwnedItem } = require('./use-item');
 const { randomInt, randomUUID } = require('node:crypto');
 const config = require('../../shared/arcadeConfig.json');
@@ -32,11 +33,11 @@ function drawOffers(previous = null, catalogue = config.shopItems) {
 function installArcadeShop(app, db) {
   for (const [method, path] of [['post', 'attack'], ['get', 'effects']]) {
     app[method](`/api/arcade/rooms/:id/${path}`, (req, res) => {
-      res.status(410).json({ error: 'กรุณารีเฟรชเพื่อใช้ระบบไอเทมปัจจุบัน' });
+      res.status(410).json({ error: msg(req, 'arcade.refreshForItems') });
     });
   }
   app.post('/api/arcade/rooms/:id/shop-cash-delta', (req, res) => {
-    res.status(410).json({ error: 'กรุณารีเฟรชเพื่อใช้ร้านค้าปัจจุบัน' });
+    res.status(410).json({ error: msg(req, 'arcade.refreshForShop') });
   });
   const handler = async (req, res) => {
     const writing = req.method === 'POST';
@@ -44,7 +45,7 @@ function installArcadeShop(app, db) {
     const matchId = writing ? body.match_id : Number(req.query.match_id);
     if (!Number.isSafeInteger(matchId) || matchId <= 0
       || (writing && (!uuid.test(body.request_id || '') || !['buy', 'sell', 'reroll', 'consume', 'release-shield'].includes(body.action)))) {
-      return res.status(400).json({ error: 'ข้อมูลคำสั่งร้านค้าไม่ถูกต้อง' });
+      return res.status(400).json({ error: msg(req, 'arcade.shopBadCommand') });
     }
     let connection;
     try {
@@ -62,11 +63,11 @@ function installArcadeShop(app, db) {
       // player's shop-state row below when initializing a new set of offers.
       const writeLock = writing ? ' FOR UPDATE' : '';
       const [[room]] = await connection.query(`SELECT * FROM arcade_rooms WHERE room_id = ?${writeLock}`, [req.params.id]);
-      if (!room) return await reject(404, 'ไม่พบห้อง');
+      if (!room) return await reject(404, msg(req, 'arcade.roomNotFound'));
       const [[player]] = await connection.query(`SELECT * FROM arcade_participants WHERE room_id = ? AND user_name = ?${writeLock}`, [room.room_id, req.player.username]);
-      if (!player || player.participant_kind !== 'human') return await reject(403, 'เฉพาะผู้เล่นในห้องเท่านั้น');
+      if (!player || player.participant_kind !== 'human') return await reject(403, msg(req, 'arcade.roomPlayersOnly'));
       if (room.current_match_id !== matchId || player.match_id !== matchId || room.status !== 'PLAYING') {
-        return await reject(409, 'แมตช์เปลี่ยนแล้ว กรุณารอข้อมูลล่าสุด');
+        return await reject(409, msg(req, 'arcade.matchChanged'));
       }
       // Compatibility until A08/A09 move attack resolution to the server: a
       // receiver may relinquish its own exact shield, never create an effect.
@@ -74,9 +75,9 @@ function installArcadeShop(app, db) {
       const validPhase = releasingShield ? /^(ROUND_[1-4]|SUMMARY_[1-3]|SHOP_[1-3])$/
         : body.action === 'consume' ? /^ROUND_[2-4]$/ : /^SHOP_[1-3]$/;
       if (writing && ((!releasingShield && body.phase !== room.phase) || !validPhase.test(room.phase))) {
-        return await reject(409, 'ทำรายการไม่ได้ในช่วงนี้');
+        return await reject(409, msg(req, 'arcade.notNow'));
       }
-      if (writing && !releasingShield && player.is_eliminated) return await reject(403, 'คุณตกรอบไปแล้ว');
+      if (writing && !releasingShield && player.is_eliminated) return await reject(403, msg(req, 'arcade.eliminated'));
       const clock = await readPhaseClock(connection, room.room_id);
       const now = clock.nowMs;
       await connection.query('INSERT INTO arcade_shop_states (match_id, user_name) VALUES (?, ?) ON CONFLICT DO NOTHING', [matchId, player.user_name]);
@@ -87,11 +88,11 @@ function installArcadeShop(app, db) {
       let attackResult = null;
       if (writing) {
         const [[previous]] = await connection.query('SELECT command, result FROM arcade_shop_commands WHERE match_id = ? AND user_name = ? AND request_id = ?', [matchId, player.user_name, body.request_id]);
-        if (previous && JSON.stringify(previous.command) !== JSON.stringify(command)) return await reject(409, 'หมายเลขคำสั่งนี้ถูกใช้แล้ว');
+        if (previous && JSON.stringify(previous.command) !== JSON.stringify(command)) return await reject(409, msg(req, 'arcade.requestReused'));
         replayed = Boolean(previous);
         attackResult = previous?.result || null;
-        if (!replayed && !releasingShield && !clock.isOpen) return await reject(409, 'หมดเวลาของช่วงนี้แล้ว');
-        if (!replayed && body.action === 'consume' && player.has_submitted) return await reject(409, 'ส่งคำตอบไปแล้วสำหรับรอบนี้');
+        if (!replayed && !releasingShield && !clock.isOpen) return await reject(409, msg(req, 'arcade.phaseOver'));
+        if (!replayed && body.action === 'consume' && player.has_submitted) return await reject(409, msg(req, 'arcade.alreadySubmittedRound'));
       }
       if (/^SHOP_[1-3]$/.test(room.phase) && clock.isOpen && !player.is_eliminated && state.shop_phase !== room.phase) {
         state.shop_phase = room.phase;
@@ -102,20 +103,20 @@ function installArcadeShop(app, db) {
       if (writing && !replayed) {
         if (releasingShield) {
           const index = state.self_effects.findIndex(effect => effect.type === 'shield' && effect.instance_id === body.instance_id);
-          if (index < 0) return await reject(409, 'ไม่พบเกราะชิ้นนี้');
+          if (index < 0) return await reject(409, msg(req, 'arcade.shieldNotFound'));
           state.self_effects.splice(index, 1);
         } else if (body.action === 'buy') {
           const offer = state.offers.find(item => item.offer_id === body.offer_id);
-          if (!offer || offer.purchased) return await reject(409, 'ไอเทมนี้ไม่อยู่ในร้านหรือถูกซื้อแล้ว');
-          if (player.cash < offer.price) return await reject(409, 'เงินไม่พอ');
-          if (state.inventory.length >= config.maxInventory) return await reject(409, 'กระเป๋าเต็ม');
-          if (offer.type === 'aoe' && state.inventory.filter(item => item.type === 'aoe').length >= config.maxAoeHeld) return await reject(409, 'ถือไอเทมวงกว้างได้หนึ่งชิ้น');
+          if (!offer || offer.purchased) return await reject(409, msg(req, 'arcade.offerGone'));
+          if (player.cash < offer.price) return await reject(409, msg(req, 'arcade.notEnoughCash'));
+          if (state.inventory.length >= config.maxInventory) return await reject(409, msg(req, 'arcade.bagFull'));
+          if (offer.type === 'aoe' && state.inventory.filter(item => item.type === 'aoe').length >= config.maxAoeHeld) return await reject(409, msg(req, 'arcade.oneAoe'));
           player.cash -= offer.price;
           offer.purchased = true;
           state.inventory.push({ id: offer.id, type: offer.type, price: offer.price, instance_id: randomUUID() });
         } else if (body.action === 'sell' || body.action === 'consume') {
           const index = state.inventory.findIndex(item => item.instance_id === body.instance_id);
-          if (index < 0) return await reject(409, 'คุณไม่มีไอเทมชิ้นนี้');
+          if (index < 0) return await reject(409, msg(req, 'arcade.itemNotOwned'));
           const item = state.inventory[index];
           if (body.action === 'consume') {
             attackResult = await useOwnedItem({ db: connection, room, player, state,
@@ -125,7 +126,7 @@ function installArcadeShop(app, db) {
             state.inventory.splice(index, 1);
           }
         } else {
-          if (player.cash < state.reroll_cost) return await reject(409, 'เงินไม่พอสุ่มร้าน');
+          if (player.cash < state.reroll_cost) return await reject(409, msg(req, 'arcade.notEnoughForReroll'));
           player.cash -= state.reroll_cost;
           state.reroll_cost = Math.min(state.reroll_cost * 2, 2147483647);
           state.offers = drawOffers(state.offers);
@@ -154,9 +155,9 @@ function installArcadeShop(app, db) {
           isDebuffed: activeAttackEffects(opponent.attack_effects, room.phase, responseNow).length > 0 })) });
     } catch (error) {
       if (connection) await connection.rollback();
-      if (error.status === 409) return res.status(409).json({ error: error.message });
+      if (error.status === 409) return res.status(409).json({ error: errorText(req, error) });
       console.error('Arcade shop command failed:', error.message);
-      res.status(500).json({ error: 'บันทึกร้านค้าไม่สำเร็จ กรุณาลองอีกครั้ง' });
+      res.status(500).json({ error: msg(req, 'arcade.shopSaveFailed') });
     } finally {
       if (connection) connection.release();
     }

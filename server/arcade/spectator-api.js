@@ -2,6 +2,7 @@
 // guess who lasts, cheer. Everything here is for eliminated players of the
 // room's current match only, and nothing here touches a survivor's score,
 // cash or answer.
+const { msg } = require('../i18n/messages');
 const crypto = require('node:crypto');
 const config = require('../../shared/arcadeConfig.json');
 const { readPhaseClock } = require('./phase-clock');
@@ -48,9 +49,9 @@ function installArcadeSpectators(app, db, { emojiSet }) {
   app.get('/api/arcade/rooms/:id/spectate', async (req, res) => {
     try {
       const [[room]] = await db.query('SELECT * FROM arcade_rooms WHERE room_id = ?', [req.params.id]);
-      if (!room) return res.status(404).json({ error: 'ไม่พบห้อง' });
+      if (!room) return res.status(404).json({ error: msg(req, 'arcade.roomNotFound') });
       const viewer = await eliminatedViewer(db, room, req.player.username);
-      if (!viewer) return res.status(403).json({ error: 'ดูสถานะผู้รอดได้เฉพาะผู้เล่นที่ตกรอบแล้ว' });
+      if (!viewer) return res.status(403).json({ error: msg(req, 'arcade.spectateEliminatedOnly') });
       const [players] = await db.query(
         `SELECT p.user_name, p.participant_kind, p.score, p.has_submitted, p.submitted_code, p.bot_state, s.attack_effects
          FROM arcade_participants p
@@ -80,7 +81,7 @@ function installArcadeSpectators(app, db, { emojiSet }) {
       });
     } catch (err) {
       console.error('❌ GET /api/arcade/rooms/:id/spectate error:', err.message);
-      res.status(500).json({ error: 'โหลดสถานะผู้รอดไม่สำเร็จ' });
+      res.status(500).json({ error: msg(req, 'arcade.spectateLoadFailed') });
     }
   });
 
@@ -89,28 +90,28 @@ function installArcadeSpectators(app, db, { emojiSet }) {
     try {
       const { match_id: matchId, guessed_name: guessedName } = req.body || {};
       const [[room]] = await db.query('SELECT * FROM arcade_rooms WHERE room_id = ?', [req.params.id]);
-      if (!room) return res.status(404).json({ error: 'ไม่พบห้อง' });
+      if (!room) return res.status(404).json({ error: msg(req, 'arcade.roomNotFound') });
       if (!Number.isSafeInteger(matchId) || matchId !== room.current_match_id || typeof guessedName !== 'string') {
-        return res.status(400).json({ error: 'ข้อมูลการทายไม่ถูกต้อง' });
+        return res.status(400).json({ error: msg(req, 'arcade.badGuess') });
       }
       const viewer = await eliminatedViewer(db, room, req.player.username);
-      if (!viewer) return res.status(403).json({ error: 'ทายได้เฉพาะผู้เล่นที่ตกรอบแล้ว' });
-      if (!guessOpen(room)) return res.status(409).json({ error: 'ปิดการทายแล้ว เพราะเข้ารอบชิงแล้ว' });
+      if (!viewer) return res.status(403).json({ error: msg(req, 'arcade.guessEliminatedOnly') });
+      if (!guessOpen(room)) return res.status(409).json({ error: msg(req, 'arcade.guessClosed') });
       const [[target]] = await db.query(
         'SELECT user_name, is_eliminated FROM arcade_participants WHERE room_id = ? AND match_id = ? AND user_name = ?',
         [room.room_id, room.current_match_id, guessedName]
       );
-      if (!target || Number(target.is_eliminated) === 1) return res.status(400).json({ error: 'ทายได้เฉพาะผู้เล่นที่ยังอยู่ในแมตช์' });
+      if (!target || Number(target.is_eliminated) === 1) return res.status(400).json({ error: msg(req, 'arcade.guessActiveOnly') });
       const [inserted] = await db.query(
         `INSERT INTO arcade_spectator_guesses (match_id, user_name, guessed_name) VALUES (?, ?, ?)
          ON CONFLICT (match_id, user_name) DO NOTHING`,
         [room.current_match_id, viewer.user_name, guessedName]
       );
-      if (!inserted.affectedRows) return res.status(409).json({ error: 'ทายไปแล้วในแมตช์นี้' });
+      if (!inserted.affectedRows) return res.status(409).json({ error: msg(req, 'arcade.alreadyGuessed') });
       res.json({ success: true, guess: guessedName });
     } catch (err) {
       console.error('❌ POST /api/arcade/rooms/:id/guess error:', err.message);
-      res.status(500).json({ error: 'บันทึกการทายไม่สำเร็จ' });
+      res.status(500).json({ error: msg(req, 'arcade.guessSaveFailed') });
     }
   });
 
@@ -120,24 +121,24 @@ function installArcadeSpectators(app, db, { emojiSet }) {
     try {
       const { emoji } = req.body || {};
       const [[room]] = await db.query('SELECT * FROM arcade_rooms WHERE room_id = ?', [req.params.id]);
-      if (!room) return res.status(404).json({ error: 'ไม่พบห้อง' });
+      if (!room) return res.status(404).json({ error: msg(req, 'arcade.roomNotFound') });
       const viewer = await eliminatedViewer(db, room, req.player.username);
-      if (!viewer) return res.status(403).json({ error: 'เชียร์ได้เฉพาะผู้เล่นที่ตกรอบแล้ว' });
-      if (!emojiSet.includes(emoji)) return res.status(400).json({ error: 'อีโมจิไม่ถูกต้อง' });
+      if (!viewer) return res.status(403).json({ error: msg(req, 'arcade.cheerEliminatedOnly') });
+      if (!emojiSet.includes(emoji)) return res.status(400).json({ error: msg(req, 'arcade.badEmoji') });
       const [[recent]] = await db.query(
         `SELECT EXTRACT(EPOCH FROM (clock_timestamp() - MAX(created_at))) * 1000 AS ago
          FROM arcade_chat_messages WHERE room_id = ? AND user_name = ? AND kind = 'emoji'`,
         [room.room_id, viewer.user_name]
       );
       if (recent?.ago !== null && recent?.ago !== undefined && Number(recent.ago) < config.spectatorCheerIntervalMs) {
-        return res.status(429).json({ error: 'เชียร์ถี่เกินไป รอสักครู่' });
+        return res.status(429).json({ error: msg(req, 'arcade.cheerTooFast') });
       }
       await db.query(`INSERT INTO arcade_chat_messages (room_id, user_name, kind, emoji) VALUES (?, ?, 'emoji', ?)`,
         [room.room_id, viewer.user_name, emoji]);
       res.json({ success: true });
     } catch (err) {
       console.error('❌ POST /api/arcade/rooms/:id/cheer error:', err.message);
-      res.status(500).json({ error: 'ส่งเชียร์ไม่สำเร็จ' });
+      res.status(500).json({ error: msg(req, 'arcade.cheerFailed') });
     }
   });
 }
