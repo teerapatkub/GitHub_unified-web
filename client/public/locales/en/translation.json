@@ -832,7 +832,6 @@
     "reroll": "New task",
     "rerollsLeft": "New tasks left: {{n}}",
     "solvedMeta": "Submitted, loading the next task",
-    "tip": "Tip: {{hint}}",
     "lumiReading": "Lumi is reading the task and your code...",
     "lumiStopped": "Answer stopped. Ask again any time.",
     "lumiFailed": "Lumi cannot answer right now. Please try again."
@@ -927,5 +926,8 @@
     "meta": "Exercise {{n}} / {{total}} · {{done}} passed",
     "untitled": "Problem {{n}}",
     "listLabel": "Exercises in this lesson"
+  },
+  "coding": {
+    "tip": "Tip: {{hint}}"
   }
 }

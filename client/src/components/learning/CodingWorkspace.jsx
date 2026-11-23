@@ -229,7 +229,7 @@ export default function CodingWorkspace({
     } catch (error) {
       const failure = error?.response?.data;
       appendLine(`${t('codingWorkspace.submitError')}: ${failure?.detail || failure?.error || error.message || t('codingWorkspace.submitFallback')}`);
-      if (failure?.hint) appendLine(t('codingWorkspace.tip', { hint: failure.hint }));
+      if (failure?.hint) appendLine(t('coding.tip', { hint: failure.hint }));
     } finally {
       setIsSubmitting(false);
     }

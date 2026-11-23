@@ -252,6 +252,10 @@ const loadExercises = async () => {
     loadExercises();
   }, [lessonId, user?.user_id, user?.isGuest]);
 
+  // A task change starts clean. The greeting reads the language through a ref
+  // so a language switch does not discard the chat, the terminal or the draft.
+  const greetingRef = useRef(null);
+  greetingRef.current = currentEx ? t("exercise.lumiGreeting", { title: problemTitle(lang, currentEx) }) : null;
   useEffect(() => {
     if (!currentEx) return;
     const savedCode = submittedCodeByExerciseId[Number(currentEx.exercise_id)];
@@ -259,13 +263,14 @@ const loadExercises = async () => {
     setTerminalLines([]);
     stopLumi();
     setChatInput("");
-    setChatHistory([
-      {
-        role: "ai",
-        text: t("exercise.lumiGreeting", { title: problemTitle(lang, currentEx) }),
-      },
-    ]);
-  }, [currentExIdx, currentEx, submittedCodeByExerciseId, lang, stopLumi, t]);
+    setChatHistory([{ role: "ai", text: greetingRef.current }]);
+  }, [currentExIdx, currentEx, submittedCodeByExerciseId, stopLumi]);
+
+  // While the chat is still only the greeting, it follows a language switch.
+  useEffect(() => {
+    if (!greetingRef.current) return;
+    setChatHistory((prev) => (prev.length === 1 && prev[0].role === "ai" && !prev[0].pending ? [{ role: "ai", text: greetingRef.current }] : prev));
+  }, [lang]);
 
 const handleRun = async () => {
     if (!pyReady || isRunning) return;
@@ -376,7 +381,7 @@ const handleSubmit = async () => {
     } catch (error) {
       const body = error?.body;
       appendLine(t("exercise.notPassed", { reason: body?.detail || error?.detail || error?.message || t("exercise.submitFallback") }));
-      if (body?.hint) appendLine(t("codingWorkspace.tip", { hint: body.hint }));
+      if (body?.hint) appendLine(t("coding.tip", { hint: body.hint }));
       setLastFailure(body?.hint ? { hint: body.hint, errorLine: body.errorLine } : null);
     } finally {
       setIsRunning(false);
