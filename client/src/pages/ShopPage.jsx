@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ShoppingBag, ShoppingCart, Coins, CheckCircle, Search, Palette, Lock } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { pickLocalized } from '../utils/problemText';
+import { authMessage } from '../auth/session.js';
 import { toast, friendlyError } from '../components/ui/toast.js';
 import { useTheme } from '../contexts/useTheme.js';
 import { API_BASE, assetUrl } from '../config/api.js';
@@ -192,7 +193,7 @@ export default function ShopPage() {
                 fetch(setsUrl),
             ]);
 
-            if (!itemsRes.ok) throw new Error(t('shop.loadFailed'));
+            if (!itemsRes.ok) throw new Error('i18n:shop.loadFailed');
             const shopItems = await itemsRes.json();
             const inventoryItems = inventoryRes && inventoryRes.ok ? await inventoryRes.json() : [];
             const ownedIds = new Set((Array.isArray(inventoryItems) ? inventoryItems : []).map((item) => Number(item.item_id)));
@@ -223,7 +224,8 @@ export default function ShopPage() {
                 registerThemeRef.current(createShopTheme(equippedTheme));
             }
         } catch (err) {
-            setError(err.message || t('shop.loadFailed'));
+            // A key, translated where it is shown, so it follows a language switch.
+            setError(err.message || 'i18n:shop.loadFailed');
             setItems([]);
         } finally {
             setLoading(false);
@@ -445,7 +447,7 @@ export default function ShopPage() {
 
                 {error && (
                     <div className="mb-6 rounded-lg bg-red-50 px-4 py-3 text-sm font-semibold text-red-600">
-                        {error}
+                        {authMessage(t, error)}
                     </div>
                 )}
 
