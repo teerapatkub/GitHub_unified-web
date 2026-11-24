@@ -1,0 +1,175 @@
+{
+  "lesson_title_th": "คำสั่งรับค่า input() และการแปลงชนิดข้อมูล",
+  "slides": [
+    {
+      "order": 1,
+      "title": "Getting to Know the input() Command",
+      "content": "The `input()` function reads data from the user through the keyboard.\n\nWhen the program reaches this command, it pauses (Pause) and waits until the user finishes typing and presses Enter.\n\nCommand format:\nvariable = input(\"message for the user\")"
+    },
+    {
+      "order": 2,
+      "title": "Basic Use of input()",
+      "content": "We usually create a variable to store the value we get from `input()`, so we can use it later in the program.\n\n```python\nname = input(\"กรุณากรอกชื่อของคุณ: \")\nprint(\"สวัสดีคุณ\", name)\n```\n\nOutput:\nกรุณากรอกชื่อของคุณ: สมชาย\nสวัสดีคุณ สมชาย"
+    },
+    {
+      "order": 3,
+      "title": "The Golden Rule of input(): The Value Is Always a String!",
+      "content": "The most important warning! Everything you read through `input()` always has the data type **text (String)**, even when the user types a number.\n\nExample code:\nage = input(\"กรอกอายุ: \") # The user types 20\nprint(type(age))        # The result is <class 'str'>"
+    },
+    {
+      "order": 4,
+      "title": "The Problem with Adding input() Directly to Numbers",
+      "content": "If you add data from `input()` to a number without converting it, Python sees it as **joining text together**, not as a math calculation.\n\nExample of the problem:\n```python\nx = input(\"ใส่เลขแรก: \")  # กรอก 10\ny = input(\"ใส่เลขสอง: \")  # กรอก 20\nprint(x + y)             # ผลลัพธ์กลายเป็น \"1020\" ไม่ใช่ 30!\n```"
+    },
+    {
+      "order": 5,
+      "title": "What Is Type Casting?",
+      "content": "Type Casting is changing data from one type to another, so that it can be processed correctly afterwards.\n\nConversion functions that are often used:\n- `int()` : converts to a whole number (Integer)\n- `float()` : converts to a decimal number (Float)\n- `str()` : converts to text (String)"
+    },
+    {
+      "order": 6,
+      "title": "Converting input() to an Integer with int()",
+      "content": "To read a whole number that you can use in a calculation, wrap the `int()` function around the outside of `input()`.\n\n```python\nage = int(input(\"กรอกอายุของคุณ: \"))\nnext_year = age + 1\nprint(\"ปีหน้าคุณจะมีอายุ:\", next_year, \"ปี\")\n```"
+    },
+    {
+      "order": 7,
+      "title": "Converting input() to a Decimal with float()",
+      "content": "If the data you read might have a decimal point, such as a price, a weight or a height, use the `float()` function.\n\n```python\nprice = float(input(\"ราคาสินค้า: \"))\nvat = price * 0.07\ntotal = price + vat\nprint(\"ราคารวมภาษี:\", total)\n```"
+    },
+    {
+      "order": 8,
+      "title": "Converting Other Types Back to Text with str()",
+      "content": "Sometimes we need to join a number with text. In that case, we can use `str()` to turn the number into text first.\n\n```python\nscore = 95\nmessage = \"คะแนนของคุณคือ \" + str(score) + \" คะแนน\"\nprint(message)\n```"
+    },
+    {
+      "order": 9,
+      "title": "The Common ValueError Mistake",
+      "content": "If you use `int()` or `float()` to convert data, but the user types something that is not a number, the program raises a `ValueError` right away.\n\nExample:\nage = int(input(\"กรอกอายุ: \")) # The user types \"abc\"\n# An error occurs: ValueError: invalid literal for int() with base 10: 'abc'"
+    },
+    {
+      "order": 10,
+      "title": "Summary: Reading Input with input() and Type Conversion",
+      "content": "1. `input()` always reads data in as a String\n2. To use it in a number calculation, convert it with `int()` or `float()` first\n3. Nesting functions, such as `int(input())`, lets you read and convert the data in a single line"
+    }
+  ],
+  "questions": [
+    {
+      "order": 1,
+      "quiz_type": "post",
+      "text": "To read an age from the user and use it in a calculation, which statement is the most correct?",
+      "choices": {
+        "age = int(input(\"กรอกอายุ: \"))": "age = int(input(\"กรอกอายุ: \"))",
+        "age = input(int(\"กรอกอายุ: \"))": "age = input(int(\"กรอกอายุ: \"))",
+        "age = str(input(\"กรอกอายุ: \"))": "age = str(input(\"กรอกอายุ: \"))",
+        "age = input(\"กรอกอายุ: \").int()": "age = input(\"กรอกอายุ: \").int()"
+      }
+    },
+    {
+      "order": 2,
+      "quiz_type": "post",
+      "text": "If the user types the text \"abc\" into the command int(input()), which error happens?"
+    },
+    {
+      "order": 3,
+      "quiz_type": "post",
+      "text": "What is the str() function for?",
+      "choices": {
+        "แปลงข้อมูลชนิดอื่นให้กลายเป็นข้อความ (String)": "Converts other data types into text (String)",
+        "แปลงข้อความให้กลายเป็นตัวเลขจำนวนเต็ม": "Converts text into a whole number",
+        "นับจำนวนตัวอักษรในข้อความ": "Counts the characters in a text",
+        "ลบช่องว่างออกจากข้อความ": "Removes spaces from a text"
+      }
+    },
+    {
+      "order": 4,
+      "quiz_type": "post",
+      "text": "If you set price = float(input()) and the user types 10, what value does the variable price hold?"
+    },
+    {
+      "order": 5,
+      "quiz_type": "post",
+      "text": "Which action is called Type Casting in Python?",
+      "choices": {
+        "การแปลงชนิดข้อมูลจากรูปแบบหนึ่งไปเป็นอีกรูปแบบหนึ่ง": "Changing data from one type to another",
+        "การส่งค่าตัวแปรเข้าไปในฟังก์ชัน print()": "Passing the value of a variable into the print() function",
+        "การรับค่าข้อมูลจากผู้ใช้ผ่านคีย์บอร์ด": "Reading data from the user through the keyboard",
+        "การตรวจสอบชนิดข้อมูลด้วยฟังก์ชัน type()": "Checking a data type with the type() function"
+      }
+    },
+    {
+      "order": 1,
+      "quiz_type": "pre",
+      "text": "Which Python function reads data from the user through the keyboard?"
+    },
+    {
+      "order": 2,
+      "quiz_type": "pre",
+      "text": "What data type (Data Type) does the data from the input() function always have?",
+      "choices": {
+        "str (ข้อความ)": "str (text)",
+        "int (จำนวนเต็ม)": "int (whole number)",
+        "float (ทศนิยม)": "float (decimal number)",
+        "bool (ค่าความจริง)": "bool (truth value)"
+      }
+    },
+    {
+      "order": 3,
+      "quiz_type": "pre",
+      "text": "To convert text that holds a number into a whole number, which function do you use?"
+    },
+    {
+      "order": 4,
+      "quiz_type": "pre",
+      "text": "To convert data into a decimal number, which function do you use?"
+    },
+    {
+      "order": 5,
+      "quiz_type": "pre",
+      "text": "If you run x = input() (the user types 5) and then run print(x + x), what is the result?"
+    }
+  ],
+  "dialogues": [
+    {
+      "exercise_order": "1",
+      "order": 0,
+      "branch_key": "default",
+      "phase": "pre_submit",
+      "text": "Exercise 1: Mini 1: Get the player's name. Read the Hint, then complete the code to pass."
+    },
+    {
+      "exercise_order": "1",
+      "order": 1,
+      "branch_key": "default",
+      "phase": "pre_submit",
+      "text": "Read 1 name, then show a greeting in the format \\\"สวัสดี <ชื่อ>\\\" (the last part is the name you read)"
+    },
+    {
+      "exercise_order": "2",
+      "order": 0,
+      "branch_key": "default",
+      "phase": "pre_submit",
+      "text": "Exercise 2: Mini 2: Get a favorite. Read the Hint, then complete the code to pass."
+    },
+    {
+      "exercise_order": "2",
+      "order": 1,
+      "branch_key": "default",
+      "phase": "pre_submit",
+      "text": "Read 1 food name, then show \\\"ฉันชอบ <อาหาร>\\\" (the last part is the food you read)"
+    },
+    {
+      "exercise_order": "3",
+      "order": 0,
+      "branch_key": "default",
+      "phase": "pre_submit",
+      "text": "Exercise 3: Mini 3: Get a number and show it back. Read the Hint, then complete the code to pass."
+    },
+    {
+      "exercise_order": "3",
+      "order": 1,
+      "branch_key": "default",
+      "phase": "pre_submit",
+      "text": "Read 1 number, then show \\\"เลขที่เลือกคือ <ตัวเลข>\\\" (the last part is the number you read)"
+    }
+  ]
+}

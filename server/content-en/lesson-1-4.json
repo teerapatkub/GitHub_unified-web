@@ -1,0 +1,163 @@
+{
+  "lesson_title_th": "การจัดรูปแบบสายอักขระ ตัวเลข และคำสั่ง help()",
+  "slides": [
+    {
+      "order": 1,
+      "title": "The Problem with the Old Way of Joining Text",
+      "content": "Combining several variables with text using the + or , symbol is often hard to write and messy to read.\n\nThe old way:\nprint(\"คุณ \" + name + \" มีเงิน \" + str(money) + \" บาท\")\n\nSo Python has an easier way to format text, called **f-string**"
+    },
+    {
+      "order": 2,
+      "title": "Formatting with f-string (Formatted String)",
+      "content": "An f-string is the most popular way to format text today. Just put the letter `f` in front of the quotation marks, and put variable names inside curly braces `{ }`.\n\n```python\nname = \"สมชาย\"\nage = 20\nprint(f\"คุณ {name} มีอายุ {age} ปี\")\n```\n\nOutput:\nคุณ สมชาย มีอายุ 20 ปี"
+    },
+    {
+      "order": 3,
+      "title": "Calculations (Expressions) Inside an f-string",
+      "content": "You can put an equation or a calculation straight into the curly braces `{ }` of an f-string.\n\n```python\nprice = 100\nquantity = 3\nprint(f\"ราคารวม: {price * quantity} บาท\")\nprint(f\"ปีหน้าคุณจะมีอายุ: {age + 1} ปี\")\n```"
+    },
+    {
+      "order": 4,
+      "title": "Formatting Decimal Numbers (Float Formatting)",
+      "content": "You can choose how many decimal places to show by using `:.2f` (2 decimal places).\n\n```python\npi = 3.14159265\nprice = 129.5\nprint(f\"ค่า Pi: {pi:.2f}\")     # แสดง 3.14 (ปัดเศษให้อัตโนมัติ)\nprint(f\"ราคา: {price:.2f}\")    # แสดง 129.50\n```"
+    },
+    {
+      "order": 5,
+      "title": "Adding a Comma as a Thousands Separator (Comma Separator)",
+      "content": "For large numbers, you can add a `,` in an f-string to show a thousands separator, which makes the number easier to read.\n\n```python\nsalary = 1500000\nprint(f\"เงินเดือน: {salary:,} บาท\")\nprint(f\"ยอดรวม: {salary:,.2f} บาท\")\n```\n\nOutput:\nเงินเดือน: 1,500,000 บาท\nยอดรวม: 1,500,000.00 บาท"
+    },
+    {
+      "order": 6,
+      "title": "Zero Padding in Front of Numbers",
+      "content": "To make numbers always the same length, such as product codes, use the format `:0Nd` (N is the total number of digits).\n\n```python\nid1 = 7\nid2 = 45\nprint(f\"รหัสที่ 1: {id1:04d}\")\nprint(f\"รหัสที่ 2: {id2:04d}\")\n```\n\nOutput:\nรหัสที่ 1: 0007\nรหัสที่ 2: 0045"
+    },
+    {
+      "order": 7,
+      "title": "Aligning Text (Alignment)",
+      "content": "You can align text to the left (`<`), to the right (`>`), or in the center (`^`), and set its width at the same time.\n\n```python\ntext = \"Python\"\nprint(f\"|{text:<10}|\")  # ชิดซ้าย เว้นกว้าง 10\nprint(f\"|{text:>10}|\")  # ชิดขวา เว้นกว้าง 10\nprint(f\"|{text:^10}|\")  # ตรงกลาง เว้นกว้าง 10\n```"
+    },
+    {
+      "order": 8,
+      "title": "Getting to Know the help() Command",
+      "content": "The `help()` function is Python's built-in manual. You can use it to look up the explanation and the way to use commands or functions right away.\n\nCommand format:\nhelp(function name)"
+    },
+    {
+      "order": 9,
+      "title": "Using the help() Command",
+      "content": "You can pass a function name into `help()` to read the details in the Terminal/Console.\n\n```python\n# Read the manual for the print function\nhelp(print)\n\n# Read the manual for the input function\nhelp(input)\n```"
+    },
+    {
+      "order": 10,
+      "title": "Summary: Formatting and help()",
+      "content": "1. Use `f\"...\"` and put variables inside `{ }` to make an f-string\n2. Use `:.2f` to set decimal places, and `:,` to add a thousands separator\n3. Use `:04d` to add zeros in front of a number\n4. Use `help(function)` when you want to read the manual of a command in Python"
+    }
+  ],
+  "questions": [
+    {
+      "order": 1,
+      "quiz_type": "post",
+      "text": "To show the number 1,500,000 with a comma as a thousands separator in an f-string, how do you write it?"
+    },
+    {
+      "order": 2,
+      "quiz_type": "post",
+      "text": "To show the number 7 as \"0007\" (zero-padded in front to 4 digits), which format code do you use?"
+    },
+    {
+      "order": 3,
+      "quiz_type": "post",
+      "text": "In an f-string, what does the format code :^10 mean?",
+      "choices": {
+        "จัดข้อความให้อยู่ตรงกลาง ในความกว้าง 10 ตัวอักษร": "Center the text in a width of 10 characters",
+        "จัดข้อความชิดซ้าย ในความกว้าง 10 ตัวอักษร": "Align the text to the left in a width of 10 characters",
+        "จัดข้อความชิดขวา ในความกว้าง 10 ตัวอักษร": "Align the text to the right in a width of 10 characters",
+        "เติมสัญลักษณ์ ^ จำนวน 10 ตัว": "Add 10 ^ symbols"
+      }
+    },
+    {
+      "order": 4,
+      "quiz_type": "post",
+      "text": "To read the manual of the print() function in the Python Shell, which command do you use?"
+    },
+    {
+      "order": 5,
+      "quiz_type": "post",
+      "text": "What does the code f\"ราคารวม: {100 * 2} บาท\" show on the screen? Type the output exactly: ราคารวม: 200 บาท"
+    },
+    {
+      "order": 1,
+      "quiz_type": "pre",
+      "text": "Which letter do you put in front of the quotation marks to create an f-string?"
+    },
+    {
+      "order": 2,
+      "quiz_type": "pre",
+      "text": "In an f-string, which symbols do you put around a variable?",
+      "choices": {
+        "เครื่องหมายปีกกา { }": "Curly braces { }",
+        "เครื่องหมายวงเล็บสี่เหลี่ยม [ ]": "Square brackets [ ]",
+        "เครื่องหมายวงเล็บโค้ง ( )": "Parentheses ( )",
+        "เครื่องหมายอัญประกาศ \" \"": "Quotation marks \" \""
+      }
+    },
+    {
+      "order": 3,
+      "quiz_type": "pre",
+      "text": "Which Python function opens the manual and shows how to use commands?"
+    },
+    {
+      "order": 4,
+      "quiz_type": "pre",
+      "text": "If name = \"Alice\", what does the command print(f\"Hello {name}\") show?"
+    },
+    {
+      "order": 5,
+      "quiz_type": "pre",
+      "text": "To format a decimal number with 2 decimal places in an f-string, which format code do you use?"
+    }
+  ],
+  "dialogues": [
+    {
+      "exercise_order": "1",
+      "order": 0,
+      "branch_key": "default",
+      "phase": "pre_submit",
+      "text": "Exercise 1: Mini 1: Store the course name. Read the Hint, then complete the code to pass."
+    },
+    {
+      "exercise_order": "1",
+      "order": 1,
+      "branch_key": "default",
+      "phase": "pre_submit",
+      "text": "Create a variable course that holds the word \"Python\", then show the value of the variable"
+    },
+    {
+      "exercise_order": "2",
+      "order": 0,
+      "branch_key": "default",
+      "phase": "pre_submit",
+      "text": "Exercise 2: Mini 2: Calculate the total score. Read the Hint, then complete the code to pass."
+    },
+    {
+      "exercise_order": "2",
+      "order": 1,
+      "branch_key": "default",
+      "phase": "pre_submit",
+      "text": "Create a variable score with the value 40, then add 10 more, then show the total"
+    },
+    {
+      "exercise_order": "3",
+      "order": 0,
+      "branch_key": "default",
+      "phase": "pre_submit",
+      "text": "Exercise 3: Mini 3: Join text from variables. Read the Hint, then complete the code to pass."
+    },
+    {
+      "exercise_order": "3",
+      "order": 1,
+      "branch_key": "default",
+      "phase": "pre_submit",
+      "text": "Create the variables first and last, then show \"Lumi Python\""
+    }
+  ]
+}
