@@ -539,7 +539,7 @@
     "lesson": "Lesson",
     "exercise": "Exercise",
     "miniGame": "Mini-game",
-    "debug": "Debug practice",
+    "debug": "Debug Lab",
     "challenge": "Challenge",
     "promotionExam": "Promotion exam",
     "profile": "Profile",
@@ -850,7 +850,7 @@
   },
   "aiTask": {
     "submit": "Submit",
-    "exerciseSection": "Bug-fixing practice",
+    "exerciseSection": "Debug Lab",
     "challengeSection": "Challenge",
     "exExplain": "Explain this task",
     "exExplainPrompt": "Please explain this task in simple terms.",
