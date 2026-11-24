@@ -151,6 +151,35 @@ Matched by `location_key` / `npc_key`. The mini-game sends them on each dialogue
 line as `location_name_en`, `location_description_en`, `npc_name_en`,
 `npc_description_en`.
 
+## Checking your files: `npm run test:content-en`
+
+Run this from `server/` before handing a file in. It compares your files with the
+seeded Thai rows and fails (exit code 1) if anything is wrong. It needs
+`TEST_DATABASE_URL` (a disposable PostgreSQL server) because it boots the server
+once to get the seed, which takes a minute.
+
+```
+npm run test:content-en                         # every file
+npm run test:content-en -- --only "lesson-3-*"  # one chapter (file-name glob)
+npm run test:content-en -- --only 9,10          # lessons by lesson_id
+npm run test:content-en -- --all                # list every problem, not the first 3 per file
+npm run test:content-en -- --db <url>           # reuse a database that already has the seed (fast)
+npm run test:content-en -- --dir <folder>       # check another folder
+```
+
+The output has one line per file, the problems under it, and `N problems` at the
+end. Every problem line starts with a tag that names the check.
+
+| Tag | What it means | How to fix it |
+|---|---|---|
+| `coverage` | A Thai row has no English: a lesson, slide title or body, question, choice, dialogue line, button, placement or survey text, location or NPC. A `[no file]` file does not exist yet. | Add the entry. A row with no Thai in it (a choice such as `"3"`) needs nothing. |
+| `code-slide` | In a code slide, the code (lines starting with `#` are ignored) is not identical to the Thai. | Copy the code from the Thai slide byte for byte. Only `#` comment lines may be translated. |
+| `fill-answer` | A fill question's answer is Thai text, and the English question does not contain it. | Keep the string in the English question exactly, so the learner knows what to type. |
+| `stray-thai` | Thai in English text. Thai is allowed only in code lines, the Output block, backticks, quoted strings and the fill answer above. | Translate it, or put the code in backticks. Thai in a `#` comment of a code slide must be translated. |
+| `choice-key` | A key in `choices` is not the Thai `choice_text` of that question. | Copy the key from the database text exactly (spaces and punctuation included). The loader would skip it silently. |
+| `structure` | The client's splitter (`client/src/utils/codeSlide.js`) reads the English slide differently from the Thai: a different intro/code/output layout, or an English sentence read as code. | Follow "Slide text" above: labels on their own line, no `name(` or double quote in an English prose line, and the Output block unchanged. |
+| `unknown-key` | An entry matches no row (typo in a title, order, `quiz_type`, `branch_key`, key, option), appears twice, or a file name the loader never reads. Also: several different seeded rows share one key. | Fix the key. If the message says rows share a key, tell the maintainer: it cannot be translated until the loader can tell the rows apart. |
+
 ## Not covered by files
 
 - The promotion exam is a question bank in `promotionExamRoutes.js` (not a

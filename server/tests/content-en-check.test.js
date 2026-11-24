@@ -1,0 +1,197 @@
+// Proves each of the seven checks in scripts/content-en-check.js fires on the
+// defect it exists for, and stays quiet on a correct translation. Synthetic rows
+// and files, no database: the check functions are pure.
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const test = require('node:test');
+const { pathToFileURL } = require('node:url');
+const { checkContent, parseOnly } = require('../scripts/content-en-check');
+
+const TITLE = 'บทที่หนึ่ง';
+const CODE_TH = 'อธิบายตัวอย่างนี้\nตัวอย่างโค้ด:\nname = "สมชาย"\nprint(len(name))\nผลลัพธ์:\n5';
+const CODE_EN = 'Here is the example.\nExample code:\nname = "สมชาย"\nprint(len(name))\nOutput:\n5';
+
+const rows = () => ({
+  lessons: [{ lesson_id: 1, title: TITLE, content: null, file: 'lesson-1-1.json' }],
+  slides: [
+    { lesson_id: 1, order: 1, title: 'สไลด์โค้ด', content: CODE_TH, type: 'code' },
+    { lesson_id: 1, order: 2, title: 'สไลด์ข้อความ', content: 'ข้อความธรรมดา', type: 'text' },
+  ],
+  questions: [
+    { lesson_id: 1, quiz_type: 'pre', order: 1, text: 'เลือกคำตอบ', type: 'choice', correct_answer: 'ถูก', choices: ['ถูก', 'ผิด', '3'] },
+    { lesson_id: 1, quiz_type: 'pre', order: 2, text: 'พิมพ์ข้อความ', type: 'fill', correct_answer: 'ราคารวม: 200 บาท', choices: [] },
+  ],
+  dialogues: [
+    { lesson_id: 1, exercise_order: '1A', order: 0, branch_key: 'default', phase: 'pre_submit', text: 'สวัสดีครับ', buttons: [{ order: 1, text: 'ต่อไป' }] },
+  ],
+  placement: [{ text: 'คำถามวัดระดับ', choices: ['ตัวเลือกหนึ่ง', '{}'] }],
+  survey: [{ key: 'goal', title: 'เป้าหมาย', description: null, options: [{ key: 'web', text: 'เว็บ', description: null }] }],
+  locations: [{ key: 'lab', name: 'ห้องเรียน', description: null }],
+  npcs: [{ key: 'sys', name: 'System', description: 'ระบบ' }],
+});
+
+// A complete, correct set of English files for rows().
+const goodFiles = () => [
+  {
+    name: 'lesson-1-1.json',
+    json: {
+      lesson_title_th: TITLE,
+      slides: [
+        { order: 1, title: 'Code slide', content: CODE_EN },
+        { order: 2, title: 'Text slide', content: 'Plain text.' },
+      ],
+      questions: [
+        { order: 1, quiz_type: 'pre', text: 'Pick the answer', choices: { ถูก: 'Right', ผิด: 'Wrong' } },
+        { order: 2, quiz_type: 'pre', text: 'Type exactly ราคารวม: 200 บาท to continue' },
+      ],
+      dialogues: [
+        { exercise_order: '1A', order: 0, text: 'Hello', choices: [{ order: 1, text: 'Next' }] },
+      ],
+    },
+  },
+  { name: 'placement.json', json: { questions: [{ question_text_th: 'คำถามวัดระดับ', text: 'Level question', choices: { ตัวเลือกหนึ่ง: 'Option one' } }] } },
+  { name: 'survey.json', json: { questions: [{ question_key: 'goal', title: 'Goal', options: [{ option_key: 'web', option_text: 'Web' }] }] } },
+  { name: 'mini-game-world.json', json: { locations: [{ location_key: 'lab', name: 'Classroom' }], npcs: [{ npc_key: 'sys', description: 'System' }] } },
+];
+
+let splitCodeSlide;
+test.before(async () => {
+  ({ splitCodeSlide } = await import(pathToFileURL(path.join(__dirname, '..', '..', 'client', 'src', 'utils', 'codeSlide.js')).href));
+});
+
+const run = (files, extra = {}) => checkContent({ rows: extra.rows || rows(), files, splitCodeSlide, only: extra.only || null }).problems;
+const withLesson = (change) => {
+  const files = goodFiles();
+  change(files[0].json);
+  return files;
+};
+const checks = (problems) => [...new Set(problems.map((p) => p.check))].sort();
+
+test('a correct translation has no problems', () => {
+  assert.deepEqual(run(goodFiles()), []);
+});
+
+test('1 coverage: a seeded Thai row without English', () => {
+  const problems = run(goodFiles().slice(1));
+  assert.deepEqual(checks(problems), ['coverage']);
+  const text = problems.map((p) => `${p.file} ${p.where}`).join('\n');
+  for (const part of ['lesson-1-1.json lesson 1 slide 1', 'lesson 1 question pre|1', 'lesson 1 dialogue 1A|0']) assert.match(text, new RegExp(part));
+  // Code-only choices ("3", "{}") need nothing.
+  assert.doesNotMatch(text, /"3"|"\{\}"/);
+  // Each part of the other files is covered too.
+  assert.ok(run([]).some((p) => p.file === 'survey.json'));
+  assert.ok(run([]).some((p) => p.file === 'mini-game-world.json'));
+  assert.ok(run([]).some((p) => p.file === 'placement.json'));
+});
+
+test('1 coverage: a blank string counts as missing', () => {
+  const problems = run(withLesson((j) => { j.slides[1].content = '   '; }));
+  assert.deepEqual(checks(problems), ['coverage']);
+});
+
+test('2 code-slide: changed code', () => {
+  const files = withLesson((j) => { j.slides[0].content = CODE_EN.replace('"สมชาย"', '"Somchai"'); });
+  const problems = run(files);
+  assert.deepEqual(checks(problems), ['code-slide']);
+  assert.match(problems[0].message, /code line 1/);
+});
+
+test('2 code-slide: translated # comment lines are allowed', () => {
+  const rowsWithComments = rows();
+  rowsWithComments.slides[0].content = 'อธิบาย\nตัวอย่างโค้ด:\n# พิมพ์ชื่อ\nprint("a")';
+  const files = withLesson((j) => { j.slides[0].content = 'Explain this example.\nExample code:\n# print the name\nprint("a")'; });
+  assert.deepEqual(run(files, { rows: rowsWithComments }), []);
+});
+
+test('3 fill-answer: the Thai answer must appear in the English question', () => {
+  const files = withLesson((j) => { j.questions[1].text = 'Type the total price'; });
+  const problems = run(files);
+  assert.deepEqual(checks(problems), ['fill-answer']);
+  assert.match(problems[0].message, /ราคารวม: 200 บาท/);
+});
+
+test('4 stray-thai: Thai in English text, but not in code or the required string', () => {
+  const stray = (change) => checks(run(withLesson(change)));
+  assert.deepEqual(stray((j) => { j.slides[1].content = 'Plain ข้อความ text.'; }), ['stray-thai']);
+  assert.deepEqual(stray((j) => { j.slides[0].title = 'สไลด์'; }), ['stray-thai']);
+  assert.deepEqual(stray((j) => { j.questions[0].choices['ถูก'] = 'ถูก'; }), ['stray-thai']);
+  assert.deepEqual(stray((j) => { j.dialogues[0].text = 'Hello สวัสดี'; }), ['stray-thai']);
+  assert.deepEqual(stray((j) => { j.dialogues[0].choices[0].text = 'ต่อไป'; }), ['stray-thai']);
+  // A comment line in a code slide is prose, so Thai there is stray too.
+  assert.deepEqual(stray((j) => { j.slides[0].content = CODE_EN.replace('name =', '# ชื่อ\nname ='); }), ['stray-thai']);
+  // Allowed: backticks, quoted strings, code lines, output.
+  assert.deepEqual(stray((j) => { j.slides[1].content = 'Run `print("สวัสดี")` and see "สวัสดี".'; }), []);
+  assert.deepEqual(stray((j) => { j.dialogues[0].text = 'Type print("สวัสดี") now'; }), []);
+});
+
+test('5 choice-key: a choices key must be the exact Thai choice_text', () => {
+  const files = withLesson((j) => { j.questions[0].choices = { 'ถูก ': 'Right', ผิด: 'Wrong' }; });
+  const problems = run(files);
+  assert.ok(checks(problems).includes('choice-key'));
+  assert.match(problems.find((p) => p.check === 'choice-key').message, /not the Thai choice_text/);
+  const placement = goodFiles();
+  placement[1].json.questions[0].choices = { ตัวเลือกสอง: 'Option two' };
+  assert.ok(run(placement).some((p) => p.check === 'choice-key' && p.file === 'placement.json'));
+});
+
+test('6 structure: English prose the client splitter would read as code', () => {
+  const structure = (content, thai = CODE_TH) => {
+    const rowsX = rows();
+    rowsX.slides[0].content = thai;
+    return run(withLesson((j) => { j.slides[0].content = content; }), { rows: rowsX }).filter((p) => p.check === 'structure');
+  };
+  // A sentence naming len() ahead of the code: read as code, intro vanishes.
+  const intro = structure(CODE_EN.replace('Here is the example.', 'Here the len() function counts letters.'));
+  assert.equal(intro.length, 1);
+  assert.match(intro[0].message, /intro\/code\/output = 1\/1\/1 .* 0\/1\/1/);
+  // The same inside the code part: a prose line with a double-quoted word.
+  const inCode = structure(CODE_EN.replace('print(len(name))', 'print(len(name))\nNote that "name" holds text here'));
+  assert.equal(inCode.length, 1);
+  assert.match(inCode[0].message, /reads this English line as code/);
+  // The Output block must be identical (it is real output).
+  const output = structure(CODE_EN.replace('\n5', '\nfive'));
+  assert.equal(output.length, 1);
+  assert.match(output[0].message, /Output block/);
+  // Without the Output label, the structure differs.
+  assert.equal(structure(CODE_EN.replace('Output:', 'Result below')).length, 1);
+});
+
+test('7 unknown-key: entries that match no seeded row', () => {
+  const unknown = (change) => run(withLesson(change)).filter((p) => p.check === 'unknown-key');
+  assert.equal(unknown((j) => { j.lesson_title_th = 'ไม่มีบทนี้'; }).length, 1);
+  assert.equal(unknown((j) => { j.slides.push({ order: 9, title: 'x', content: 'y' }); }).length, 1);
+  assert.equal(unknown((j) => { j.questions.push({ order: 7, quiz_type: 'post', text: 'x' }); }).length, 1);
+  assert.equal(unknown((j) => { j.dialogues[0].branch_key = 'typo'; }).length, 1);
+  assert.equal(unknown((j) => { j.dialogues[0].choices.push({ order: 4, text: 'Extra' }); }).length, 1);
+  assert.equal(unknown((j) => { delete j.dialogues[0].exercise_order; }).length >= 1, true);
+  assert.equal(unknown((j) => { j.slides.push({ order: 1, title: 'again', content: 'again' }); }).length, 1);
+  const other = goodFiles();
+  other[1].json.questions[0].question_text_th = 'พิมพ์ผิด';
+  other[2].json.questions[0].question_key = 'gaol';
+  other[2].json.questions[0].options.push({ option_key: 'nope', option_text: 'x' });
+  other[3].json.locations.push({ location_key: 'moon', name: 'Moon' });
+  other[3].json.npcs.push({ npc_key: 'ghost', name: 'Ghost' });
+  const files = new Set(run(other).filter((p) => p.check === 'unknown-key').map((p) => p.file));
+  assert.deepEqual([...files].sort(), ['mini-game-world.json', 'placement.json', 'survey.json']);
+  // A file name the loader would never read.
+  const renamed = goodFiles();
+  renamed[0].name = 'lesson-1.json';
+  assert.ok(run(renamed).some((p) => p.check === 'unknown-key' && p.file === 'lesson-1.json'));
+  // Broken JSON is reported, not thrown.
+  assert.ok(run([{ name: 'survey.json', json: null, error: 'Unexpected token' }]).some((p) => /not valid JSON/.test(p.message)));
+});
+
+test('rows that share one key are fine when identical, a problem when they differ', () => {
+  const twin = rows();
+  twin.slides.push({ ...twin.slides[1] });
+  assert.deepEqual(run(goodFiles(), { rows: twin }), []);
+  twin.slides[2].content = 'ข้อความอื่น';
+  assert.ok(run(goodFiles(), { rows: twin }).some((p) => p.check === 'unknown-key' && /share this slide_order/.test(p.message)));
+});
+
+test('--only limits the check to the named lessons and files', () => {
+  assert.equal(run([], { only: parseOnly('survey.json') }).every((p) => p.file === 'survey.json'), true);
+  assert.equal(run([], { only: parseOnly('lesson-1-*') }).every((p) => p.file === 'lesson-1-1.json'), true);
+  assert.equal(run([], { only: parseOnly('1') }).every((p) => p.file === 'lesson-1-1.json'), true);
+  assert.equal(run([], { only: parseOnly('lesson-2-*') }).length, 0);
+});
