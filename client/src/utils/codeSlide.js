@@ -25,6 +25,10 @@ const ENGLISH_PROSE = /^[A-Z][A-Za-z0-9'’",.:;!?()\- ]*$/;
 const PYTHON_CONSTANT = /^(?:True|False|None)\b/;
 const isEnglishProse = (text) => {
   if (!ENGLISH_PROSE.test(text) || PYTHON_CONSTANT.test(text)) return false;
+  // A call such as `Student("A", 20, "B")` or `Point(1, 2, 3)`: an identifier
+  // directly followed by `(`, or a quote that is not an apostrophe, is code.
+  // Prose writes a parenthetical with a space: `Wrong example (raises an Error):`.
+  if (/\w\(/.test(text) || /(?:^|[\s(,])["']/.test(text)) return false;
   return text.split(/\s+/).length >= 3 || text.endsWith(':');
 };
 

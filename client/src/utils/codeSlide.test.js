@@ -134,6 +134,16 @@ test('English prose detection does not swallow real Python lines', () => {
   assert.equal(splitCodeSlide(content).code, content);
 });
 
+test('capitalised calls stay code; parenthetical and colon lines stay prose', () => {
+  for (const line of ['Student("A", 20, "B")', 'Point(1, 2, 3)', 'Counter(a, b, c)', 'print("Hello, world")']) {
+    assert.deepEqual(splitCodeSlide(line), { intro: '', code: line, output: '' }, line);
+  }
+  const prose = splitCodeSlide('Wrong example (raises an Error):\nx = 1');
+  assert.equal(prose.intro, 'Wrong example (raises an Error):');
+  assert.equal(prose.code, 'x = 1');
+  assert.equal(splitCodeSlide('Result:\nx = 1').intro, 'Result:');
+});
+
 test('English fenced blocks split like Thai ones', () => {
   const content = ['Use a conditional expression:', '```python', 'age = 20', 'print("Adult" if age >= 18 else "Minor")', '```', 'Output:', 'Adult'].join('\n');
   assert.deepEqual(splitCodeSlide(content), {

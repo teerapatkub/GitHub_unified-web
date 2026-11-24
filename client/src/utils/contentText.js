@@ -28,7 +28,7 @@ export const contentDescription = (lang, row) =>
  * against, a survey answer as its key or id.
  */
 const pick = (row, lang, enKeys, thKeys) => {
-    const first = (keys) => keys.map((key) => row?.[key]).find((value) => value != null);
+    const first = (keys) => keys.map((key) => row?.[key]).find((value) => value != null && String(value).trim() !== '');
     return pickLocalized(asLang(lang), first(enKeys), first(thKeys));
 };
 
