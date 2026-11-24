@@ -108,3 +108,4 @@
 - มินิเกม: `success_message` ใน module ที่แคชร่วมกันเป็นค่าว่าง หน้าจอใช้ `miniGame.subtopicDone` เอง; ShopPage เก็บ error เป็นคีย์ `i18n:`
 - `CONTENT_EN_PROBE_TTL_MS` ว่าง = ไม่ตั้งค่า; `content-en-check` ตรวจความยาวเทียบ VARCHAR ของคอลัมน์ `_en` (อ่านขนาดจาก `COLUMNS`)
 - Lumi ใช้ ค่ะ/คะ ใน `miniGame.*`; แก้เวลาในบันทึกงานรอบ 2 ให้ตรงเวลา commit; เพิ่มหมายเหตุใน handoff เรื่อง route ร่วมตอบอังกฤษในหน้าแอดมิน
+- โจทย์ AI ภาษาอังกฤษสุ่มจากคลังโดยเรียงข้อที่มี `title_en` ก่อน (สุ่มภายในกลุ่ม) ไม่ตกไปใช้ชื่อไทยเมื่อมีข้อภาษาอังกฤษให้เลือก; เทสต์ `local-llm-practice-tasks` คืนค่าเลเวลหลัง subtest ที่ตั้งเป็น 50 และเพิ่มเทสต์ครอบกรณีนี้ — `server/server.js` (`drawLearningTaskFromBank`)
