@@ -34,5 +34,4 @@ module.exports = {
     en: 'Could not save the story stage result.',
   },
   'minigame.badProgressLookup': { th: 'คำขอดูความคืบหน้าไม่ถูกต้อง', en: 'Invalid progress lookup' },
-  'minigame.exercisePassed': { th: 'แบบฝึกหัดผ่านแล้ว', en: 'Exercise passed.' },
 };

@@ -1624,6 +1624,9 @@ const serializeLearningTask = (row) => {
     const instructions = safeJsonParse(row.instructions_json, []);
     return {
         taskId: row.task_id,
+        // Both languages' tasks for one problem share this id; the page uses
+        // it to keep the learner's work across a language switch.
+        problemId: row.problem_id == null ? null : Number(row.problem_id),
         userId: row.user_id,
         mode: row.mode,
         title: row.title,
@@ -7071,7 +7074,7 @@ app.get('/api/mini-game/modules/:moduleId', async (req, res) => {
                     END AS required_syntax_json,
                     JSON_ARRAY() AS required_vars_json,
                     test_cases_json,
-                    'แบบฝึกหัดผ่านแล้ว' AS success_message,
+                    '' AS success_message,
                     '/data_MiNiGame/locations/classroom.png' AS scene_background_image,
                     1 AS is_active
              FROM mini_game_exercises
@@ -7083,8 +7086,9 @@ app.get('/api/mini-game/modules/:moduleId', async (req, res) => {
         if (exerciseRows.length === 0) {
             return res.status(404).json({ error: msg(req, 'minigame.noExercises') });
         }
-        // The query's own constant is Thai; the page shows this text on a pass.
-        for (const row of exerciseRows) row.success_message = msg(req, 'minigame.exercisePassed');
+        // success_message stays empty on purpose: this module is cached for every
+        // learner, so it carries no language-specific text. The page words a pass
+        // itself (miniGame.subtopicDone), in the language it is showing now.
 
         // exercise_id ของด่านทั้งหมดในบทเรียนนี้ ใช้กรอง dialogue/ไฟล์เสริมต่อ
         const targetExerciseIds = exerciseRows.map((row) => row.exercise_id);
@@ -7836,7 +7840,9 @@ const HASHED_ASSET = /^assets\/[^/]+-(?=[A-Za-z0-9_-]*[A-Z0-9_])[A-Za-z0-9_-]{8}
 const clientCacheHeaders = (root) => (res, filePath) => {
     const rel = path.relative(root, filePath).split(path.sep).join('/');
     let policy = 'public, max-age=86400';
-    if (rel === 'index.html') policy = 'no-cache';
+    // The locale files are not content-hashed and the page asks for them by a
+    // fixed name: a copy cached before a deploy would show raw keys for a day.
+    if (rel === 'index.html' || rel.startsWith('locales/')) policy = 'no-cache';
     else if (HASHED_ASSET.test(rel)) policy = 'public, max-age=31536000, immutable';
     else if (rel.startsWith('pyodide/')) policy = 'public, max-age=604800';
     res.setHeader('Cache-Control', policy);
@@ -7901,6 +7907,7 @@ module.exports = {
     app,
     applicationMigrations,
     checkReadiness,
+    clientCacheHeaders,
     prepareApplication,
     startBackgroundJobs,
     startupState,
