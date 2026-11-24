@@ -101,8 +101,10 @@ line, so the English must follow these rules or code and prose get mixed up.
 - **An English prose line must not contain an identifier directly followed by
   `(` or a double quote** (`len(`, `print("`, `Student("A"`). The client treats
   such a line as code. Refer to a function by name in backticks without
-  parentheses, `` `len` `` rather than `len()`, or put the sentence in the intro
-  prose (the part before the first `Example code:`), which is not split.
+  parentheses, `` `len` `` rather than `len()`. Backticks, `-` list markers and
+  backslashes also make a line read as code; for an intro that needs them, put the
+  code in a fenced block (see "Starting a file" below). The intro is split like
+  everything else unless the slide has a fenced block.
 
 ## `placement.json`
 
@@ -159,6 +161,40 @@ that question. Only the active questions have keys.
 Matched by `location_key` / `npc_key`. The mini-game sends them on each dialogue
 line as `location_name_en`, `location_description_en`, `npc_name_en`,
 `npc_description_en`.
+
+## Starting a file: `npm run dump:content-en`
+
+Instead of copying keys by hand, write a skeleton with every key already in it
+and only the English left to fill:
+
+```
+npm run dump:content-en -- --only "lesson-2-*"      # one chapter (file-name glob)
+npm run dump:content-en -- --only 9,10              # lessons by lesson_id
+npm run dump:content-en -- --world                  # placement, survey, mini-game world
+npm run dump:content-en -- --out <folder>           # where to write
+npm run dump:content-en -- --db <url>               # reuse a seeded database (fast)
+```
+
+It reads the seeded rows the same way the check does (same boot, same `--db` /
+`TEST_DATABASE_URL`). Files go to a scratch folder (`<temp>/content-en-dump`)
+unless you give `--out`; they are never written into this folder by themselves,
+so you copy over only what you finished.
+
+Every entry has the English fields empty (`""`) and the Thai next to them in a
+`"th"` object (the slide type, a question's type and correct answer, the Thai
+text). Fill the empty strings and leave `th` alone. **Neither the loader nor the
+check reads `th`**, so it can stay in the file, but delete it from the final
+file to keep it small. Only what needs English is listed: a choice such as `"3"`
+or a button with no Thai is left out.
+
+Code slides: the dump shows the Thai slide in `th.content`. Copy its code lines
+exactly. A line of English prose that has a backtick, a `-` list marker, a
+backslash or an operator is read as code by the splitter (`codeSlide.js`), which
+would move the intro into the code. The way around it is to put a fenced block
+around the code (a line with three backticks and `python`, the code, a line with
+three backticks). The slide is then read as one intro, one code block and the
+output, and the intro is not split any more, so backticks and lists are fine
+there. In that form leave out the `Example code:` line.
 
 ## Checking your files: `npm run test:content-en`
 

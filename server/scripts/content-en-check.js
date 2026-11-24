@@ -550,6 +550,36 @@ function report({ problems, touched }, expected, { all = false, log = console.lo
   return problems.length;
 }
 
+// The seeded Thai rows. With `dbUrl` it reads a database that already has the
+// seed; without, it boots a throwaway database the way the tests do (the whole
+// server started on it so seed-content.sql and every migration have run) and
+// drops it afterwards. Shared with content-en-dump.js.
+async function loadSeededRows(dbUrl) {
+  const { Pool } = require('pg');
+  const cleanups = [];
+  try {
+    let url = dbUrl;
+    if (!url) {
+      if (!process.env.TEST_DATABASE_URL) throw new Error('Set TEST_DATABASE_URL to a disposable PostgreSQL server (or pass --db <seeded database url>).');
+      const { createTestDatabase, startServer } = require('../tests/helpers/start-server');
+      const t = { after: (fn) => cleanups.push(fn) };
+      url = await createTestDatabase(t, 'pyarena_contentencheck');
+      await startServer(t, { url, env: { LLM_BASE_URL: '', LLM_CHAT_MODEL: '' } });
+    }
+    const pool = new Pool({ connectionString: url, ssl: false });
+    pool.on('error', () => {});
+    try {
+      return await loadRows(pool);
+    } finally {
+      await pool.end();
+    }
+  } finally {
+    for (const fn of cleanups.reverse()) {
+      try { await fn(); } catch { /* the database is disposable */ }
+    }
+  }
+}
+
 const USAGE = 'usage: content-en-check.js [--only <lesson ids and/or file globs>] [--dir <folder>] [--db <seeded database url>] [--all]';
 class UsageError extends Error {}
 
@@ -571,38 +601,12 @@ async function main(argv) {
   const only = parseOnly(args.only);
   const { splitCodeSlide } = await import(pathToFileURL(CODE_SLIDE_MODULE).href);
 
-  const { Pool } = require('pg');
-  const cleanups = [];
-  let rows;
-  try {
-    let url = args.db;
-    if (!url) {
-      // The same boot the tests use: a throwaway database, the whole server
-      // started on it so seed-content.sql and every migration have run.
-      if (!process.env.TEST_DATABASE_URL) throw new Error('Set TEST_DATABASE_URL to a disposable PostgreSQL server (or pass --db <seeded database url>).');
-      const { createTestDatabase, startServer } = require('../tests/helpers/start-server');
-      const t = { after: (fn) => cleanups.push(fn) };
-      url = await createTestDatabase(t, 'pyarena_contentencheck');
-      await startServer(t, { url, env: { LLM_BASE_URL: '', LLM_CHAT_MODEL: '' } });
-    }
-    const pool = new Pool({ connectionString: url, ssl: false });
-    pool.on('error', () => {});
-    try {
-      rows = await loadRows(pool);
-    } finally {
-      await pool.end();
-    }
-  } finally {
-    for (const fn of cleanups.reverse()) {
-      try { await fn(); } catch { /* the database is disposable */ }
-    }
-  }
-
+  const rows = await loadSeededRows(args.db);
   const result = checkContent({ rows, files: readFiles(args.dir), splitCodeSlide, only });
   return report(result, expectedFiles(rows, only), { all: args.all });
 }
 
-module.exports = { checkContent, loadRows, readFiles, parseOnly, expectedFiles, report };
+module.exports = { checkContent, loadRows, loadSeededRows, readFiles, parseOnly, expectedFiles, report, LESSON_FILE, FIXED_FILES, needsEnglish };
 
 if (require.main === module) {
   main(process.argv.slice(2)).then(
