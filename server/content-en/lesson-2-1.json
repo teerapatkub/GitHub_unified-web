@@ -19,7 +19,7 @@
     {
       "order": 4,
       "title": "Valid Names, and Names That Look Fine but Break the Rules (SyntaxError)",
-      "content": "Correct examples:\nmy_score = 100\n_user_id = \"U001\"\ntotal2 = 50\n\nWrong examples (each one raises an error: a name cannot start with a digit, contain a hyphen, or contain an at sign):\n2total = 50       # ผิด: ขึ้นต้นด้วยตัวเลข\nmy-name = \"Bob\"   # ผิด: ใช้เครื่องหมายยัติภังค์ (-)\nuser@email = \"a\"  # ผิด: มีสัญลักษณ์ @"
+      "content": "Correct examples:\nmy_score = 100\n_user_id = \"U001\"\ntotal2 = 50\n\nWrong examples (each one raises an error: a name cannot start with a digit, contain a hyphen, or contain an at sign):\n2total = 50       # wrong: starts with a digit\nmy-name = \"Bob\"   # wrong: contains a hyphen (-)\nuser@email = \"a\"  # wrong: contains the @ symbol"
     },
     {
       "order": 5,
@@ -39,12 +39,12 @@
     {
       "order": 8,
       "title": "Swapping the Values of Two Variables",
-      "content": "In other languages, swapping the values of two variables needs a temporary variable (temp), but in Python you can do it in one line!\n\nExample code:\na = 5\nb = 10\n\n# Swap the values of a and b\na, b = b, a\n\nprint(f\"a = {a}, b = {b}\")  # ผลลัพธ์: a = 10, b = 5"
+      "content": "In other languages, swapping the values of two variables needs a temporary variable (temp), but in Python you can do it in one line!\n\nExample code:\na = 5\nb = 10\n\n# Swap the values of a and b\na, b = b, a\n\nprint(f\"a = {a}, b = {b}\")  # output: a = 10, b = 5"
     },
     {
       "order": 9,
       "title": "Checking the Data Type and the Memory Location",
-      "content": "We can check the data type of a variable with `type()` and see its memory location with `id()`.\n\n```python\nx = 100\nname = \"Python\"\n\nprint(type(x))     # <class 'int'>\nprint(type(name))  # <class 'str'>\nprint(id(x))       # แสดง Address ในหน่วยความจำ\n```"
+      "content": "We can check the data type of a variable with `type()` and see its memory location with `id()`.\n\n```python\nx = 100\nname = \"Python\"\n\nprint(type(x))     # <class 'int'>\nprint(type(name))  # <class 'str'>\nprint(id(x))       # shows the memory address\n```"
     },
     {
       "order": 10,

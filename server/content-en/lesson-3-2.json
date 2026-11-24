@@ -14,7 +14,7 @@
     {
       "order": 3,
       "title": "Using Bitwise Operators",
-      "content": "a = 5   # ฐานสอง: 0101\nb = 3   # ฐานสอง: 0011\n\nprint(\"a & b :\", a & b)   # 0001 -> 1\nprint(\"a | b :\", a | b)   # 0111 -> 7\nprint(\"a ^ b :\", a ^ b)   # 0110 -> 6\nprint(\"a << 1:\", a << 1)  # 1010 -> 10"
+      "content": "a = 5   # binary: 0101\nb = 3   # binary: 0011\n\nprint(\"a & b :\", a & b)   # 0001 -> 1\nprint(\"a | b :\", a | b)   # 0111 -> 7\nprint(\"a ^ b :\", a ^ b)   # 0110 -> 6\nprint(\"a << 1:\", a << 1)  # 1010 -> 10"
     },
     {
       "order": 4,
@@ -24,7 +24,7 @@
     {
       "order": 5,
       "title": "Using Membership Operators",
-      "content": "text = \"Python Programming\"\nnumbers = [10, 20, 30, 40]\nuser_info = {\"name\": \"Somchai\", \"role\": \"admin\"}\n\n# Checking in a string and a list\nprint(\"Python\" in text)     # True\nprint(50 not in numbers)    # True\n\n# Checking in a dictionary (it checks the keys)\nprint(\"name\" in user_info)   # True\nprint(\"Somchai\" in user_info) # False (เพราะ \"Somchai\" เป็น Value ไม่ใช่ Key)"
+      "content": "text = \"Python Programming\"\nnumbers = [10, 20, 30, 40]\nuser_info = {\"name\": \"Somchai\", \"role\": \"admin\"}\n\n# Checking in a string and a list\nprint(\"Python\" in text)     # True\nprint(50 not in numbers)    # True\n\n# Checking in a dictionary (it checks the keys)\nprint(\"name\" in user_info)   # True\nprint(\"Somchai\" in user_info) # False (because \"Somchai\" is a Value, not a Key)"
     },
     {
       "order": 6,
@@ -34,7 +34,7 @@
     {
       "order": 7,
       "title": "The Difference Between == and is",
-      "content": "An important warning:\n- `==` compares the **\"value\"** of the data\n- `is` compares the **\"location in memory\"** (the identity)\n\n```python\na = [1, 2, 3]\nb = [1, 2, 3]\nc = a\n\nprint(a == b) # True  (เพราะข้อมูลข้างในเหมือนกัน)\nprint(a is b) # False (เพราะสร้าง List คนละตัวใน Memory)\nprint(a is c) # True  (เพราะ c ชี้ไปยัง Memory เดียวกับ a)\n```"
+      "content": "An important warning:\n- `==` compares the **\"value\"** of the data\n- `is` compares the **\"location in memory\"** (the identity)\n\n```python\na = [1, 2, 3]\nb = [1, 2, 3]\nc = a\n\nprint(a == b) # True  (because the contents are the same)\nprint(a is b) # False (because they are two separate Lists in Memory)\nprint(a is c) # True  (because c points to the same Memory as a)\n```"
     },
     {
       "order": 8,

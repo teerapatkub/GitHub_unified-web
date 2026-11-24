@@ -24,7 +24,7 @@
     {
       "order": 5,
       "title": "Writing Comments",
-      "content": "# This is a single-line comment\nx = 10  # กำหนดค่า 10 ให้ตัวแปร x\n\n\"\"\"\nThis is a comment\nWritten over several lines\nUsed to explain long programs\n\"\"\""
+      "content": "# This is a single-line comment\nx = 10  # assign 10 to the variable x\n\n\"\"\"\nThis is a comment\nWritten over several lines\nUsed to explain long programs\n\"\"\""
     },
     {
       "order": 6,
@@ -34,7 +34,7 @@
     {
       "order": 7,
       "title": "Indentation Example in Python",
-      "content": "# The correct way to write it\nif True:\n    print(\"บล็อกนี้ทำงานเมื่อเงื่อนไขเป็นจริง\")  # ย่อหน้าเข้า 4 ช่อง\n    print(\"บรรทัดนี้ก็อยู่ในบล็อกเดียวกัน\")\n\nprint(\"บรรทัดนี้อยู่นอกบล็อกแล้ว\")"
+      "content": "# The correct way to write it\nif True:\n    print(\"บล็อกนี้ทำงานเมื่อเงื่อนไขเป็นจริง\")  # indented by 4 spaces\n    print(\"บรรทัดนี้ก็อยู่ในบล็อกเดียวกัน\")\n\nprint(\"บรรทัดนี้อยู่นอกบล็อกแล้ว\")"
     },
     {
       "order": 8,

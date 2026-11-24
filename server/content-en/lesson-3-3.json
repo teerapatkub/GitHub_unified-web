@@ -14,7 +14,7 @@
     {
       "order": 3,
       "title": "Calculating by Precedence",
-      "content": "# Example 1: multiplication comes before addition\nresult1 = 10 + 2 * 5\nprint(result1)  # ได้ 20 (ไม่ใช่ 60 เพราะทำ 2 * 5 ก่อน)\n\n# Example 2: the power comes before multiplication and addition\nresult2 = 3 + 4 * 2 ** 3\nprint(result2)  # ได้ 35 (เพราะทำ 2**3=8 -> 4*8=32 -> 3+32=35)"
+      "content": "# Example 1: multiplication comes before addition\nresult1 = 10 + 2 * 5\nprint(result1)  # gives 20 (not 60, because 2 * 5 is done first)\n\n# Example 2: the power comes before multiplication and addition\nresult2 = 3 + 4 * 2 ** 3\nprint(result2)  # gives 35 (because 2**3=8 -> 4*8=32 -> 3+32=35)"
     },
     {
       "order": 4,
@@ -24,7 +24,7 @@
     {
       "order": 5,
       "title": "Controlling the Order with Parentheses",
-      "content": "# Change the order of adding and multiplying with parentheses\nval1 = (10 + 2) * 5\nprint(val1)  # ได้ 60 (ทำในวงเล็บ 10+2=12 ก่อน)\n\n# Compare with the version without parentheses\nval2 = 10 + 2 * 5\nprint(val2)  # ได้ 20"
+      "content": "# Change the order of adding and multiplying with parentheses\nval1 = (10 + 2) * 5\nprint(val1)  # gives 60 (the brackets 10+2=12 are done first)\n\n# Compare with the version without parentheses\nval2 = 10 + 2 * 5\nprint(val2)  # gives 20"
     },
     {
       "order": 6,

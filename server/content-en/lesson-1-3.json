@@ -19,7 +19,7 @@
     {
       "order": 4,
       "title": "The Problem with Adding input() Directly to Numbers",
-      "content": "If you add data from `input()` to a number without converting it, Python sees it as **joining text together**, not as a math calculation.\n\nExample of the problem:\n```python\nx = input(\"ใส่เลขแรก: \")  # กรอก 10\ny = input(\"ใส่เลขสอง: \")  # กรอก 20\nprint(x + y)             # ผลลัพธ์กลายเป็น \"1020\" ไม่ใช่ 30!\n```"
+      "content": "If you add data from `input()` to a number without converting it, Python sees it as **joining text together**, not as a math calculation.\n\nExample of the problem:\n```python\nx = input(\"ใส่เลขแรก: \")  # type 10\ny = input(\"ใส่เลขสอง: \")  # type 20\nprint(x + y)             # the result is \"1020\", not 30!\n```"
     },
     {
       "order": 5,

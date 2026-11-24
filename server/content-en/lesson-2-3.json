@@ -14,7 +14,7 @@
     {
       "order": 3,
       "title": "Using a List and Its Methods",
-      "content": "fruits = [\"apple\", \"banana\", \"cherry\"]\n\n# Adding data\nfruits.append(\"orange\")     # เพิ่มต่อท้าย\nfruits.insert(1, \"mango\")    # แทรกที่ตำแหน่ง index 1\n\n# Changing data\nfruits[0] = \"avocado\"\n\n# Removing data\nfruits.remove(\"banana\")     # ลบตามค่า\npopped = fruits.pop()        # ดึงตัวสุดท้ายออก\n\nprint(fruits)"
+      "content": "fruits = [\"apple\", \"banana\", \"cherry\"]\n\n# Adding data\nfruits.append(\"orange\")     # add to the end\nfruits.insert(1, \"mango\")    # insert at index 1\n\n# Changing data\nfruits[0] = \"avocado\"\n\n# Removing data\nfruits.remove(\"banana\")     # remove by value\npopped = fruits.pop()        # take the last item out\n\nprint(fruits)"
     },
     {
       "order": 4,
@@ -34,7 +34,7 @@
     {
       "order": 7,
       "title": "Creating and Using a Dictionary",
-      "content": "student = {\n    \"name\": \"Somchai\",\n    \"age\": 20,\n    \"gpa\": 3.50\n}\n\n# Reaching the data\nprint(student[\"name\"])      # Somchai\nprint(student.get(\"age\"))   # 20\n\n# Adding or changing data\nstudent[\"gpa\"] = 3.75        # แก้ไขค่าเดิม\nstudent[\"major\"] = \"CS\"      # เพิ่ม key ใหม่\n\nprint(student)"
+      "content": "student = {\n    \"name\": \"Somchai\",\n    \"age\": 20,\n    \"gpa\": 3.50\n}\n\n# Reaching the data\nprint(student[\"name\"])      # Somchai\nprint(student.get(\"age\"))   # 20\n\n# Adding or changing data\nstudent[\"gpa\"] = 3.75        # change an existing value\nstudent[\"major\"] = \"CS\"      # add a new key\n\nprint(student)"
     },
     {
       "order": 8,
@@ -44,7 +44,7 @@
     {
       "order": 9,
       "title": "Using a Set and Set Operations",
-      "content": "numbers = {1, 2, 2, 3, 4, 4, 5}\nprint(numbers)  # ผลลัพธ์: {1, 2, 3, 4, 5}\n\n# Set operations\na = {1, 2, 3}\nb = {3, 4, 5}\n\nprint(\"Union (|)       :\", a | b)  # {1, 2, 3, 4, 5}\nprint(\"Intersection (&):\", a & b)  # {3}\nprint(\"Difference (-)  :\", a - b)  # {1, 2}"
+      "content": "numbers = {1, 2, 2, 3, 4, 4, 5}\nprint(numbers)  # output: {1, 2, 3, 4, 5}\n\n# Set operations\na = {1, 2, 3}\nb = {3, 4, 5}\n\nprint(\"Union (|)       :\", a | b)  # {1, 2, 3, 4, 5}\nprint(\"Intersection (&):\", a & b)  # {3}\nprint(\"Difference (-)  :\", a - b)  # {1, 2}"
     },
     {
       "order": 10,

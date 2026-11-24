@@ -34,7 +34,7 @@
     {
       "order": 7,
       "title": "Slicing a String",
-      "content": "We can cut out part of a string with the form `string[start:stop:step]`\n(The position `stop` is not included in the result.)\n\n```python\ntext = \"Python Programming\"\nprint(text[0:6])   # Python (ตำแหน่ง 0 ถึง 5)\nprint(text[7:])    # Programming (ตั้งแต่ตำแหน่ง 7 จนจบ)\nprint(text[:6])    # Python (ตั้งแต่เริ่มต้น ถึง 5)\n```"
+      "content": "We can cut out part of a string with the form `string[start:stop:step]`\n(The position `stop` is not included in the result.)\n\n```python\ntext = \"Python Programming\"\nprint(text[0:6])   # Python (positions 0 to 5)\nprint(text[7:])    # Programming (from position 7 to the end)\nprint(text[:6])    # Python (from the start to position 5)\n```"
     },
     {
       "order": 8,
@@ -44,7 +44,7 @@
     {
       "order": 9,
       "title": "Common String Methods",
-      "content": "Python has many built-in methods for working with strings:\n\ntext = \"  python programming  \"\nprint(text.upper())       # แปลงเป็นตัวพิมพ์ใหญ่ทั้งหมด\nprint(text.strip())       # ลบช่องว่างหัว-ท้าย\nprint(text.replace(\"python\", \"Java\")) # แทนที่ข้อความ\nprint(text.find(\"gram\"))  # หาตำแหน่งคำ (คืนค่า Index)"
+      "content": "Python has many built-in methods for working with strings:\n\ntext = \"  python programming  \"\nprint(text.upper())       # convert to all uppercase\nprint(text.strip())       # remove leading and trailing spaces\nprint(text.replace(\"python\", \"Java\")) # replace text\nprint(text.find(\"gram\"))  # find the position of a word (returns the index)"
     },
     {
       "order": 10,

@@ -19,7 +19,7 @@
     {
       "order": 4,
       "title": "Formatting Decimal Numbers (Float Formatting)",
-      "content": "You can choose how many decimal places to show by using `:.2f` (2 decimal places).\n\n```python\npi = 3.14159265\nprice = 129.5\nprint(f\"ค่า Pi: {pi:.2f}\")     # แสดง 3.14 (ปัดเศษให้อัตโนมัติ)\nprint(f\"ราคา: {price:.2f}\")    # แสดง 129.50\n```"
+      "content": "You can choose how many decimal places to show by using `:.2f` (2 decimal places).\n\n```python\npi = 3.14159265\nprice = 129.5\nprint(f\"ค่า Pi: {pi:.2f}\")     # shows 3.14 (rounded automatically)\nprint(f\"ราคา: {price:.2f}\")    # shows 129.50\n```"
     },
     {
       "order": 5,
@@ -34,7 +34,7 @@
     {
       "order": 7,
       "title": "Aligning Text (Alignment)",
-      "content": "You can align text to the left (`<`), to the right (`>`), or in the center (`^`), and set its width at the same time.\n\n```python\ntext = \"Python\"\nprint(f\"|{text:<10}|\")  # ชิดซ้าย เว้นกว้าง 10\nprint(f\"|{text:>10}|\")  # ชิดขวา เว้นกว้าง 10\nprint(f\"|{text:^10}|\")  # ตรงกลาง เว้นกว้าง 10\n```"
+      "content": "You can align text to the left (`<`), to the right (`>`), or in the center (`^`), and set its width at the same time.\n\n```python\ntext = \"Python\"\nprint(f\"|{text:<10}|\")  # left-aligned, width 10\nprint(f\"|{text:>10}|\")  # right-aligned, width 10\nprint(f\"|{text:^10}|\")  # centered, width 10\n```"
     },
     {
       "order": 8,
