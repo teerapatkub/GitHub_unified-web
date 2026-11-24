@@ -1,0 +1,119 @@
+{
+  "lesson_title_th": "การควบคุมทิศทางแบบเลือกทำ (if, else, elif, nested if)",
+  "slides": [
+    {
+      "order": 1,
+      "title": "Controlling the Flow of a Program with Conditional Statements",
+      "content": "Real programs need to make decisions based on conditions. Conditional statements let a program take a different path depending on a truth value (`True` or `False`).\n\nThe main structure has three parts:\n1. `if` : checks the first condition\n2. `elif` : checks the next condition (if the previous one was False)\n3. `else` : runs when none of the conditions match"
+    },
+    {
+      "order": 2,
+      "title": "Structure and Indentation",
+      "content": "Python uses **indentation** to mark the boundaries of a block of code, instead of curly braces `{ }`.\n\n- The usual choice is 4 spaces or 1 Tab\n- Every line in the same condition must have the same indentation\n\n```python\nif score >= 50:\n    print(\"Pass\")  # must be indented\n```"
+    },
+    {
+      "order": 3,
+      "title": "Basic if - elif - else",
+      "content": "score = 75\n\nif score >= 80:\n    grade = \"A\"\nelif score >= 70:\n    grade = \"B\"\nelif score >= 60:\n    grade = \"C\"\nelse:\n    grade = \"F\"\n\nprint(f\"คุณได้เกรด: {grade}\")  # prints \"You got grade: B\" in Thai"
+    },
+    {
+      "order": 4,
+      "title": "Nested Conditions (Nested if)",
+      "content": "You can write an `if` inside another `if` to check more complex conditions.\n\n```python\nage = 20\nhas_id = True\n\nif age >= 18:\n    if has_id:\n        print(\"อนุญาตให้เข้างานได้\")\n    else:\n        print(\"ต้องแสดงบัตรประชาชน\")\nelse:\n    print(\"อายุไม่ถึงกำหนด\")\n```"
+    },
+    {
+      "order": 5,
+      "title": "Shortening a Condition (Ternary Operator / Conditional Expression)",
+      "content": "To choose a value in one line with a simple condition, use this structure:\n`value_if_true if condition else value_if_false`\n\nExample:\n```python\nage = 20\nstatus = \"Adult\" if age >= 18 else \"Minor\"\nprint(status)  # prints: Adult\n```"
+    },
+    {
+      "order": 6,
+      "title": "Using pass in a Conditional Block",
+      "content": "If you want to set up a condition first but do not want to put any statement in it yet, use `pass` so that Python does not raise a SyntaxError.\n\n```python\nx = 10\nif x > 0:\n    pass  # do nothing for now\nelse:\n    print(\"Negative\")\n```"
+    },
+    {
+      "order": 7,
+      "title": "Things to Watch Out for in Conditions",
+      "content": "1. Do not forget the colon `:` at the end of `if`, `elif` and `else`\n2. Watch out for IndentationError when the indentation is uneven\n3. To compare two values, use `==`, not `=` (which assigns a value)"
+    },
+    {
+      "order": 8,
+      "title": "Summary: Conditional Statements",
+      "content": "1. **`if`** checks the first condition\n2. **`elif`** checks additional alternative conditions\n3. **`else`** runs when none of the conditions is true\n4. **Indentation** (4 spaces) marks the boundaries of a block of code\n5. **`pass`** skips a block that has no code yet"
+    }
+  ],
+  "questions": [
+    {
+      "order": 1,
+      "quiz_type": "post",
+      "text": "If score = 65, what will this code print: if score >= 80: print(\"A\") elif score >= 60: print(\"B\") else: print(\"C\")",
+      "choices": {
+        "ไม่แสดงผลอะไรเลย": "Nothing is printed"
+      }
+    },
+    {
+      "order": 2,
+      "quiz_type": "post",
+      "text": "How many spaces is the standard indentation in Python?",
+      "choices": {
+        "4 ช่อง": "4 spaces",
+        "2 ช่อง": "2 spaces",
+        "6 ช่อง": "6 spaces",
+        "8 ช่อง": "8 spaces"
+      }
+    },
+    {
+      "order": 3,
+      "quiz_type": "post",
+      "text": "What does the command print(\"Pass\" if 70 >= 50 else \"Fail\") show?"
+    },
+    {
+      "order": 4,
+      "quiz_type": "post",
+      "text": "If you forget the colon ( : ) after an if statement, which kind of error happens?"
+    },
+    {
+      "order": 5,
+      "quiz_type": "post",
+      "text": "If the indentation inside a conditional block is uneven, which kind of error happens?"
+    },
+    {
+      "order": 1,
+      "quiz_type": "pre",
+      "text": "What does Python use to mark the block of code of a conditional statement?",
+      "choices": {
+        "การย่อหน้า (Indentation)": "Indentation",
+        "เครื่องหมายปีกกา { }": "Curly braces { }",
+        "คำสั่ง begin และ end": "The commands begin and end",
+        "เครื่องหมายวงเล็บ ( )": "Parentheses ( )"
+      }
+    },
+    {
+      "order": 2,
+      "quiz_type": "pre",
+      "text": "Which symbol must always go at the end of the line after an if, elif or else condition?"
+    },
+    {
+      "order": 3,
+      "quiz_type": "pre",
+      "text": "Which statement checks an extra alternative condition when the previous if condition is False?"
+    },
+    {
+      "order": 4,
+      "quiz_type": "pre",
+      "text": "When does an else block run?",
+      "choices": {
+        "เมื่อเงื่อนไขทั้งหมดก่อนหน้าเป็น False": "When all the earlier conditions are False",
+        "เมื่อเงื่อนไขแรกเป็น True": "When the first condition is True",
+        "ทำงานเสมอไม่ว่าจะเกิดอะไรขึ้น": "It always runs, whatever happens",
+        "ทำงานเมื่อโปรแกรมเกิด Error": "It runs when the program raises an error"
+      }
+    },
+    {
+      "order": 5,
+      "quiz_type": "pre",
+      "text": "Which statement can you put in a conditional block as a placeholder, to skip it and avoid a SyntaxError?"
+    }
+  ],
+  "dialogues": []
+}

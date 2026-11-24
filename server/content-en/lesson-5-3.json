@@ -1,0 +1,119 @@
+{
+  "lesson_title_th": "การส่งค่ากลับ (return) ขอบเขตตัวแปร (Scope) และ Recursion",
+  "slides": [
+    {
+      "order": 1,
+      "title": "Meet Dictionary and Set",
+      "content": "Besides lists and tuples, Python has 2 more important data structures that are created with curly braces `{}`:\n\n1. **Dictionary (`{key: value}`)**: keeps pairs of a **key** and a **value**. You can find data quickly by its key (keys cannot repeat)\n2. **Set (`{item1, item2}`)**: keeps a group of items that are **unordered** and **unique** (no repeats). It is great for finding repeated values and for set math"
+    },
+    {
+      "order": 2,
+      "title": "Creating a Dictionary and Reaching Its Data",
+      "content": "You reach data in a dictionary by its **key**, not by a number index.\n\n```python\nstudent = {\n    \"name\": \"สมชาย\",\n    \"age\": 18,\n    \"gpa\": 3.50\n}\n\n# reach data with a key\nprint(student[\"name\"])     # prints: Somchai\n\n# using get helps avoid an error when the key is missing\nprint(student.get(\"major\", \"ไม่พบข้อมูล\"))  # prints: Data not found\n```"
+    },
+    {
+      "order": 3,
+      "title": "Adding, Changing and Removing Dictionary Data",
+      "content": "You can easily manage the data in a dictionary by assigning to a key:\n\n```python\nperson = {\"name\": \"Alice\", \"age\": 25}\n\n# adding / changing data\nperson[\"age\"] = 26          # change the existing age value\nperson[\"city\"] = \"Bangkok\"   # add a new key named city\n\n# removing data\ndel person[\"age\"]           # remove the key age\nremoved_val = person.pop(\"city\")  # remove city and get its value back\n```"
+    },
+    {
+      "order": 4,
+      "title": "Key Methods for Looping Over a Dictionary",
+      "content": "To pull data out of a dictionary and repeat over it with a `for` loop, there are 3 main methods:\n\n- **`keys()`**: gives all the keys only\n- **`values()`**: gives all the values only\n- **`items()`**: gives `(Key, Value)` pairs as tuples\n\n```python\nscores = {\"Math\": 90, \"English\": 85}\n\nfor subject, score in scores.items():\n    print(f\"วิชา {subject} ได้ {score} คะแนน\")\n```"
+    },
+    {
+      "order": 5,
+      "title": "Meet Set and Its Unique Items",
+      "content": "A set does not support indexing or slicing, because it has no order. If you put repeated items in a set, they are removed automatically.\n\n```python\n# repeated items are cut down to just one\nnumbers = {1, 2, 2, 3, 4, 4, 4, 5}\nprint(numbers)  # prints: {1, 2, 3, 4, 5}\n\n# remove repeats from a list quickly with set()\nraw_list = [\"A\", \"B\", \"A\", \"C\"]\nunique_list = list(set(raw_list))\nprint(unique_list)  # prints: ['A', 'B', 'C'] (or in a different order)\n```"
+    },
+    {
+      "order": 6,
+      "title": "Adding and Removing Items in a Set",
+      "content": "A set has these main methods for working with its items:\n\n- **`add(item)`**: adds a new item to the set\n- **`remove(item)`**: removes the given item (a KeyError happens if it is not found)\n- **`discard(item)`**: removes the given item (no error if it is not found)\n- **`clear()`**: removes all the items in the set\n\n```python\nmy_set = {10, 20}\nmy_set.add(30)       # {10, 20, 30}\nmy_set.discard(99)   # no error even though 99 is not there\n```"
+    },
+    {
+      "order": 7,
+      "title": "Set Operations",
+      "content": "Python supports the usual set math:\n\n- **Union (`|`)**: joins the items of both sets\n- **Intersection (`&`)**: keeps only the items that both sets share\n- **Difference (`-`)**: keeps the items of the first set that are not in the second\n- **Symmetric Difference (`^`)**: keeps the items that are in only one of the sets (the shared ones are dropped)\n\n```python\nA = {1, 2, 3}\nB = {3, 4, 5}\nprint(A | B)  # {1, 2, 3, 4, 5}\nprint(A & B)  # {3}\nprint(A - B)  # {1, 2}\n```"
+    },
+    {
+      "order": 8,
+      "content": "Just like a list, you can build a new dictionary quickly with the comprehension syntax: `{key_expr: val_expr for item in iterable}`\n\n```python\nnames = [\"สมชาย\", \"สมหญิง\", \"สมศักดิ์\"]\n# build a dictionary that stores the length of each name\nname_lengths = {name: len(name) for name in names}\nprint(name_lengths)\n# result: {'สมชาย': 6, 'สมหญิง': 6, 'สมศักดิ์': 7}\n```"
+    },
+    {
+      "order": 9,
+      "title": "Things to Watch Out for with Dictionary and Set",
+      "content": "1. **Creating an empty set**: you must use `set()`, because writing just an empty `{}` makes Python think it is an **empty dictionary**\n2. **Dictionary keys**: must be immutable data (such as int, str, tuple). You cannot use a list or a dict as a key\n3. **Set items**: the items in a set must be immutable data too"
+    },
+    {
+      "order": 10,
+      "title": "Summary: Dictionary and Set",
+      "content": "1. **Dictionary (`{k: v}`)**: keeps key-value pairs and finds data fast by key. Using `get()` helps avoid errors\n2. The dictionary loop methods: `keys()`, `values()`, and `items()`\n3. **Set (`{...}`)**: its items have no order and **no repeats**\n4. Do set math with **Union (`|`)**, **Intersection (`&`)**, and **Difference (`-`)**\n5. To make an empty set, use **`set()`** (not `{}`, which is an empty dict)"
+    }
+  ],
+  "questions": [
+    {
+      "order": 1,
+      "quiz_type": "post",
+      "text": "Given the dictionary d = {\"a\": 1, \"b\": 2}, what result do you get from print(d.get(\"c\", 0))?"
+    },
+    {
+      "order": 2,
+      "quiz_type": "post",
+      "text": "Which symbol stands for the Intersection operation (keeping only the shared items) of two sets?"
+    },
+    {
+      "order": 3,
+      "quiz_type": "post",
+      "text": "From this code: s = {1, 2, 2, 3, 3, 3}, what is the value of len(s)?"
+    },
+    {
+      "order": 4,
+      "quiz_type": "post",
+      "text": "Which of these data types **cannot** be used as a dictionary key?"
+    },
+    {
+      "order": 5,
+      "quiz_type": "post",
+      "text": "Given A = {1, 2, 3} and B = {3, 4, 5}, what is the result of A - B?"
+    },
+    {
+      "order": 1,
+      "quiz_type": "pre",
+      "text": "In what form does a dictionary keep its data?",
+      "choices": {
+        "คู่ Key และ Value": "Pairs of a key and a value",
+        "ดัชนีและตัวเลขเรียงลำดับ": "An index and numbers in order",
+        "ตาราง 2 มิติ": "A 2-dimensional table",
+        "ข้อความเดี่ยวเรียงต่อกัน": "Single pieces of text joined one after another"
+      }
+    },
+    {
+      "order": 2,
+      "quiz_type": "pre",
+      "text": "Which method gives you the (key, value) pairs of a dictionary so you can loop over them?"
+    },
+    {
+      "order": 3,
+      "quiz_type": "pre",
+      "text": "What is the most notable feature of a set?",
+      "choices": {
+        "ไม่มีลำดับและไม่มีสมาชิกซ้ำกัน": "It has no order and no repeated items",
+        "เรียงลำดับตามข้อมูลที่ใส่เข้าไปเสมอ": "It always keeps the order you put the data in",
+        "แก้ไขสมาชิกภายหลังไม่ได้เลย": "Its items can never be changed afterwards",
+        "ต้องเก็บข้อมูลประเภทตัวเลขเท่านั้น": "It must keep only numbers"
+      }
+    },
+    {
+      "order": 4,
+      "quiz_type": "pre",
+      "text": "What is the correct way to create an empty set in Python?"
+    },
+    {
+      "order": 5,
+      "quiz_type": "pre",
+      "text": "Which method removes an item from a set without causing an error, even if the item is not in the set?"
+    }
+  ],
+  "dialogues": []
+}

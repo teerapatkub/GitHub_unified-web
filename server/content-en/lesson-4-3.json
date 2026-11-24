@@ -1,0 +1,110 @@
+{
+  "lesson_title_th": "คำสั่งควบคุมลูป (break, continue, pass) และลูปซ้อนลูป",
+  "slides": [
+    {
+      "order": 1,
+      "title": "The Idea of Functions",
+      "content": "A function is a block of code made to do one specific job. You can call it (reuse it) many times without writing the same code again.\n\n**Why functions are useful:**\n1. **Modular**: splits a program into small parts, so it is easier to maintain\n2. **Reusability**: easy to call again, with less repeated code\n3. **Readability**: makes the program easier to read and understand"
+    },
+    {
+      "order": 2,
+      "title": "Defining and Calling a Function (def)",
+      "content": "To create a function in Python, use `def`, followed by the function name and parentheses `()`.\n\n```python\n# define the function\ndef greet():\n    print(\"สวัสดีค่ะ ยินดีต้อนรับสู่บทเรียน Python\")\n\n# call the function\ngreet()\n```"
+    },
+    {
+      "order": 3,
+      "title": "Passing Data In (Parameters and Arguments)",
+      "content": "You can send data into a function through **parameters**.\n\n```python\ndef greet_person(name):\n    print(f\"สวัสดีคุณ {name}!\")\n\n# call it and pass an argument\ngreet_person(\"สมชาย\")  # prints: Hello Somchai!\ngreet_person(\"สมหญิง\")  # prints: Hello Somying!\n```"
+    },
+    {
+      "order": 4,
+      "title": "Returning a Value from a Function (return)",
+      "content": "The `return` statement sends the result of a function back to the place where it was called, and it **stops** the function right away.\n\n```python\ndef add_numbers(a, b):\n    return a + b\n\nresult = add_numbers(5, 10)\nprint(f\"ผลรวม: {result}\")  # prints: Total: 15\n```"
+    },
+    {
+      "order": 5,
+      "title": "Default Values for Parameters (Default Arguments)",
+      "content": "You can give a parameter a default value. If the caller does not pass that argument, the function uses the default instead.\n\n```python\ndef welcome(name, msg=\"ยินดีต้อนรับ\"): \n    print(f\"สวัสดี {name}, {msg}\")\n\nwelcome(\"อลิส\")                  # prints: Hello Alice, welcome\nwelcome(\"บ็อบ\", \"อรุณสวัสดิ์\")  # prints: Hello Bob, good morning\n```"
+    },
+    {
+      "order": 6,
+      "title": "Passing Arguments by Name (Keyword Arguments)",
+      "content": "You can name the parameters when you call a function, so you do not have to pass the arguments in order.\n\n```python\ndef display_info(name, age, city):\n    print(f\"{name} อายุ {age} ปี อาศัยอยู่ที่ {city}\")\n\n# call it with keyword arguments (the order can change)\ndisplay_info(city=\"กรุงเทพ\", name=\"กานต์\", age=25)\n```"
+    },
+    {
+      "order": 7,
+      "title": "Variable Scope (Local vs Global)",
+      "content": "Variables in Python are available in different areas:\n\n- **Local scope**: a variable created inside a function can be used only inside that function\n- **Global scope**: a variable created outside a function can be used anywhere in the program\n\n*To change a global variable inside a function, you must use the `global` statement*"
+    },
+    {
+      "order": 8,
+      "title": "Summary: Functions",
+      "content": "1. Create a function with **`def`**, followed by the function name\n2. Send data in through **parameters** and get a value back with **`return`**\n3. Set **default arguments** to avoid errors when a value is not passed\n4. **Keyword arguments** let you give values directly by parameter name\n5. A **local variable** can be used only inside the function, while a **global variable** can be used in the whole program"
+    }
+  ],
+  "questions": [
+    {
+      "order": 1,
+      "quiz_type": "post",
+      "text": "Given the function def multiply(a, b=2): return a * b, what is the result of calling multiply(5)?"
+    },
+    {
+      "order": 2,
+      "quiz_type": "post",
+      "text": "Which one passes arguments directly by parameter name (keyword arguments)?"
+    },
+    {
+      "order": 3,
+      "quiz_type": "post",
+      "text": "When a return statement runs inside a function, what happens to that function?",
+      "choices": {
+        "หยุดการทำงานของฟังก์ชันและส่งค่ากลับทันที": "It stops the function and sends the value back right away",
+        "ข้ามบรรทัดนั้นแล้วทำงานต่อจนจบฟังก์ชัน": "It skips that line and keeps running to the end of the function",
+        "วนลูปฟังก์ชันใหม่อีกครั้ง": "It runs the function again from the start",
+        "ลบตัวแปรทั้งหมดในฟังก์ชันทิ้ง": "It deletes all the variables in the function"
+      }
+    },
+    {
+      "order": 4,
+      "quiz_type": "post",
+      "text": "If a function has no return statement, which value does it give back by default when you call it?"
+    },
+    {
+      "order": 5,
+      "quiz_type": "post",
+      "text": "From this code: def add(x, y): return x + y, what is the result of print(add(3, 4) * 2)?"
+    },
+    {
+      "order": 1,
+      "quiz_type": "pre",
+      "text": "Which keyword is used to define (create) a function in Python?"
+    },
+    {
+      "order": 2,
+      "quiz_type": "pre",
+      "text": "Which keyword sends a result out of a function to the place where it was called?"
+    },
+    {
+      "order": 3,
+      "quiz_type": "pre",
+      "text": "A variable that is created inside a function and can be used only in that function is called what kind of variable?"
+    },
+    {
+      "order": 4,
+      "quiz_type": "pre",
+      "text": "To change a global variable from inside a function, which keyword must you write before the variable?"
+    },
+    {
+      "order": 5,
+      "quiz_type": "pre",
+      "text": "What is the main benefit of creating functions?",
+      "choices": {
+        "ช่วยให้โค้ดนำกลับมาใช้ซ้ำ (Reuse) ได้ง่ายและเป็นระเบียบ": "It makes code easy to reuse and keeps it tidy",
+        "ช่วยให้โปรแกรมทำงานเร็วขึ้น 10 เท่า": "It makes the program run 10 times faster",
+        "ช่วยแปลงโค้ด Python เป็นภาษา C": "It turns Python code into C",
+        "ช่วยประหยัดพื้นที่หน่วยความจำ RAM ของเครื่อง": "It saves the computer's RAM"
+      }
+    }
+  ],
+  "dialogues": []
+}

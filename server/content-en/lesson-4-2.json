@@ -1,0 +1,121 @@
+{
+  "lesson_title_th": "การทำงานซ้ำด้วย While loop และ For loop (พร้อม range)",
+  "slides": [
+    {
+      "order": 1,
+      "title": "Loops",
+      "content": "Looping lets a program do the same set of steps again and again, for a set number of rounds or until a condition becomes false. It saves you from writing the same code over and over.\n\nPython has 2 main kinds of loops:\n1. **`for` loop**: good when you know how many rounds you need, or when you read through a sequence (list, string, range)\n2. **`while` loop**: good when repeating depends on a condition. It keeps going until the condition becomes False"
+    },
+    {
+      "order": 2,
+      "title": "Using a for Loop and the range Function",
+      "content": "A `for` loop is often used with the `range` function to set a range of numbers.\n\n- `range(stop)`: starts at 0 and goes up to stop-1\n- `range(start, stop)`: starts at start and goes up to stop-1\n- `range(start, stop, step)`: counts up or down by step each time"
+    },
+    {
+      "order": 3,
+      "title": "Example of a for Loop",
+      "content": "# loop through the items in a list\nfruits = [\"apple\", \"banana\", \"cherry\"]\nfor fruit in fruits:\n    print(fruit)\n\n# loop over the numbers 1 to 5\nfor i in range(1, 6):\n    print(f\"รอบที่ {i}\")"
+    },
+    {
+      "order": 4,
+      "title": "Using a while Loop",
+      "content": "A `while` loop checks its condition before each round. While the condition is `True`, it keeps running the block of code.\n\n**Be careful:** you must always update the variable used in the condition. Otherwise you get an **infinite loop** (a loop that never ends)."
+    },
+    {
+      "order": 5,
+      "title": "Example of a while Loop",
+      "content": "count = 1\n\nwhile count <= 5:\n    print(f\"Count: {count}\")\n    count += 1  # update the value so the loop stops when count > 5\n\nprint(\"จบการทำงานลูป\")"
+    },
+    {
+      "order": 6,
+      "title": "Loop Control Statements: break and continue",
+      "content": "These two give you more control over a loop:\n\n- **`break`**: leaves the loop right away, ignoring the remaining rounds\n- **`continue`**: skips the rest of the current round and starts the next round immediately"
+    },
+    {
+      "order": 7,
+      "title": "Example of break and continue",
+      "content": "# break example\nfor num in range(1, 10):\n    if num == 5:\n        break  # stop the loop when num equals 5\n    print(num) # prints 1, 2, 3, 4\n\n# continue example\nfor num in range(1, 6):\n    if num == 3:\n        continue # skip the round where num equals 3\n    print(num) # prints 1, 2, 4, 5"
+    },
+    {
+      "order": 8,
+      "title": "Using else with a Loop",
+      "content": "In Python, a `for` or `while` loop can have an `else` block after it. The `else` block runs when **the loop finishes all its rounds normally** (it does not run if the loop was stopped by `break`)."
+    },
+    {
+      "order": 9,
+      "title": "Summary: Loops",
+      "content": "1. **`for`**: use it when you know the number of rounds, or to read the items in a sequence\n2. **`range(start, stop, step)`**: makes a series of numbers to loop over\n3. **`while`**: repeats until the condition becomes False (watch out for infinite loops)\n4. **`break`**: leaves the loop at once / **`continue`**: skips the current round and goes to the next\n5. **`else` on a loop**: runs after the loop finishes completely without a `break`"
+    }
+  ],
+  "questions": [
+    {
+      "order": 1,
+      "quiz_type": "post",
+      "text": "Which numbers does the command range(1, 10, 2) make?"
+    },
+    {
+      "order": 2,
+      "quiz_type": "post",
+      "text": "What is the output of this code: for i in range(1, 4): print(i, end=\" \")"
+    },
+    {
+      "order": 3,
+      "quiz_type": "post",
+      "text": "What is the output of this code: count = 0; while count < 3: print(count); count += 1",
+      "choices": {
+        "0 แล้วตามด้วย 1 และ 2": "0, then 1 and 2",
+        "1 แล้วตามด้วย 2 และ 3": "1, then 2 and 3",
+        "0 แล้วตามด้วย 1, 2 และ 3": "0, then 1, 2 and 3",
+        "1 แล้วตามด้วย 2": "1, then 2"
+      }
+    },
+    {
+      "order": 4,
+      "quiz_type": "post",
+      "text": "If a loop runs all its rounds normally without being stopped by a break statement, which block runs after it?"
+    },
+    {
+      "order": 5,
+      "quiz_type": "post",
+      "text": "From this code: for x in range(5): if x == 2: break; print(x, end=\" \") which numbers are printed?"
+    },
+    {
+      "order": 1,
+      "quiz_type": "pre",
+      "text": "Which kind of loop is best for reading the values in a list, or any data with a known number of rounds?"
+    },
+    {
+      "order": 2,
+      "quiz_type": "pre",
+      "text": "Which statement skips the rest of the current round and starts the next round immediately?"
+    },
+    {
+      "order": 3,
+      "quiz_type": "pre",
+      "text": "Which numbers does the command range(5) make, from the first to the last?",
+      "choices": {
+        "0 ถึง 4": "0 to 4",
+        "1 ถึง 5": "1 to 5",
+        "0 ถึง 5": "0 to 5",
+        "1 ถึง 4": "1 to 4"
+      }
+    },
+    {
+      "order": 4,
+      "quiz_type": "pre",
+      "text": "If you forget to update the variable used in a while loop's condition, what problem happens?",
+      "choices": {
+        "เกิด Infinite Loop (ลูปวนไม่สิ้นสุด)": "An infinite loop happens (the loop never ends)",
+        "โปรแกรมทำงานข้ามลูปไปทันที": "The program skips the loop right away",
+        "เกิด SyntaxError ก่อนเริ่มรัน": "A SyntaxError happens before the program starts",
+        "โปรแกรมจะหยุดทำงานอัตโนมัติใน 1 วินาที": "The program stops by itself after 1 second"
+      }
+    },
+    {
+      "order": 5,
+      "quiz_type": "pre",
+      "text": "Which statement leaves the loop at once, ignoring the remaining rounds?"
+    }
+  ],
+  "dialogues": []
+}

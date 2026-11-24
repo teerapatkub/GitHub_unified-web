@@ -1,0 +1,132 @@
+{
+  "lesson_title_th": "พื้นฐานการสร้าง เรียกใช้ และประโยชน์ของฟังก์ชัน",
+  "slides": [
+    {
+      "order": 1,
+      "title": "Meet Errors and Exceptions",
+      "content": "In programming, errors fall into 3 main kinds:\n\n1. **Syntax Error**: the grammar is wrong from the start, so the program cannot run at all, for example a forgotten colon `:`\n2. **Runtime Error (Exception)**: the grammar is correct, but something goes wrong while the program is running, for example dividing by zero, using a variable you never created, or turning text that is not a number into a number\n3. **Logic Error**: the program runs normally, but the result is not what you wanted\n\n*Handling exceptions keeps your program from shutting down or crashing halfway*"
+    },
+    {
+      "order": 2,
+      "title": "Common Exception Types in Python",
+      "content": "Common runtime errors:\n\n- **`ZeroDivisionError`**: you tried to divide a number by 0\n- **`ValueError`**: the value you gave a function has the right type but the wrong content (for example `int(\"abc\")`)\n- **`TypeError`**: you mixed data of different types (for example `\"5\" + 10`)\n- **`IndexError`**: you used a list index that does not exist\n- **`KeyError`**: you used a dictionary key that does not exist\n- **`FileNotFoundError`**: you looked for a file that is not at the given path"
+    },
+    {
+      "order": 3,
+      "title": "The Basic try - except Structure",
+      "content": "The `try` statement wraps code that might cause an error. If an exception happens, the program does not crash. It jumps straight to the `except` block instead.\n\n```python\ntry:\n    number = int(input(\"กรุณากรอกตัวเลข: \"))\n    result = 10 / number\n    print(f\"ผลลัพธ์: {result}\")\nexcept:\n    print(\"เกิดข้อผิดพลาดในการคำนวณ!\")\n```"
+    },
+    {
+      "order": 4,
+      "title": "Catching Specific Exceptions",
+      "content": "A bare `except` can hide the real cause, so name the exception type you want to catch. You can have several `except` blocks in the same structure.\n\n```python\ntry:\n    num = int(input(\"ป้อนตัวเลข: \"))\n    res = 100 / num\nexcept ValueError:\n    print(\"ข้อผิดพลาด: คุณต้องกรอกตัวเลขเท่านั้น\")\nexcept ZeroDivisionError:\n    print(\"ข้อผิดพลาด: ห้ามหารด้วยศูนย์\")\n```"
+    },
+    {
+      "order": 5,
+      "title": "Getting the Error Message with as",
+      "content": "You can catch an exception and use `as` to get the system's description of the error, so you can show it.\n\n```python\ntry:\n    file = open(\"data.txt\", \"r\")\n    content = file.read()\nexcept FileNotFoundError as e:\n    print(f\"ระบบแจ้งข้อผิดพลาด: {e}\")\n```"
+    },
+    {
+      "order": 6,
+      "title": "More Parts: else and finally",
+      "content": "The full structure for handling exceptions has these parts:\n\n- **`else`**: runs when **no exception at all** happens in the try block\n- **`finally`**: runs **always**, whether or not an exception happens (often used to close files or database connections)\n\n```python\ntry:\n    x = 10 / 2\nexcept ZeroDivisionError:\n    print(\"Error\")\nelse:\n    print(f\"คำนวณสำเร็จ! ค่าที่ได้คือ {x}\")\nfinally:\n    print(\"จบขั้นตอนการทำงาน (ทำงานเสมอ)\")\n```"
+    },
+    {
+      "order": 7,
+      "title": "Raising an Error with raise",
+      "content": "Sometimes you want to create an error condition yourself, based on the rules of your program. Use `raise` to create an exception.\n\n```python\ndef set_age(age):\n    if age < 0:\n        raise ValueError(\"อายุต้องไม่ติดลบ!\")\n    print(f\"ตั้งค่าอายุเรียบร้อย: {age}\")\n\ntry:\n    set_age(-5)\nexcept ValueError as err:\n    print(err)  # prints: Age must not be negative!\n```"
+    },
+    {
+      "order": 8,
+      "title": "Creating Your Own Exceptions (Custom Exceptions)",
+      "content": "In a large system, you can create your own exception class by inheriting from Python's basic `Exception` class.\n\n```python\nclass InvalidPasswordError(Exception):\n    \"\"\"Exception เมื่อรหัสผ่านไม่ปลอดภัย\"\"\"\n    pass\n\npassword = \"123\"\nif len(password) < 6:\n    raise InvalidPasswordError(\"รหัสผ่านต้องมีความยาวอย่างน้อย 6 ตัวอักษร\")\n```"
+    },
+    {
+      "order": 9,
+      "title": "A Real-World Example (Best Practices)",
+      "content": "This example keeps asking for a number until the user types a valid one, so typing letters cannot crash the program:\n\n```python\nwhile True:\n    try:\n        age = int(input(\"กรุณาป้อนอายุของคุณ: \"))\n        if age <= 0:\n            print(\"อายุต้องมากกว่า 0 ปี\")\n            continue\n        break  # leave the loop when the input is valid\n    except ValueError:\n        print(\"ข้อมูลไม่ถูกต้อง! กรุณากรอกตัวเลขเต็มเท่านั้น\")\n\nprint(f\"ลงทะเบียนอายุ {age} ปี เรียบร้อย\")\n```"
+    },
+    {
+      "order": 10,
+      "title": "Summary: Exception Handling",
+      "content": "1. **`try`**: holds the code that might cause a runtime error\n2. **`except ExceptionType`**: catches and handles the kind of error you name\n3. **`else`**: runs when no error happens in the try block\n4. **`finally`**: always runs, whether or not an error happens (good for cleaning up resources)\n5. **`raise`**: creates an exception yourself, under the conditions you choose"
+    }
+  ],
+  "questions": [
+    {
+      "order": 1,
+      "quiz_type": "post",
+      "text": "In a try-except-else-finally structure, when does the else block run?",
+      "choices": {
+        "ทำงานเฉพาะเมื่อไม่มี Exception ใดๆ เกิดขึ้นในบล็อก try": "It runs only when no exception happens in the try block",
+        "ทำงานเมื่อเกิด Exception ชนิดที่ไม่รู้จัก": "It runs when an unknown kind of exception happens",
+        "ทำงานแทนบล็อก except เสมอ": "It always runs instead of the except block",
+        "ทำงานเฉพาะเมื่อเกิด Exception ขึ้น": "It runs only when an exception happens"
+      }
+    },
+    {
+      "order": 2,
+      "quiz_type": "post",
+      "text": "When you create your own custom exception, which class should your class inherit from?"
+    },
+    {
+      "order": 3,
+      "quiz_type": "post",
+      "text": "If you try to open a file that does not exist, which kind of exception does the system raise?"
+    },
+    {
+      "order": 4,
+      "quiz_type": "post",
+      "text": "Which keyword gets the error object or the error message from the system and keeps it in a variable?"
+    },
+    {
+      "order": 5,
+      "quiz_type": "post",
+      "text": "From this code: try: x = 10 / 0 except ZeroDivisionError: print(\"A\") finally: print(\"B\") what is shown?",
+      "choices": {
+        "A แล้วตามด้วย B ในบรรทัดใหม่": "A, then B on a new line",
+        "พิมพ์เฉพาะ A": "Only A is printed",
+        "พิมพ์เฉพาะ B": "Only B is printed",
+        "ไม่แสดงผลอะไรเลย เกิด Error ล่ม": "Nothing is shown, and the program crashes with an error"
+      }
+    },
+    {
+      "order": 1,
+      "quiz_type": "pre",
+      "text": "Which block in Python holds code that might cause a runtime error?"
+    },
+    {
+      "order": 2,
+      "quiz_type": "pre",
+      "text": "If you try to divide a number by 0 in Python, which kind of exception happens?"
+    },
+    {
+      "order": 3,
+      "quiz_type": "pre",
+      "text": "How does a finally block behave in a try-except structure?",
+      "choices": {
+        "ทำงานเสมอไม่ว่าจะเกิด Exception หรือไม่ก็ตาม": "It always runs, whether or not an exception happens",
+        "ทำงานเฉพาะเมื่อเกิด Exception เท่านั้น": "It runs only when an exception happens",
+        "ทำงานเฉพาะเมื่อไม่มี Exception เกิดขึ้น": "It runs only when no exception happens",
+        "ทำงานก่อนบล็อก try เสมอ": "It always runs before the try block"
+      }
+    },
+    {
+      "order": 4,
+      "quiz_type": "pre",
+      "text": "Which keyword do you use to create or raise an error yourself under a condition you choose?"
+    },
+    {
+      "order": 5,
+      "quiz_type": "pre",
+      "text": "When does a ValueError usually happen?",
+      "choices": {
+        "เมื่อแปลงข้อมูลชนิดหนึ่งไปยังอีกชนิดที่มีค่าไม่ถูกต้อง เช่น int(\"abc\")": "When you convert data to another type but the value is not valid, for example int(\"abc\")",
+        "เมื่อทำการหารด้วยศูนย์": "When you divide by zero",
+        "เมื่อเข้าถึงสมาชิกของ List เกินขนาด": "When you reach past the end of a list",
+        "เมื่อลืมย่อหน้าโค้ด": "When you forget to indent the code"
+      }
+    }
+  ],
+  "dialogues": []
+}
