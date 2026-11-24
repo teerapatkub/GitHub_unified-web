@@ -9,7 +9,7 @@
     {
       "order": 2,
       "title": "Creating a Dictionary and Reaching Its Data",
-      "content": "You reach data in a dictionary by its **key**, not by a number index.\n\n```python\nstudent = {\n    \"name\": \"สมชาย\",\n    \"age\": 18,\n    \"gpa\": 3.50\n}\n\n# reach data with a key\nprint(student[\"name\"])     # prints: Somchai\n\n# using get helps avoid an error when the key is missing\nprint(student.get(\"major\", \"ไม่พบข้อมูล\"))  # prints: Data not found\n```"
+      "content": "You reach data in a dictionary by its **key**, not by a number index.\n\n```python\nstudent = {\n    \"name\": \"สมชาย\",\n    \"age\": 18,\n    \"gpa\": 3.50\n}\n\n# reach data with a key\nprint(student[\"name\"])     # prints \"Somchai\" in Thai\n\n# using get helps avoid an error when the key is missing\nprint(student.get(\"major\", \"ไม่พบข้อมูล\"))  # prints \"Data not found\" in Thai\n```"
     },
     {
       "order": 3,

@@ -14,17 +14,17 @@
     {
       "order": 3,
       "title": "Passing Data In (Parameters and Arguments)",
-      "content": "You can send data into a function through **parameters**.\n\n```python\ndef greet_person(name):\n    print(f\"สวัสดีคุณ {name}!\")\n\n# call it and pass an argument\ngreet_person(\"สมชาย\")  # prints: Hello Somchai!\ngreet_person(\"สมหญิง\")  # prints: Hello Somying!\n```"
+      "content": "You can send data into a function through **parameters**.\n\n```python\ndef greet_person(name):\n    print(f\"สวัสดีคุณ {name}!\")\n\n# call it and pass an argument\ngreet_person(\"สมชาย\")  # prints \"Hello Somchai!\" in Thai\ngreet_person(\"สมหญิง\")  # prints \"Hello Somying!\" in Thai\n```"
     },
     {
       "order": 4,
       "title": "Returning a Value from a Function (return)",
-      "content": "The `return` statement sends the result of a function back to the place where it was called, and it **stops** the function right away.\n\n```python\ndef add_numbers(a, b):\n    return a + b\n\nresult = add_numbers(5, 10)\nprint(f\"ผลรวม: {result}\")  # prints: Total: 15\n```"
+      "content": "The `return` statement sends the result of a function back to the place where it was called, and it **stops** the function right away.\n\n```python\ndef add_numbers(a, b):\n    return a + b\n\nresult = add_numbers(5, 10)\nprint(f\"ผลรวม: {result}\")  # prints \"Total: 15\" in Thai\n```"
     },
     {
       "order": 5,
       "title": "Default Values for Parameters (Default Arguments)",
-      "content": "You can give a parameter a default value. If the caller does not pass that argument, the function uses the default instead.\n\n```python\ndef welcome(name, msg=\"ยินดีต้อนรับ\"): \n    print(f\"สวัสดี {name}, {msg}\")\n\nwelcome(\"อลิส\")                  # prints: Hello Alice, welcome\nwelcome(\"บ็อบ\", \"อรุณสวัสดิ์\")  # prints: Hello Bob, good morning\n```"
+      "content": "You can give a parameter a default value. If the caller does not pass that argument, the function uses the default instead.\n\n```python\ndef welcome(name, msg=\"ยินดีต้อนรับ\"): \n    print(f\"สวัสดี {name}, {msg}\")\n\nwelcome(\"อลิส\")                  # prints \"Hello Alice, welcome\" in Thai\nwelcome(\"บ็อบ\", \"อรุณสวัสดิ์\")  # prints \"Hello Bob, good morning\" in Thai\n```"
     },
     {
       "order": 6,

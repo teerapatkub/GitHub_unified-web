@@ -34,7 +34,7 @@
     {
       "order": 7,
       "title": "Raising an Error with raise",
-      "content": "Sometimes you want to create an error condition yourself, based on the rules of your program. Use `raise` to create an exception.\n\n```python\ndef set_age(age):\n    if age < 0:\n        raise ValueError(\"อายุต้องไม่ติดลบ!\")\n    print(f\"ตั้งค่าอายุเรียบร้อย: {age}\")\n\ntry:\n    set_age(-5)\nexcept ValueError as err:\n    print(err)  # prints: Age must not be negative!\n```"
+      "content": "Sometimes you want to create an error condition yourself, based on the rules of your program. Use `raise` to create an exception.\n\n```python\ndef set_age(age):\n    if age < 0:\n        raise ValueError(\"อายุต้องไม่ติดลบ!\")\n    print(f\"ตั้งค่าอายุเรียบร้อย: {age}\")\n\ntry:\n    set_age(-5)\nexcept ValueError as err:\n    print(err)  # prints \"Age must not be negative!\" in Thai\n```"
     },
     {
       "order": 8,
