@@ -24,7 +24,7 @@
     {
       "order": 5,
       "title": "Controlling the Order with Parentheses",
-      "content": "# Change the order of adding and multiplying with parentheses\nval1 = (10 + 2) * 5\nprint(val1)  # gives 60 (the brackets 10+2=12 are done first)\n\n# Compare with the version without parentheses\nval2 = 10 + 2 * 5\nprint(val2)  # gives 20"
+      "content": "# Change the order of adding and multiplying with parentheses\nval1 = (10 + 2) * 5\nprint(val1)  # gives 60 (the parentheses 10+2=12 are done first)\n\n# Compare with the version without parentheses\nval2 = 10 + 2 * 5\nprint(val2)  # gives 20"
     },
     {
       "order": 6,

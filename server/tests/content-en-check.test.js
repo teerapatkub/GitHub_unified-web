@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const test = require('node:test');
 const { pathToFileURL } = require('node:url');
-const { checkContent, commentFree, parseOnly } = require('../scripts/content-en-check');
+const { checkContent, commentFree, splitComments, parseOnly } = require('../scripts/content-en-check');
 
 const TITLE = 'บทที่หนึ่ง';
 const CODE_TH = 'อธิบายตัวอย่างนี้\nตัวอย่างโค้ด:\nname = "สมชาย"\nprint(len(name))\nผลลัพธ์:\n5';
@@ -135,6 +135,36 @@ test('2 code-slide: the client shows triple-quoted prose lines as # lines; those
   // The Thai docstring text is displayed as "# ..." lines by the client splitter.
   assert.deepEqual(slideCase('"""\nนี่คือ Comment\n"""', '"""\nThis is a comment\n"""'), []);
   assert.equal(commentFree('s = """a\n# b\n"""', { docLines: true }), 's = """a\n"""');
+});
+
+test('splitComments: an escaped quote does not end the string, in strict and docLines mode', () => {
+  const src = 'u = "a\\"#b"  # note';
+  for (const options of [undefined, { docLines: true }]) {
+    const { code, comments } = splitComments(src, options);
+    assert.equal(code, 'u = "a\\"#b"');
+    assert.deepEqual(comments, ['# note']);
+  }
+});
+
+test('splitComments: a # in an f-string is code, in strict and docLines mode', () => {
+  const src = 'print(f"{x} #1")  # count';
+  for (const options of [undefined, { docLines: true }]) {
+    const { code, comments } = splitComments(src, options);
+    assert.equal(code, 'print(f"{x} #1")');
+    assert.deepEqual(comments, ['# count']);
+  }
+});
+
+test('splitComments: a line starting with # inside """...""" is code in strict mode and a comment in docLines mode', () => {
+  const src = 's = """a\n# b\nc"""\nprint(s)';
+  const strict = splitComments(src);
+  assert.equal(strict.code, src);
+  assert.deepEqual(strict.comments, []);
+  const docLines = splitComments(src, { docLines: true });
+  assert.equal(docLines.code, 's = """a\nc"""\nprint(s)');
+  assert.deepEqual(docLines.comments, ['# b']);
+  // Only a # at the start of a line counts: one after text stays inside the string.
+  assert.deepEqual(splitComments('s = """a # b\nc"""', { docLines: true }).comments, []);
 });
 
 test('2 code-slide: a translated trailing comment passes while a changed string fails', () => {

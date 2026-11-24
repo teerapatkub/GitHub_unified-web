@@ -19,7 +19,7 @@
     {
       "order": 4,
       "title": "Valid Names, and Names That Look Fine but Break the Rules (SyntaxError)",
-      "content": "Correct examples:\nmy_score = 100\n_user_id = \"U001\"\ntotal2 = 50\n\nWrong examples (each one raises an error: a name cannot start with a digit, contain a hyphen, or contain an at sign):\n2total = 50       # wrong: starts with a digit\nmy-name = \"Bob\"   # wrong: contains a hyphen (-)\nuser@email = \"a\"  # wrong: contains the @ symbol"
+      "content": "Correct examples:\nmy_score = 100\n_user_id = \"U001\"\ntotal2 = 50\n\nWrong examples (running them raises an error):\n2total = 50       # wrong: starts with a digit\nmy-name = \"Bob\"   # wrong: contains a hyphen (-)\nuser@email = \"a\"  # wrong: contains the @ symbol"
     },
     {
       "order": 5,
