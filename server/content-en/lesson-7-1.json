@@ -85,7 +85,7 @@
       "choices": {
         "ทำให้โค้ดทำงานเร็วขึ้นกว่าการเขียนแบบ Procedural เสมอ": "It always makes the code run faster than procedural programming",
         "ช่วยให้จัดการและดูแลรักษารหัสโปรแกรมง่ายขึ้น (Maintainability)": "It makes the program code easier to manage and maintain",
-        "ส่งเสริมการนำโค้ดกลับมาใช้ใหม่ (Reusability)": "It encourages using code again",
+        "ส่งเสริมการนำโค้ดกลับมาใช้ใหม่ (Reusability)": "It encourages reusing code",
         "ปกป้องและควบคุมการเข้าถึงข้อมูลอย่างเป็นระบบ (Data Security)": "It protects data and controls access to it in an organized way"
       }
     },
