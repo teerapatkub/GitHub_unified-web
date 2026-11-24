@@ -119,9 +119,12 @@ async function fillLesson(db, file) {
     const english = text(line.text);
     if (!Number.isInteger(order) || !english) continue;
     const params = [english, order, line.branch_key || 'default', line.phase || 'pre_submit', title];
-    let exercise = '';
+    // A story line (`story: true`) has no exercise behind it; any other line
+    // belongs to one. The two kinds can share (exercise_order, order, branch,
+    // phase) with different Thai text, so the kind is part of the key.
+    let exercise = line.story === true ? 'AND exercise_id IS NULL' : 'AND exercise_id IS NOT NULL';
     if (line.exercise_order != null) {
-      exercise = 'AND exercise_order = ?';
+      exercise += ' AND exercise_order = ?';
       params.push(String(line.exercise_order));
     }
     await db.query(

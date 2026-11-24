@@ -13,6 +13,7 @@ const { PROMOTION_STAGES, publicExam } = require('../promotionExamRoutes');
 const { enSelect } = require('../contentEnColumns');
 
 const FIXTURES = path.join(__dirname, 'fixtures', 'content-en');
+const STORY_FIXTURES = path.join(__dirname, 'fixtures', 'content-en-story');
 const NO_FILES = path.join(__dirname, 'fixtures', 'content-en-none');
 const LESSON_1 = 'ทำความรู้จักและโครงสร้างการเขียนโปรแกรมภาษาไพธอน';
 const SYNTHETIC = 'บทสังเคราะห์สำหรับการทดสอบ';
@@ -136,6 +137,36 @@ test('English content: columns, loader and API', { timeout: 600_000 }, async (t)
     const served = mini.body.subtopics.flatMap((s) => s.dialogue_choices).find((c) => c.choice_id === 95001);
     assert.equal(served.choice_text_en, 'Fixture choice one');
     assert.equal(served.choice_text, 'ตัวเลือกหนึ่ง');
+  });
+
+  await t.test('a story line and an exercise line with the same key each get their own English', async () => {
+    const lineOf = (isStory) => one(
+      `SELECT dialogue_id, dialogue_text, dialogue_text_en FROM mini_game_dialogues
+        WHERE lesson_id = 2 AND exercise_order = '1' AND dialogue_order = 0 AND branch_key = 'default'
+          AND dialogue_phase = 'pre_submit' AND exercise_id IS ${isStory ? '' : 'NOT '}NULL`);
+    const story = await lineOf(true);
+    const exercise = await lineOf(false);
+    assert.notEqual(story.dialogue_text, exercise.dialogue_text, 'seed has two different Thai lines under one key');
+    assert.equal(story.dialogue_text_en, null);
+    assert.equal(exercise.dialogue_text_en, null);
+    await pool.query("INSERT INTO mini_game_choices (choice_id, dialogue_id, choice_text, choice_order) VALUES (95011, $1, 'ต่อไป', 1), (95012, $2, 'ต่อไป', 1)", [story.dialogue_id, exercise.dialogue_id]);
+
+    await migrateContentEn(db, STORY_FIXTURES);
+    assert.equal((await lineOf(true)).dialogue_text_en, 'Story line one zero');
+    assert.equal((await lineOf(false)).dialogue_text_en, 'Exercise line one zero');
+    // Thai untouched, and a second run with other English overwrites nothing.
+    assert.equal((await lineOf(true)).dialogue_text, story.dialogue_text);
+    assert.equal((await lineOf(false)).dialogue_text, exercise.dialogue_text);
+    await migrateContentEn(db, path.join(STORY_FIXTURES, 'second'));
+    assert.equal((await lineOf(true)).dialogue_text_en, 'Story line one zero');
+    assert.equal((await lineOf(false)).dialogue_text_en, 'Exercise line one zero');
+  });
+
+  await t.test('branch buttons follow the story / exercise kind of their dialogue', async () => {
+    // 95011 hangs off the story line, 95012 off the exercise line.
+    await migrateContentEn(db, path.join(STORY_FIXTURES, 'buttons'));
+    const rows = (await pool.query('SELECT choice_id, choice_text_en FROM mini_game_choices WHERE choice_id IN (95011, 95012) ORDER BY choice_id')).rows;
+    assert.deepEqual(rows.map((r) => r.choice_text_en), ['Story button', 'Exercise button']);
   });
 
   await t.test('api returns _en fields and the Thai ones unchanged', async () => {

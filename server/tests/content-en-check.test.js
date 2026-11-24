@@ -22,7 +22,7 @@ const rows = () => ({
     { lesson_id: 1, quiz_type: 'pre', order: 2, text: 'พิมพ์ข้อความ', type: 'fill', correct_answer: 'ราคารวม: 200 บาท', choices: [] },
   ],
   dialogues: [
-    { lesson_id: 1, exercise_order: '1A', order: 0, branch_key: 'default', phase: 'pre_submit', text: 'สวัสดีครับ', buttons: [{ order: 1, text: 'ต่อไป' }] },
+    { lesson_id: 1, story: true, exercise_order: '1A', order: 0, branch_key: 'default', phase: 'pre_submit', text: 'สวัสดีครับ', buttons: [{ order: 1, text: 'ต่อไป' }] },
   ],
   placement: [{ text: 'คำถามวัดระดับ', choices: ['ตัวเลือกหนึ่ง', '{}'] }],
   survey: [{ key: 'goal', title: 'เป้าหมาย', description: null, options: [{ key: 'web', text: 'เว็บ', description: null }] }],
@@ -45,7 +45,7 @@ const goodFiles = () => [
         { order: 2, quiz_type: 'pre', text: 'Type exactly ราคารวม: 200 บาท to continue' },
       ],
       dialogues: [
-        { exercise_order: '1A', order: 0, text: 'Hello', choices: [{ order: 1, text: 'Next' }] },
+        { story: true, exercise_order: '1A', order: 0, text: 'Hello', choices: [{ order: 1, text: 'Next' }] },
       ],
     },
   },
@@ -75,7 +75,7 @@ test('1 coverage: a seeded Thai row without English', () => {
   const problems = run(goodFiles().slice(1));
   assert.deepEqual(checks(problems), ['coverage']);
   const text = problems.map((p) => `${p.file} ${p.where}`).join('\n');
-  for (const part of ['lesson-1-1.json lesson 1 slide 1', 'lesson 1 question pre|1', 'lesson 1 dialogue 1A|0']) assert.match(text, new RegExp(part));
+  for (const part of ['lesson-1-1.json lesson 1 slide 1', 'lesson 1 question pre|1', 'lesson 1 dialogue story\|1A\|0']) assert.match(text, new RegExp(part));
   // Code-only choices ("3", "{}") need nothing.
   assert.doesNotMatch(text, /"3"|"\{\}"/);
   // Each part of the other files is covered too.
@@ -179,6 +179,19 @@ test('7 unknown-key: entries that match no seeded row', () => {
   assert.ok(run(renamed).some((p) => p.check === 'unknown-key' && p.file === 'lesson-1.json'));
   // Broken JSON is reported, not thrown.
   assert.ok(run([{ name: 'survey.json', json: null, error: 'Unexpected token' }]).some((p) => /not valid JSON/.test(p.message)));
+});
+
+test('a story line and an exercise line may share a key; the story flag tells them apart', () => {
+  const both = rows();
+  both.dialogues.push({ lesson_id: 1, story: false, exercise_order: '1A', order: 0, branch_key: 'default', phase: 'pre_submit', text: 'โจทย์ข้อหนึ่ง', buttons: [] });
+  const entry = (j) => j.dialogues.push({ exercise_order: '1A', order: 0, text: 'Exercise line' });
+  // Without the exercise entry the exercise row has no English.
+  assert.ok(run(goodFiles(), { rows: both }).some((p) => p.check === 'coverage' && /dialogue exercise\|1A/.test(p.where)));
+  // With it, both are covered and nothing is ambiguous.
+  assert.deepEqual(run(withLesson(entry), { rows: both }), []);
+  // A story entry written without "story": true matches no story row's kind.
+  const wrong = withLesson((j) => { delete j.dialogues[0].story; });
+  assert.ok(run(wrong).some((p) => p.check === 'unknown-key'));
 });
 
 test('rows that share one key are fine when identical, a problem when they differ', () => {

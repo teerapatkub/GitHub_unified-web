@@ -97,10 +97,11 @@ async function loadRows(pool) {
     buttonsOf.get(id).push({ order: num(b.choice_order), text: b.choice_text });
   }
   const dialogues = (await q(
-    `SELECT dialogue_id, lesson_id, exercise_order, dialogue_order, branch_key, dialogue_phase, dialogue_text
+    `SELECT dialogue_id, lesson_id, exercise_id, exercise_order, dialogue_order, branch_key, dialogue_phase, dialogue_text
        FROM mini_game_dialogues ORDER BY lesson_id, exercise_order, dialogue_order, dialogue_id`,
   )).map((d) => ({
     lesson_id: num(d.lesson_id),
+    story: d.exercise_id == null,
     exercise_order: d.exercise_order == null ? '' : String(d.exercise_order),
     order: num(d.dialogue_order),
     branch_key: d.branch_key || 'default',
@@ -318,22 +319,22 @@ function checkContent({ rows, files, splitCodeSlide, only = null }) {
     }
 
     // mini-game dialogues
-    const keyOf = (d) => [d.exercise_order, d.order, d.branch_key || 'default', d.phase || 'pre_submit'].join('|');
+    const keyOf = (d) => [d.story ? 'story' : 'exercise', d.exercise_order, d.order, d.branch_key || 'default', d.phase || 'pre_submit'].join('|');
     const dialogueRows = new Map();
     for (const d of rows.dialogues.filter((r) => r.lesson_id === lesson.lesson_id)) {
       const key = keyOf(d);
       const known = dialogueRows.get(key);
       if (!known) dialogueRows.set(key, d);
-      else if (known.text !== d.text) add(fileName, 'unknown-key', here(`dialogue ${key}`), 'two different dialogue lines share this key; one entry cannot translate both');
+      else if (known.text !== d.text) add(fileName, 'unknown-key', here(`dialogue ${key}`), 'two different dialogue lines of the same kind share this key; one entry cannot translate both');
     }
     const seenDialogue = new Set();
     const dialogueEntries = new Map();
     for (const entry of json?.dialogues || []) {
-      const key = keyOf({ exercise_order: entry.exercise_order == null ? '' : String(entry.exercise_order), order: Number(entry.order), branch_key: entry.branch_key, phase: entry.phase });
+      const key = keyOf({ story: entry.story === true, exercise_order: entry.exercise_order == null ? '' : String(entry.exercise_order), order: Number(entry.order), branch_key: entry.branch_key, phase: entry.phase });
       if (entry.exercise_order == null) add(fileName, 'unknown-key', here(`dialogue ${key}`), 'exercise_order is missing; the loader would write this line into every exercise');
       if (!isNew(seenDialogue, key)) add(fileName, 'unknown-key', here(`dialogue ${key}`), 'dialogue appears twice in the file');
       dialogueEntries.set(key, entry);
-      if (!dialogueRows.has(key)) add(fileName, 'unknown-key', here(`dialogue ${key}`), 'no dialogue with this exercise_order, order, branch_key and phase');
+      if (!dialogueRows.has(key)) add(fileName, 'unknown-key', here(`dialogue ${key}`), 'no dialogue with this story flag, exercise_order, order, branch_key and phase (a story line needs "story": true, an exercise line must not have it)');
     }
     for (const [key, row] of dialogueRows) {
       const entry = dialogueEntries.get(key);

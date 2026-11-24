@@ -1,0 +1,7 @@
+{
+  "lesson_title_th": "ไวยากรณ์พื้นฐาน และคำสั่งแสดงผล print()",
+  "dialogues": [
+    { "story": true, "exercise_order": "1", "order": 0, "text": "Story line one zero" },
+    { "exercise_order": "1", "order": 0, "text": "Exercise line one zero" }
+  ]
+}

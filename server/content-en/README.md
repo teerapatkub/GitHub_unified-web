@@ -47,6 +47,7 @@ One file per lesson, named by the lesson's position: `lesson-1-1.json` is chapte
   ],
   "dialogues": [
     {
+      "story": true,
       "exercise_order": "START",
       "order": 0,
       "branch_key": "default",
@@ -65,7 +66,15 @@ One file per lesson, named by the lesson's position: `lesson-1-1.json` is chapte
 | question | that lesson + `lesson_quizzes.quiz_type` (`pre` or `post`) + `quiz_questions.question_order` = `order` |
 | choice | that question + the exact Thai `choice_text` (the key of `choices`) |
 | dialogue choice (button) | that dialogue (same key) + `mini_game_choices.choice_order` = `order` |
-| dialogue | that lesson + `exercise_order` + `order` (`dialogue_order`) + `branch_key` + `phase` (`dialogue_phase`) |
+| dialogue | that lesson + story or exercise (`story: true` = `exercise_id IS NULL`; without it = `exercise_id IS NOT NULL`) + `exercise_order` + `order` (`dialogue_order`) + `branch_key` + `phase` (`dialogue_phase`) |
+
+`story` says which kind of line it is. A **story line** (Lumi and the other NPCs
+narrating the lesson, no exercise behind it, `exercise_id IS NULL`) needs
+`"story": true`. An **exercise line** (the task text of a mini-game exercise,
+`exercise_id IS NOT NULL`) must leave it out. The two kinds can share the same
+`exercise_order`, `order`, branch and phase with different Thai text (lesson 2
+does), so the flag is part of the key. Branch buttons (`choices`) hang off a
+dialogue and follow the same flag. The serial id is never used.
 
 `exercise_order` is the dialogue's own `mini_game_dialogues.exercise_order`
 (`"START"`, `"1A"`, `"2"`, `"end"`, ...). It is needed because `dialogue_order`
