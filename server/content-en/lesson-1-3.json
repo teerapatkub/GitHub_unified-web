@@ -141,21 +141,21 @@
       "order": 1,
       "branch_key": "default",
       "phase": "pre_submit",
-      "text": "Read 1 name, then show a greeting in the format \\\"สวัสดี <ชื่อ>\\\" (the last part is the name you read)"
+      "text": "Read 1 name, then show a greeting in the format \\\"สวัสดี <ชื่อ>\\\" (it means \"Hello <name>\"; the last part is the name you read)"
     },
     {
       "exercise_order": "2",
       "order": 0,
       "branch_key": "default",
       "phase": "pre_submit",
-      "text": "Exercise 2: Mini 2: Get a favorite. Read the Hint, then complete the code to pass."
+      "text": "Exercise 2: Mini 2: Ask for a favorite. Read the Hint, then complete the code to pass."
     },
     {
       "exercise_order": "2",
       "order": 1,
       "branch_key": "default",
       "phase": "pre_submit",
-      "text": "Read 1 food name, then show \\\"ฉันชอบ <อาหาร>\\\" (the last part is the food you read)"
+      "text": "Read 1 food name, then show \\\"ฉันชอบ <อาหาร>\\\" (it means \"I like <food>\"; the last part is the food you read)"
     },
     {
       "exercise_order": "3",
@@ -169,7 +169,7 @@
       "order": 1,
       "branch_key": "default",
       "phase": "pre_submit",
-      "text": "Read 1 number, then show \\\"เลขที่เลือกคือ <ตัวเลข>\\\" (the last part is the number you read)"
+      "text": "Read 1 number, then show \\\"เลขที่เลือกคือ <ตัวเลข>\\\" (it means \"The number chosen is <number>\"; the last part is the number you read)"
     }
   ]
 }

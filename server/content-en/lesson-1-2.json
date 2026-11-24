@@ -4,7 +4,7 @@
     {
       "order": 1,
       "title": "Python Syntax Basics",
-      "content": "Syntax (Syntax) is the set of rules for writing code so that the computer can understand it.\n\nKey things to remember about Python:\n1. You do not need to put a ; (Semicolon) at the end of a line, like in C/Java\n2. Uppercase and lowercase letters are different (Case-sensitive)\n3. Use indentation (Indentation) to group code into blocks"
+      "content": "Syntax is the set of rules for writing code so that the computer can understand it.\n\nKey things to remember about Python:\n1. You do not need to put a ; (Semicolon) at the end of a line, like in C/Java\n2. Uppercase and lowercase letters are different (Case-sensitive)\n3. Use indentation to group code into blocks"
     },
     {
       "order": 2,
@@ -144,14 +144,14 @@
       "order": 1,
       "branch_key": "default",
       "phase": "pre_submit",
-      "text": "Show the message \"เริ่มภารกิจ\""
+      "text": "Show the message \"เริ่มภารกิจ\" (it means \"Start the mission\")"
     },
     {
       "exercise_order": "1",
       "order": 1,
       "branch_key": "default",
       "phase": "pre_submit",
-      "text": "Add 1 comment line, then show the message \\\"อ่านโค้ดง่ายขึ้น\\\""
+      "text": "Add 1 comment line, then show the message \\\"อ่านโค้ดง่ายขึ้น\\\" (it means \"The code is easier to read\")"
     },
     {
       "story": true,
@@ -189,7 +189,7 @@
       "order": 1,
       "branch_key": "default",
       "phase": "pre_submit",
-      "text": "Use # to comment out the line print(\\\"debug\\\"), so that the program shows only \\\"พร้อมส่งงาน\\\""
+      "text": "Use # to comment out the line print(\\\"debug\\\"), so that the program shows only \\\"พร้อมส่งงาน\\\" (it means \"Ready to hand in\")"
     },
     {
       "story": true,
@@ -220,14 +220,14 @@
       "order": 1,
       "branch_key": "default",
       "phase": "pre_submit",
-      "text": "Show the message \"ผ่านมินิเกมแล้ว\""
+      "text": "Show the message \"ผ่านมินิเกมแล้ว\" (it means \"Passed the mini-game\")"
     },
     {
       "exercise_order": "3",
       "order": 1,
       "branch_key": "default",
       "phase": "pre_submit",
-      "text": "Write a short comment that describes the steps, then show the message \\\"โค้ดนี้มีคำอธิบาย\\\""
+      "text": "Write a short comment that describes the steps, then show the message \\\"โค้ดนี้มีคำอธิบาย\\\" (it means \"This code has an explanation\")"
     },
     {
       "story": true,

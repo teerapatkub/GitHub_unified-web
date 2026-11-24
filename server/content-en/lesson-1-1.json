@@ -4,7 +4,7 @@
     {
       "order": 1,
       "title": "Getting to Know Python",
-      "content": "Python is a high-level programming language (High-level Language), created by Guido van Rossum in 1991.\n\nIts strengths are that it is easy to read and easy to write, and its syntax is close to English. That makes it a great fit for anyone who is just starting to learn programming!"
+      "content": "Python is a high-level programming language, created by Guido van Rossum in 1991.\n\nIts strengths are that it is easy to read and easy to write, and its syntax is close to English. That makes it a great fit for anyone who is just starting to learn programming!"
     },
     {
       "order": 2,
@@ -29,7 +29,7 @@
     {
       "order": 6,
       "title": "Indentation: The Most Important Rule!",
-      "content": "Python is different from other languages: it **uses indentation (Indentation)** to group code into blocks (Code Blocks) instead of curly braces {}.\n\n- The standard is to use 4 spaces (Spaces), or press Tab\n- If the indentation is wrong, the program raises an IndentationError right away"
+      "content": "Python is different from other languages: it **uses indentation** to group code into code blocks instead of curly braces {}.\n\n- The standard is to use 4 spaces (Spaces), or press Tab\n- If the indentation is wrong, the program raises an IndentationError right away"
     },
     {
       "order": 7,
@@ -49,7 +49,7 @@
     {
       "order": 10,
       "title": "Summary: The Structure of a Python Program",
-      "content": "1. You do not need a ; (Semicolon) at the end of a line\n2. Uppercase and lowercase letters are different (Case-sensitive)\n3. Indentation (Indentation) matters\n4. Use # to write a note that explains your code"
+      "content": "1. You do not need a ; (Semicolon) at the end of a line\n2. Uppercase and lowercase letters are different (Case-sensitive)\n3. Indentation matters\n4. Use # to write a note that explains your code"
     }
   ],
   "questions": [
