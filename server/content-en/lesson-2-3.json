@@ -1,0 +1,120 @@
+{
+  "lesson_title_th": "ชนิดข้อมูลเชิงประกอบ (List, Tuple, Dictionary, Set)",
+  "slides": [
+    {
+      "order": 1,
+      "title": "Compound Data Types",
+      "content": "Besides the basic data types, Python has data structures that store several values together in one variable:\n\n1. **List**: ordered data that you can change [ ]\n2. **Tuple**: ordered data that you cannot change ( )\n3. **Dictionary**: data stored as Key-Value pairs { }\n4. **Set**: data with no duplicates and no order { }"
+    },
+    {
+      "order": 2,
+      "title": "List: Ordered Data You Can Change (Mutable)",
+      "content": "A list is the most flexible data structure. It can hold data of different types in the same list.\n\n- Create it with square brackets `[ ]`\n- Reach the data by index (starting at 0)\n- You can add, remove and change the data inside at any time"
+    },
+    {
+      "order": 3,
+      "title": "Using a List and Its Methods",
+      "content": "fruits = [\"apple\", \"banana\", \"cherry\"]\n\n# Adding data\nfruits.append(\"orange\")     # เพิ่มต่อท้าย\nfruits.insert(1, \"mango\")    # แทรกที่ตำแหน่ง index 1\n\n# Changing data\nfruits[0] = \"avocado\"\n\n# Removing data\nfruits.remove(\"banana\")     # ลบตามค่า\npopped = fruits.pop()        # ดึงตัวสุดท้ายออก\n\nprint(fruits)"
+    },
+    {
+      "order": 4,
+      "title": "Tuple: Ordered Data You Cannot Change (Immutable)",
+      "content": "A tuple works like a list, but once it is created you **cannot change, add or remove its data (immutable)**.\n\n- Create it with round brackets `( )`\n- Reach the data by index, just like a list\n- It runs faster than a list and is safe from accidental changes"
+    },
+    {
+      "order": 5,
+      "title": "Creating and Using a Tuple",
+      "content": "# Creating a tuple\npoint = (10, 20)\ncolors = (\"red\", \"green\", \"blue\")\n\n# Reaching the data\nprint(point[0])   # 10\nprint(colors[1])  # green\n\n# Tuple unpacking\nx, y = point\nprint(f\"X: {x}, Y: {y}\")\n\n# point[0] = 5  # running this line raises a TypeError"
+    },
+    {
+      "order": 6,
+      "title": "Dictionary: Key-Value Data",
+      "content": "A dictionary stores data as pairs of **Key: Value**. It is a good fit for data with a clear structure.\n\n- Create it with curly braces `{ }`\n- Look up data by its key (a key must be unique)\n- You can change a value, add a key or remove a key"
+    },
+    {
+      "order": 7,
+      "title": "Creating and Using a Dictionary",
+      "content": "student = {\n    \"name\": \"Somchai\",\n    \"age\": 20,\n    \"gpa\": 3.50\n}\n\n# Reaching the data\nprint(student[\"name\"])      # Somchai\nprint(student.get(\"age\"))   # 20\n\n# Adding or changing data\nstudent[\"gpa\"] = 3.75        # แก้ไขค่าเดิม\nstudent[\"major\"] = \"CS\"      # เพิ่ม key ใหม่\n\nprint(student)"
+    },
+    {
+      "order": 8,
+      "title": "Set: Data With No Duplicates (Unique Values)",
+      "content": "A set stores a group of values with no duplicates, and it is **unordered**.\n\n- Create it with curly braces `{ }` or the `set()` function\n- If you add a duplicate value, Python removes the extra copies for you automatically\n- You cannot reach an item by index"
+    },
+    {
+      "order": 9,
+      "title": "Using a Set and Set Operations",
+      "content": "numbers = {1, 2, 2, 3, 4, 4, 5}\nprint(numbers)  # ผลลัพธ์: {1, 2, 3, 4, 5}\n\n# Set operations\na = {1, 2, 3}\nb = {3, 4, 5}\n\nprint(\"Union (|)       :\", a | b)  # {1, 2, 3, 4, 5}\nprint(\"Intersection (&):\", a & b)  # {3}\nprint(\"Difference (-)  :\", a - b)  # {1, 2}"
+    },
+    {
+      "order": 10,
+      "title": "Summary: Compound Data Types",
+      "content": "1. **List `[ ]`**: ordered, can be changed (mutable)\n2. **Tuple `( )`**: ordered, cannot be changed (immutable)\n3. **Dictionary `{k:v}`**: stores Key-Value pairs, look up data by key\n4. **Set `{ }`**: no duplicates and no order; duplicates are removed"
+    }
+  ],
+  "questions": [
+    {
+      "order": 1,
+      "quiz_type": "post",
+      "text": "Which method adds data to the end of a list?"
+    },
+    {
+      "order": 2,
+      "quiz_type": "post",
+      "text": "How do you get the value of the key \"name\" from a dictionary?"
+    },
+    {
+      "order": 3,
+      "quiz_type": "post",
+      "text": "If s = {1, 2, 2, 3, 3, 3}, what is the length of s (`len(s)`)?"
+    },
+    {
+      "order": 4,
+      "quiz_type": "post",
+      "text": "Which operator finds the items that two sets have in common (the intersection)?"
+    },
+    {
+      "order": 5,
+      "quiz_type": "post",
+      "text": "Which of these actions on a tuple raises a TypeError?"
+    },
+    {
+      "order": 1,
+      "quiz_type": "pre",
+      "text": "Which data structure in Python stores data as Key-Value pairs?"
+    },
+    {
+      "order": 2,
+      "quiz_type": "pre",
+      "text": "Which kind of brackets is used to create a list in Python?"
+    },
+    {
+      "order": 3,
+      "quiz_type": "pre",
+      "text": "What is the main feature of a set?",
+      "choices": {
+        "ไม่เก็บข้อมูลที่ซ้ำกัน และไม่มีลำดับแน่นอน": "It does not keep duplicates, and it has no fixed order",
+        "เก็บข้อมูลเรียงตามลำดับ Index เสมอ": "It always keeps items in index order",
+        "ต้องระบุ Key และ Value คู่กันเสมอ": "It always needs a key and a value together",
+        "แก้ไขข้อมูลภายในไม่ได้หลังสร้างขึ้นมา": "You cannot change its data after it is created"
+      }
+    },
+    {
+      "order": 4,
+      "quiz_type": "pre",
+      "text": "Which statement describes the difference between a list and a tuple correctly?",
+      "choices": {
+        "List สามารถแก้ไขข้อมูลได้ แต่ Tuple แก้ไขข้อมูลไม่ได้": "You can change the data in a list, but you cannot change the data in a tuple",
+        "Tuple สามารถแก้ไขข้อมูลได้ แต่ List แก้ไขข้อมูลไม่ได้": "You can change the data in a tuple, but you cannot change the data in a list",
+        "List เก็บได้เฉพาะตัวเลข ส่วน Tuple เก็บได้เฉพาะข้อความ": "A list can only hold numbers, and a tuple can only hold text",
+        "ไม่มีความแตกต่างกัน สามารถใช้แทนกันได้ทุกกรณี": "There is no difference; you can use them in place of each other in every case"
+      }
+    },
+    {
+      "order": 5,
+      "quiz_type": "pre",
+      "text": "If nums = [10, 20, 30] and you run print(nums[1]), what is the output?"
+    }
+  ],
+  "dialogues": []
+}

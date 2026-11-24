@@ -1,0 +1,120 @@
+{
+  "lesson_title_th": "หลักการตั้งชื่อตัวแปร การใช้งานตัวแปร และคำสงวน",
+  "slides": [
+    {
+      "order": 1,
+      "title": "What Is a Variable in Python?",
+      "content": "A variable is a \"name tag\" that points to the place in the computer's memory (RAM) where data is stored.\n\n- It lets us refer to the data and use it again or change it later\n- You do not need to declare the data type in advance (Dynamic Typing). Python handles it for you automatically"
+    },
+    {
+      "order": 2,
+      "title": "Creating a Variable and Giving It a Value",
+      "content": "We use the equals sign ( = ) to assign a value to a variable.\n\nFormat:\nvariable_name = the data you want to store\n\n```python\nage = 25\nname = \"Alice\"\nprice = 99.50\nis_online = True\n```"
+    },
+    {
+      "order": 3,
+      "title": "The 5 Golden Rules for Naming Variables",
+      "content": "1. A name must start with a **letter (a-z, A-Z)** or an **underscore ( _ )** only\n2. **A name must not start with a digit** (for example, 1name is wrong)\n3. A name can contain only letters, digits and _ (no special symbols such as @, $, %, -)\n4. **Case-sensitive**: uppercase and lowercase letters are different (age != Age)\n5. **You cannot use reserved words**"
+    },
+    {
+      "order": 4,
+      "title": "Valid Names, and Names That Look Fine but Break the Rules (SyntaxError)",
+      "content": "Correct examples:\nmy_score = 100\n_user_id = \"U001\"\ntotal2 = 50\n\nWrong examples (each one raises an error: a name cannot start with a digit, contain a hyphen, or contain an at sign):\n2total = 50       # ผิด: ขึ้นต้นด้วยตัวเลข\nmy-name = \"Bob\"   # ผิด: ใช้เครื่องหมายยัติภังค์ (-)\nuser@email = \"a\"  # ผิด: มีสัญลักษณ์ @"
+    },
+    {
+      "order": 5,
+      "title": "Reserved Words in Python",
+      "content": "A reserved word is a word that Python keeps for its own commands. You must never use one as a variable name!\n\nCommon reserved words:\n`if`, `else`, `elif`, `for`, `while`, `break`, `continue`, `def`, `return`, `import`, `from`, `class`, `try`, `except`, `True`, `False`, `None`, `in`, `is`, `and`, `or`, `not`"
+    },
+    {
+      "order": 6,
+      "title": "Standard Naming Styles",
+      "content": "To make code easy to read and familiar to programmers everywhere, these naming styles are popular:\n\n1. **snake_case** (the most popular in Python): lowercase letters separated by _, for example `user_first_name`\n2. **camelCase**: the first word is lowercase and each next word starts with an uppercase letter, for example `userFirstName`\n3. **PascalCase**: every word starts with an uppercase letter (used for class names), for example `UserProfile`\n4. **UPPER_CASE**: all uppercase letters (used for constants), for example `PI = 3.14`"
+    },
+    {
+      "order": 7,
+      "title": "Assigning Several Variables on One Line",
+      "content": "Python lets us assign several variables at the same time, quickly and easily.\n\nExample code:\n# Assign several variables at the same time\nx, y, z = 10, 20, 30\n\n# Assign one value to several variables\na = b = c = 0\n\nprint(f\"x={x}, y={y}, z={z}\")\nprint(f\"a={a}, b={b}, c={c}\")"
+    },
+    {
+      "order": 8,
+      "title": "Swapping the Values of Two Variables",
+      "content": "In other languages, swapping the values of two variables needs a temporary variable (temp), but in Python you can do it in one line!\n\nExample code:\na = 5\nb = 10\n\n# Swap the values of a and b\na, b = b, a\n\nprint(f\"a = {a}, b = {b}\")  # ผลลัพธ์: a = 10, b = 5"
+    },
+    {
+      "order": 9,
+      "title": "Checking the Data Type and the Memory Location",
+      "content": "We can check the data type of a variable with `type()` and see its memory location with `id()`.\n\n```python\nx = 100\nname = \"Python\"\n\nprint(type(x))     # <class 'int'>\nprint(type(name))  # <class 'str'>\nprint(id(x))       # แสดง Address ในหน่วยความจำ\n```"
+    },
+    {
+      "order": 10,
+      "title": "Summary: Using Variables",
+      "content": "1. A variable stores data, and its value can change at any time\n2. Choose names that explain their meaning, and use `snake_case` most of the time\n3. Do not start a name with a digit, do not use special symbols, and do not use a reserved word\n4. Use `type()` when you want to check the data type of a variable"
+    }
+  ],
+  "questions": [
+    {
+      "order": 1,
+      "quiz_type": "post",
+      "text": "Which of these is a reserved word in Python that you cannot use as a variable name?"
+    },
+    {
+      "order": 2,
+      "quiz_type": "post",
+      "text": "What is the naming style `user_first_name` called?"
+    },
+    {
+      "order": 3,
+      "quiz_type": "post",
+      "text": "How do you swap the values of the variables a and b on one line in Python?"
+    },
+    {
+      "order": 4,
+      "quiz_type": "post",
+      "text": "Which Python function shows the memory address of a variable?"
+    },
+    {
+      "order": 5,
+      "quiz_type": "post",
+      "text": "If you run x, y = 10, 20, what is the value of y?"
+    },
+    {
+      "order": 1,
+      "quiz_type": "pre",
+      "text": "What is the main job of a variable in Python?",
+      "choices": {
+        "เป็นป้ายชื่อสำหรับอ้างอิงตำแหน่งจัดเก็บข้อมูลในหน่วยความจำ": "It is a name tag that refers to the place in memory where data is stored",
+        "ใช้สำหรับคำนวณทางคณิตศาสตร์เท่านั้น": "It is used only for math calculations",
+        "ใช้แสดงผลข้อความออกทางหน้าจอ": "It is used to show text on the screen",
+        "ใช้สำหรับแปลงไฟล์โค้ดเป็นภาษาเครื่อง": "It is used to turn a code file into machine language"
+      }
+    },
+    {
+      "order": 2,
+      "quiz_type": "pre",
+      "text": "Which symbol is used to assign a value to a variable?"
+    },
+    {
+      "order": 3,
+      "quiz_type": "pre",
+      "text": "Which of these is a variable name that breaks the rules of Python?"
+    },
+    {
+      "order": 4,
+      "quiz_type": "pre",
+      "text": "Which command checks the data type of a variable?"
+    },
+    {
+      "order": 5,
+      "quiz_type": "pre",
+      "text": "What does Case-sensitive mean when naming variables?",
+      "choices": {
+        "ตัวอักษรพิมพ์เล็กและพิมพ์ใหญ่ถือเป็นตัวแปรคนละตัวกัน": "Uppercase and lowercase letters make different variables",
+        "ตั้งชื่อได้เฉพาะตัวอักษรพิมพ์ใหญ่เท่านั้น": "You can only use uppercase letters in names",
+        "ระบบจะแปลงตัวอักษรเป็นพิมพ์เล็กให้อัตโนมัติ": "The system turns every letter into lowercase automatically",
+        "ห้ามใช้ตัวอักษรพิมพ์เล็กในการตั้งชื่อ": "You cannot use lowercase letters in names"
+      }
+    }
+  ],
+  "dialogues": []
+}

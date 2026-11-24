@@ -1,0 +1,57 @@
+{
+  "lesson_title_th": "ชนิดข้อมูลพื้นฐาน (Numbers & Strings)",
+  "slides": [
+    {
+      "order": 1,
+      "title": "Basic Data Types in Python",
+      "content": "In Python, all data is stored as an object. There are 2 main groups of basic data types:\n\n1. **Numbers**: numeric data that you can calculate with\n2. **Strings**: text data, a sequence of characters"
+    },
+    {
+      "order": 2,
+      "title": "Numeric Types",
+      "content": "Python divides numbers into 3 main types:\n\n1. **Integer (`int`)**: whole numbers, for example `10`, `-5`, `0`\n2. **Float (`float`)**: decimal numbers, for example `3.14`, `-0.05`, `2.0`\n3. **Complex (`complex`)**: complex numbers, which have an imaginary part written with `j`, for example `2 + 3j`"
+    },
+    {
+      "order": 3,
+      "title": "Arithmetic Operators",
+      "content": "The basic arithmetic operators in Python:\n\n- `+` add, `-` subtract, `*` multiply\n- `/` divide (the result is always a float)\n- `//` divide and keep the whole-number part (Floor Division)\n- `%` divide and keep the remainder (Modulus)\n- `**` raise to a power (Exponentiation)"
+    },
+    {
+      "order": 4,
+      "title": "A Math Calculation Example",
+      "content": "x = 10\ny = 3\n\nprint(\"การหารปกติ (/)   :\", x / y)   # 3.3333333333333335\nprint(\"หารเอาส่วน (//)  :\", x // y)  # 3\nprint(\"หารเอาเศษ (%)    :\", x % y)   # 1\nprint(\"ยกกำลัง (**)     :\", x ** y)  # 1000"
+    },
+    {
+      "order": 5,
+      "title": "Text Data: Strings (str)",
+      "content": "A string is a sequence of characters wrapped in single quotes ('') or double quotes (\"\").\n\n- You cannot change a single character inside a string (it is immutable)\n- You can find the length of a string with the `len()` function"
+    },
+    {
+      "order": 6,
+      "title": "Reaching Characters with Indexing",
+      "content": "Each character in a string has a position, called an index, and the first position is 0.\n- Counting from the front: start at `0` and go up to `len-1`\n- Counting from the back: start at `-1`, `-2`, ...\n\n```python\ntext = \"PYTHON\"\nprint(text[0])   # P\nprint(text[-1])  # N\n```"
+    },
+    {
+      "order": 7,
+      "title": "Slicing a String",
+      "content": "We can cut out part of a string with the form `string[start:stop:step]`\n(The position `stop` is not included in the result.)\n\n```python\ntext = \"Python Programming\"\nprint(text[0:6])   # Python (ตำแหน่ง 0 ถึง 5)\nprint(text[7:])    # Programming (ตั้งแต่ตำแหน่ง 7 จนจบ)\nprint(text[:6])    # Python (ตั้งแต่เริ่มต้น ถึง 5)\n```"
+    },
+    {
+      "order": 8,
+      "title": "Working with Strings (+ and *)",
+      "content": "We can use the `+` and `*` operators with strings:\n\n- `+` joins pieces of text together (Concatenation)\n- `*` repeats the text a number of times\n\n```python\nfirst = \"Hello\"\nsecond = \"World\"\nprint(first + \" \" + second)  # Hello World\nprint(\"Hi! \" * 3)              # Hi! Hi! Hi! \n```"
+    },
+    {
+      "order": 9,
+      "title": "Common String Methods",
+      "content": "Python has many built-in methods for working with strings:\n\ntext = \"  python programming  \"\nprint(text.upper())       # แปลงเป็นตัวพิมพ์ใหญ่ทั้งหมด\nprint(text.strip())       # ลบช่องว่างหัว-ท้าย\nprint(text.replace(\"python\", \"Java\")) # แทนที่ข้อความ\nprint(text.find(\"gram\"))  # หาตำแหน่งคำ (คืนค่า Index)"
+    },
+    {
+      "order": 10,
+      "title": "Summary: Numbers and Strings",
+      "content": "1. `int` is a whole number, `float` is a decimal number, `complex` is a complex number\n2. `/` always gives a float, `//` drops the remainder, `%` gives the remainder\n3. A string is accessed by index starting from 0, and you can cut it with slicing `[start:stop]`\n4. You cannot change a string one character at a time (immutable)"
+    }
+  ],
+  "questions": [],
+  "dialogues": []
+}

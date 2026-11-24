@@ -1,0 +1,107 @@
+{
+  "lesson_title_th": "ตัวดำเนินการคำนวณ เปรียบเทียบ กำหนดค่า และตรรกศาสตร์",
+  "slides": [
+    {
+      "order": 1,
+      "title": "Getting to Know Operators",
+      "content": "Operators are symbols that tell the program to process or calculate values between variables or pieces of data (called operands).\n\nGroups of operators in Python:\n1. Arithmetic Operators (math)\n2. Comparison Operators (comparing)\n3. Assignment Operators (assigning values)\n4. Logical Operators (logic)"
+    },
+    {
+      "order": 2,
+      "title": "1. Arithmetic Operators",
+      "content": "Used to calculate with numbers:\n\n- `+` add, `-` subtract, `*` multiply\n- `/` divide (the result is always a float)\n- `//` divide and keep the whole-number part (Floor Division)\n- `%` divide and keep the remainder (Modulus)\n- `**` raise to a power (Exponentiation)"
+    },
+    {
+      "order": 3,
+      "title": "Using Arithmetic Operators",
+      "content": "a = 15\nb = 4\n\nprint(\"การหารปกติ (/)   :\", a / b)   # 3.75\nprint(\"หารเอาส่วน (//)  :\", a // b)  # 3\nprint(\"หารเอาเศษ (%)    :\", a % b)   # 3\nprint(\"ยกกำลัง (**)     :\", b ** 3)  # 64 (4*4*4)"
+    },
+    {
+      "order": 4,
+      "title": "2. Comparison Operators",
+      "content": "Used to compare 2 values. The result is always a Boolean (`True` or `False`).\n\n- `==` equal to, `!=` not equal to\n- `>` greater than, `<` less than\n- `>=` greater than or equal to, `<=` less than or equal to"
+    },
+    {
+      "order": 5,
+      "title": "Using Comparison Operators"
+    },
+    {
+      "order": 6,
+      "title": "3. Assignment Operators",
+      "content": "Used to set or change the value in a variable in a shorter way (Compound Assignment).\n\n- `=` normal assignment (`x = 5`)\n- `+=` add, then assign (`x += 3` means the same as `x = x + 3`)\n- `-=` subtract, then assign\n- `*=` multiply, then assign\n- `/=` divide, then assign"
+    },
+    {
+      "order": 7,
+      "title": "Using Assignment Operators",
+      "content": "score = 100\nscore += 50   # score = 100 + 50 -> 150\nscore -= 20   # score = 150 - 20 -> 130\nscore *= 2    # score = 130 * 2  -> 260\n\nprint(\"Score สุดท้าย:\", score)  # 260"
+    },
+    {
+      "order": 8,
+      "title": "4. Logical Operators",
+      "content": "Used to combine logical conditions. The result is `True` or `False`.\n\n- `and`: is True when **every condition** is True\n- `or`: is True when **at least one condition** is True\n- `not`: flips the truth value (True becomes False, False becomes True)"
+    },
+    {
+      "order": 9,
+      "title": "Logical Operators and Short-circuit Evaluation",
+      "content": "age = 20\nhas_license = True\n\n# Combining conditions with and, or\ncan_drive = (age >= 18) and has_license\nis_child_or_elder = (age < 12) or (age >= 60)\n\nprint(\"ขับรถได้หรือไม่ :\", can_drive)          # True\nprint(\"เป็นเด็กหรือคนแก่:\", is_child_or_elder) # False\nprint(\"ตรงข้าม can_drive :\", not can_drive)    # False"
+    },
+    {
+      "order": 10,
+      "title": "Summary: The Basic Operators",
+      "content": "1. **Arithmetic**: `/` gives a float, `//` drops the remainder, `%` gives the remainder\n2. **Comparison**: comparing always gives `True` or `False`\n3. **Assignment**: `+=` and `-=` make the code shorter\n4. **Logical**: `and` needs everything to be True, `or` needs only one True, `not` flips the value"
+    }
+  ],
+  "questions": [
+    {
+      "order": 1,
+      "quiz_type": "post",
+      "text": "Which logical operator returns True when at least one of the conditions is True?"
+    },
+    {
+      "order": 2,
+      "quiz_type": "post",
+      "text": "Which option matches the result of the expression (True and False) or not False?"
+    },
+    {
+      "order": 3,
+      "quiz_type": "post",
+      "text": "What does the command print(2 ** 3) show?"
+    },
+    {
+      "order": 4,
+      "quiz_type": "post",
+      "text": "If x = 10 and then you run x *= 2, what does x become?"
+    },
+    {
+      "order": 5,
+      "quiz_type": "post",
+      "text": "What is the result of the expression 5 != 5?"
+    },
+    {
+      "order": 1,
+      "quiz_type": "pre",
+      "text": "Which operator finds the remainder (Modulus) in Python?"
+    },
+    {
+      "order": 2,
+      "quiz_type": "pre",
+      "text": "Which symbol checks whether two values are equal in Python?"
+    },
+    {
+      "order": 3,
+      "quiz_type": "pre",
+      "text": "What data type does a comparison with Comparison Operators always give?"
+    },
+    {
+      "order": 4,
+      "quiz_type": "pre",
+      "text": "Which statement means the same as x += 5?"
+    },
+    {
+      "order": 5,
+      "quiz_type": "pre",
+      "text": "What does the command print(10 // 3) show?"
+    }
+  ],
+  "dialogues": []
+}
