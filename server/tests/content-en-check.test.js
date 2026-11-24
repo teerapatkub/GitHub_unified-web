@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const test = require('node:test');
 const { pathToFileURL } = require('node:url');
-const { checkContent, parseOnly } = require('../scripts/content-en-check');
+const { checkContent, commentFree, parseOnly } = require('../scripts/content-en-check');
 
 const TITLE = 'บทที่หนึ่ง';
 const CODE_TH = 'อธิบายตัวอย่างนี้\nตัวอย่างโค้ด:\nname = "สมชาย"\nprint(len(name))\nผลลัพธ์:\n5';
@@ -101,6 +101,51 @@ test('2 code-slide: translated # comment lines are allowed', () => {
   rowsWithComments.slides[0].content = 'อธิบาย\nตัวอย่างโค้ด:\n# พิมพ์ชื่อ\nprint("a")';
   const files = withLesson((j) => { j.slides[0].content = 'Explain this example.\nExample code:\n# print the name\nprint("a")'; });
   assert.deepEqual(run(files, { rows: rowsWithComments }), []);
+});
+
+const slideCase = (th, en) => {
+  const r = rows();
+  r.slides[0].content = `อธิบายตัวอย่างนี้\nตัวอย่างโค้ด:\n${th}`;
+  return run(withLesson((j) => { j.slides[0].content = `Here is the example.\nExample code:\n${en}`; }), { rows: r });
+};
+
+test('2 code-slide: a translated trailing comment is allowed', () => {
+  assert.deepEqual(slideCase('x = 5  # เก็บอายุ\nprint(x)', 'x = 5  # store the age\nprint(x)'), []);
+  // The comment may disappear or be added; the code is what counts.
+  assert.deepEqual(slideCase('x = 5  # เก็บอายุ', 'x = 5'), []);
+});
+
+test('2 code-slide: a # inside a string is code, not a comment', () => {
+  assert.equal(commentFree('print("#1")  # แรก'), 'print("#1")');
+  assert.equal(commentFree('print(\'a#b\', "it\'s #")  # x'), 'print(\'a#b\', "it\'s #")');
+  assert.equal(commentFree('s = f"{x}#"\n# whole line\ny = 1'), 's = f"{x}#"\ny = 1');
+  // Changing the string literal still fails.
+  const problems = slideCase('print("#1")  # แรก', 'print("#2")  # first');
+  assert.deepEqual(checks(problems), ['code-slide']);
+});
+
+test('2 code-slide: a # inside a triple-quoted string is code', () => {
+  const src = 's = """line one\n# not a comment\nend"""  # หมายเหตุ\nprint(s)';
+  assert.equal(commentFree(src), 's = """line one\n# not a comment\nend"""\nprint(s)');
+  assert.equal(commentFree("t = '''a # b'''"), "t = '''a # b'''");
+  assert.equal(commentFree('u = "a\\"#b"  # c'), 'u = "a\\"#b"');
+});
+
+test('2 code-slide: the client shows triple-quoted prose lines as # lines; those may be translated', () => {
+  // The Thai docstring text is displayed as "# ..." lines by the client splitter.
+  assert.deepEqual(slideCase('"""\nนี่คือ Comment\n"""', '"""\nThis is a comment\n"""'), []);
+  assert.equal(commentFree('s = """a\n# b\n"""', { docLines: true }), 's = """a\n"""');
+});
+
+test('2 code-slide: a translated trailing comment passes while a changed string fails', () => {
+  assert.deepEqual(slideCase('print("สวัสดี")  # ทักทาย', 'print("สวัสดี")  # greet'), []);
+  const problems = slideCase('print("สวัสดี")  # ทักทาย', 'print("Hello")  # greet');
+  assert.deepEqual(checks(problems), ['code-slide']);
+});
+
+test('4 stray-thai: Thai left in a trailing comment is stray', () => {
+  const problems = slideCase('x = 5  # เก็บอายุ', 'x = 5  # เก็บอายุ');
+  assert.deepEqual(checks(problems), ['stray-thai']);
 });
 
 test('3 fill-answer: the Thai answer must appear in the English question', () => {

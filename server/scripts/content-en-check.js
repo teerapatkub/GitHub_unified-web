@@ -179,8 +179,48 @@ function strayThaiLine(text, required = [], source = '') {
   return withoutAllowed(rest, source).split('\n').find((line) => THAI.test(line)) ?? null;
 }
 
-const commentFree = (code) => String(code)
-  .split('\n').filter((line) => !/^\s*#/.test(line)).join('\n').replace(/^\n+|\n+$/g, '');
+// Walks Python source and separates code from `#` comments. A `#` starts a
+// comment only outside a string literal, so print("#1") keeps its `#`. Tracks
+// ', ", ''' and """ (prefixes such as f/r/b only precede the quote, so they need
+// no special case) and backslash escapes. Returns { code, comments }: code is
+// the source with every comment removed (and the whitespace before a trailing
+// one; a whole-line comment drops its line); comments is the text of each.
+// `docLines` is for the client's split output, which shows each prose line of a
+// triple-quoted block as a `# ` line: those lines count as whole-line comments.
+function splitComments(source, { docLines = false } = {}) {
+  const src = String(source);
+  let out = '';
+  const comments = [];
+  let quote = null; // the delimiter of the string we are inside, or null
+  for (let i = 0; i < src.length; i++) {
+    const ch = src[i];
+    const docLine = docLines && quote && quote.length === 3 && ch === '#' && /(^|\n)[ \t]*$/.test(out);
+    if (quote && !docLine) {
+      out += ch;
+      if (ch === '\\' && i + 1 < src.length) { out += src[++i]; continue; }
+      if (src.startsWith(quote, i)) { out += quote.slice(1); i += quote.length - 1; quote = null; continue; }
+      if (ch === '\n' && quote.length === 1) quote = null; // unterminated one-line string
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = src.startsWith(ch.repeat(3), i) ? ch.repeat(3) : ch;
+      out += quote;
+      i += quote.length - 1;
+    } else if (ch === '#') {
+      let end = src.indexOf('\n', i);
+      if (end === -1) end = src.length;
+      comments.push(src.slice(i, end));
+      out = out.replace(/[ \t]+$/, '');
+      if ((out === '' || out.endsWith('\n')) && src[end] === '\n') end += 1; // whole-line comment: drop the line
+      i = end - 1;
+    } else {
+      out += ch;
+    }
+  }
+  return { code: out, comments };
+}
+
+const commentFree = (code, options) => splitComments(code, options).code.replace(/^\n+|\n+$/g, '');
 
 const PROSE_LINE = /^[A-Z][a-z]+\s+\S+(\s+\S+)+/;
 
@@ -475,7 +515,7 @@ function checkCodeSlide({ fileName, where, th, en, splitCodeSlide, add }) {
   const shape = (s) => [s.intro, s.code, s.output].map((part) => (String(part).trim() ? 1 : 0)).join('/');
 
   // 4: Thai may sit in code lines and in the output; everywhere else it is stray.
-  const prose = [b.intro, ...String(b.code).split('\n').filter((line) => /^\s*#/.test(line))].join('\n');
+  const prose = [b.intro, ...splitComments(b.code, { docLines: true }).comments].join('\n');
   const stray = strayThaiLine(prose, [], th);
   if (stray) add(fileName, 'stray-thai', where, `Thai in English text: ${stray.trim().slice(0, 80)}`);
 
@@ -484,8 +524,8 @@ function checkCodeSlide({ fileName, where, th, en, splitCodeSlide, add }) {
     add(fileName, 'structure', where, `the client splits the Thai slide as intro/code/output = ${shape(a)} but the English as ${shape(b)}; English prose is probably read as code (see "Slide text" in the README)`);
     return;
   }
-  const codeA = commentFree(a.code);
-  const codeB = commentFree(b.code);
+  const codeA = commentFree(a.code, { docLines: true });
+  const codeB = commentFree(b.code, { docLines: true });
   if (codeA !== codeB) {
     const thaiLines = new Set(codeA.split('\n'));
     const extra = codeB.split('\n').filter((line) => !thaiLines.has(line));
@@ -606,7 +646,7 @@ async function main(argv) {
   return report(result, expectedFiles(rows, only), { all: args.all });
 }
 
-module.exports = { checkContent, loadRows, loadSeededRows, readFiles, parseOnly, expectedFiles, report, LESSON_FILE, FIXED_FILES, needsEnglish };
+module.exports = { checkContent, commentFree, splitComments, loadRows, loadSeededRows, readFiles, parseOnly, expectedFiles, report, LESSON_FILE, FIXED_FILES, needsEnglish };
 
 if (require.main === module) {
   main(process.argv.slice(2)).then(
