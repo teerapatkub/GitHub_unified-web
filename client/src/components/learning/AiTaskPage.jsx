@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
 import { AlertTriangle } from 'lucide-react';
 import CodingWorkspace from './CodingWorkspace';
@@ -8,6 +8,7 @@ import { getWebTutorial } from '../../data/webTutorials';
 import { API_BASE } from '../../config/api.js';
 import SkeletonLoading from '../ui/Skeleton.jsx';
 import { useTranslation } from 'react-i18next';
+import { nextTaskView } from '../../utils/aiTaskView.js';
 
 // The table holds translation keys; t() runs when the page renders.
 const MODE_COPY = {
@@ -37,9 +38,16 @@ export default function AiTaskPage({ mode = 'exercise', user, onUserRefresh }) {
   const { t, i18n } = useTranslation();
   // The task is worded in one language, and the server keeps one per language:
   // the cache and the load follow the UI language, a different-language task
-  // being a different record (the code typed for a task id is untouched).
+  // being a different record. A bank problem has a twin in the other language
+  // (same problemId): the workspace keeps the learner's code, chat and terminal
+  // across the switch (see aiTaskView.js). A model-generated task has no
+  // problemId, so its other-language task is a new problem and starts clean.
   const lang = String(i18n.resolvedLanguage || '').startsWith('en') ? 'en' : 'th';
-  const [task, setTask] = useState(null);
+  const [view, setView] = useState(null);
+  const task = view?.task ?? null;
+  const shownForRef = useRef(null);
+  shownForRef.current = task ? `${user?.user_id}:${mode}` : null;
+  const setTask = useCallback((nextTask) => setView((prev) => nextTaskView(prev, nextTask, lang)), [lang]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [rerolling, setRerolling] = useState(false);
@@ -97,7 +105,7 @@ export default function AiTaskPage({ mode = 'exercise', user, onUserRefresh }) {
         setLoading(false);
       }
     }
-  }, [mode, persistTask, userId]);
+  }, [mode, persistTask, setTask, userId]);
 
   useEffect(() => {
     if (!userId) return;
@@ -118,8 +126,11 @@ export default function AiTaskPage({ mode = 'exercise', user, onUserRefresh }) {
       return;
     }
 
-    fetchTask({ silent: false, forceNew: alwaysGenerateOnEnter });
-  }, [alwaysGenerateOnEnter, cacheKey, fetchTask, userId]);
+    // A language switch while a task is on screen loads the twin without the
+    // loading screen, which would unmount the workspace and lose the learner's work.
+    const sameSlot = shownForRef.current === `${userId}:${mode}`;
+    fetchTask({ silent: sameSlot, forceNew: alwaysGenerateOnEnter });
+  }, [alwaysGenerateOnEnter, cacheKey, fetchTask, setTask, userId]);
 
   const handleReroll = useCallback(async () => {
     if (!userId || !task || rerolling) return;
@@ -140,7 +151,7 @@ export default function AiTaskPage({ mode = 'exercise', user, onUserRefresh }) {
     } finally {
       setRerolling(false);
     }
-  }, [mode, persistTask, rerolling, task, userId]);
+  }, [mode, persistTask, rerolling, setTask, task, userId]);
 
   const handleSubmitTask = useCallback(async ({ taskId, code }) => {
     // The server runs this code against the task's test cases and decides
@@ -249,6 +260,7 @@ export default function AiTaskPage({ mode = 'exercise', user, onUserRefresh }) {
     <CodingWorkspace
       user={user}
       taskId={task.taskId}
+      resetKey={view.resetKey}
       sectionLabel={modeCopy.sectionLabel ? t(modeCopy.sectionLabel) : task.sectionLabel}
       title={task.title}
       accent={task.accent}

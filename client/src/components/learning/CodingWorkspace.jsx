@@ -31,6 +31,7 @@ import InlineCodeText from '../ui/InlineCodeText.jsx';
 
 export default function CodingWorkspace({
   taskId,
+  resetKey,
   sectionLabel,
   title,
   accent = 'blue',
@@ -94,14 +95,20 @@ export default function CodingWorkspace({
   // switching language does not wipe the learner's code.
   const starterRef = useRef(starterMessage);
   starterRef.current = starterMessage;
+  // `resetKey` names the problem being worked on: the other-language twin of a
+  // task has a different taskId but the same key, so a switch keeps the work.
+  // Without one, any change of task or starter code resets, as it always did.
+  const resetToken = resetKey ?? `${taskId}\u0000${initialCode}`;
+  const initialCodeRef = useRef(initialCode);
+  initialCodeRef.current = initialCode;
   useEffect(() => {
-    setCode(initialCode);
+    setCode(initialCodeRef.current);
     setTerminalLines([]);
     setIsSuccess(false);
     setHasPassedTests(false);
     setChatHistory([{ role: 'ai', text: starterRef.current }]);
     stopLumi();
-  }, [initialCode, taskId, stopLumi]);
+  }, [resetToken, stopLumi]);
 
   // While the chat is still only the greeting, it follows a language switch.
   useEffect(() => {
