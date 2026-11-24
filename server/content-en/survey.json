@@ -1,0 +1,46 @@
+{
+  "questions": [
+    {
+      "question_key": "goal",
+      "title": "What do you want to use Python for?",
+      "description": "Pick your main goal. We'll use it to suggest lessons that fit you.",
+      "options": [
+        { "option_key": "web", "option_text": "Build websites", "option_description": "Create web apps" },
+        { "option_key": "data", "option_text": "Analyze data", "option_description": "Data science and analysis" },
+        { "option_key": "game", "option_text": "Make games", "option_description": "Write games and interactive things" },
+        { "option_key": "automate", "option_text": "Write helper scripts", "option_description": "Automate repetitive tasks" },
+        { "option_key": "general", "option_text": "Not sure yet", "option_description": "I'd like to try things out first" }
+      ]
+    },
+    {
+      "question_key": "style",
+      "title": "How do you learn best?",
+      "description": "We'll order the lessons to suit the way you like to learn.",
+      "options": [
+        { "option_key": "doing", "option_text": "Jump straight into coding", "option_description": "Learn by practicing" },
+        { "option_key": "reading", "option_text": "Read the explanation first", "option_description": "Understand the idea, then try it" },
+        { "option_key": "example", "option_text": "See an example, then follow along", "option_description": "Learn from sample code, step by step" }
+      ]
+    },
+    {
+      "question_key": "time",
+      "title": "About how much time do you plan to study each week?",
+      "description": "There are no wrong answers. This helps you set a goal you can keep.",
+      "options": [
+        { "option_key": "light", "option_text": "Up to 1 hour", "option_description": "Slow and steady" },
+        { "option_key": "medium", "option_text": "1–3 hours", "option_description": "A few times a week" },
+        { "option_key": "serious", "option_text": "More than 3 hours", "option_description": "Serious about learning" }
+      ]
+    },
+    {
+      "question_key": "experience",
+      "title": "Have you written code before?",
+      "description": "If you have, we'll give you a short placement test so you can skip what you already know.",
+      "options": [
+        { "option_key": "none", "option_text": "Never", "option_description": "Start from the first chapter" },
+        { "option_key": "some", "option_text": "A little, in another language", "option_description": "Take the placement test to skip the basics" },
+        { "option_key": "python", "option_text": "I already know Python", "option_description": "Take the placement test to start at a higher chapter" }
+      ]
+    }
+  ]
+}

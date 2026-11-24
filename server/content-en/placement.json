@@ -1,0 +1,41 @@
+{
+  "questions": [
+    { "question_text_th": "ผลลัพธ์ของ len([1, 2, 3]) คืออะไร?", "text": "What is the result of len([1, 2, 3])?" },
+    { "question_text_th": "คำสั่งใดใช้สร้าง Dictionary ว่าง?", "text": "Which one creates an empty Dictionary?" },
+    { "question_text_th": "ผลลัพธ์ของ \"Hello\"[1] คืออะไร?", "text": "What is the result of \"Hello\"[1]?" },
+    { "question_text_th": "คำสั่ง for i in range(3) จะวนลูปกี่รอบ?", "text": "How many times does for i in range(3) loop?" },
+    { "question_text_th": "ผลลัพธ์ของ type(3.14) คืออะไร?", "text": "What is the result of type(3.14)?" },
+    {
+      "question_text_th": "try-except ใช้ทำอะไร?",
+      "text": "What is try-except used for?",
+      "choices": {
+        "จัดการ Error": "Handling errors",
+        "วนลูป": "Looping",
+        "สร้างตัวแปร": "Creating a variable",
+        "นำเข้าไฟล์": "Importing a file"
+      }
+    },
+    { "question_text_th": "ฟังก์ชัน def greet(): return \"Hi\" เรียกใช้อย่างไร?", "text": "The function def greet(): return \"Hi\" has been defined. How do you call it?" },
+    {
+      "question_text_th": "list.append(x) ทำอะไร?",
+      "text": "What does list.append(x) do?",
+      "choices": {
+        "เพิ่ม x ต่อท้าย list": "Adds x to the end of the list",
+        "ลบ x ออกจาก list": "Removes x from the list",
+        "แทนที่ค่าใน list": "Replaces a value in the list",
+        "สร้าง list ใหม่": "Creates a new list"
+      }
+    },
+    { "question_text_th": "ผลลัพธ์ของ 10 // 3 คืออะไร?", "text": "What is the result of 10 // 3?" },
+    {
+      "question_text_th": "คำสั่ง import ใช้ทำอะไร?",
+      "text": "What is import used for?",
+      "choices": {
+        "นำเข้าโมดูล": "Bringing in a module",
+        "สร้างฟังก์ชัน": "Creating a function",
+        "ลบไฟล์": "Deleting a file",
+        "แสดงผล": "Showing output"
+      }
+    }
+  ]
+}
