@@ -3976,7 +3976,11 @@ const calculateCompetitiveCreatorBonus = (challenge, solverUserId) => {
     return Math.max(10, Math.round(reward * 0.15));
 };
 
-const createCompetitiveMailbox = async ({ userId, title, content, coins = 0 }) => {
+// A system mail is written in both languages at once: title/content stay the
+// Thai the client's mail text matching reads, title_en/content_en carry the
+// English, and the client picks by the language it is showing. Mail an
+// administrator writes has no English columns and is shown as written.
+const createCompetitiveMailbox = async ({ userId, title, content, titleEn = null, contentEn = null, coins = 0 }) => {
     if (!userId) return;
     const [existing] = await db.execute(
         'SELECT mail_id FROM user_mailbox WHERE user_id = ? AND title = ? AND content = ? LIMIT 1',
@@ -3985,12 +3989,15 @@ const createCompetitiveMailbox = async ({ userId, title, content, coins = 0 }) =
     if (existing.length > 0) return;
 
     await db.execute(`
-        INSERT INTO user_mailbox (user_id, title, content, attachment_coins, is_read, is_claimed)
-        VALUES (?, ?, ?, ?, 0, 0)
-    `, [userId, title, content, Math.max(0, Math.round(Number(coins || 0)))]);
+        INSERT INTO user_mailbox (user_id, title, content, title_en, content_en, attachment_coins, is_read, is_claimed)
+        VALUES (?, ?, ?, ?, ?, ?, 0, 0)
+    `, [userId, title, content, titleEn, contentEn, Math.max(0, Math.round(Number(coins || 0)))]);
 };
 
-const sendCompetitiveResultMail = async ({ challenge, userId, scored, testResult, timedOut }) => {
+// `lang` is the language of scored.feedback (it is written once, in the
+// language of the request that was scored), so the advice line goes only into
+// the matching side of the mail.
+const sendCompetitiveResultMail = async ({ challenge, userId, scored, testResult, timedOut, lang = 'th' }) => {
     const rewardCoins = timedOut ? 0 : calculateCompetitiveSolverReward(challenge, scored);
     const passed = Number(testResult?.passed || scored?.passedCases || 0);
     const total = Number(testResult?.total || scored?.totalCases || 0);
@@ -4005,11 +4012,27 @@ const sendCompetitiveResultMail = async ({ challenge, userId, scored, testResult
         : !approved
             ? `ตรวจโค้ดโจทย์ "${challenge.title}" แล้ว คะแนนรวม ${scored.score}/100 ผ่าน test cases ${passed}/${total} ยังไม่ผ่านเกณฑ์รับรางวัล (ต้องผ่าน test cases ครบ) จึงได้รับ 0 เหรียญ\n\nคำแนะนำ: ${scored.feedback}`
         : `คุณส่งโจทย์ "${challenge.title}" แล้ว คะแนนรวม ${scored.score}/100 ผ่าน test cases ${passed}/${total} ได้รับรางวัล ${rewardCoins} เหรียญ`;
+    const titleEn = timedOut
+        ? `Challenge not completed: ${challenge.title}`
+        : !approved
+            ? `Not yet eligible for the reward: ${challenge.title}`
+        : `Challenge completed: ${challenge.title}`;
+    const contentEn = timedOut
+        ? `You did not finish the challenge "${challenge.title}" in time, so you got a score of 0 and 0 coins.`
+        : !approved
+            ? `Your code for "${challenge.title}" was checked: total score ${scored.score}/100, test cases passed ${passed}/${total}. It is not yet eligible for the reward (all test cases must pass), so you received 0 coins.${lang === 'en' && scored.feedback ? `\n\nAdvice: ${scored.feedback}` : ''}`
+        : `You submitted the challenge "${challenge.title}": total score ${scored.score}/100, test cases passed ${passed}/${total}. You received ${rewardCoins} coins.`;
+    // The Thai text above holds the advice only when it was written in Thai.
+    const contentTh = !timedOut && !approved && lang === 'en'
+        ? content.replace(/\n\nคำแนะนำ: [\s\S]*$/, '')
+        : content;
 
     await createCompetitiveMailbox({
         userId,
         title,
-        content,
+        content: contentTh,
+        titleEn,
+        contentEn,
         coins: rewardCoins,
     });
 
@@ -4031,6 +4054,8 @@ const sendCompetitiveCreatorBonusMail = async ({ challenge, solverUserId, scored
         userId: creatorId,
         title: `มีคนทำโจทย์ของคุณแล้ว: ${challenge.title}`,
         content: `ผู้เล่น #${solverUserId} ส่งคำตอบโจทย์ "${challenge.title}" ของคุณแล้ว คะแนนที่ได้คือ ${scored.score}/100 คุณได้รับโบนัสผู้สร้างโจทย์ ${bonusCoins} เหรียญ`,
+        titleEn: `Someone solved your challenge: ${challenge.title}`,
+        contentEn: `Player #${solverUserId} submitted an answer to your challenge "${challenge.title}" and scored ${scored.score}/100. You received a creator bonus of ${bonusCoins} coins.`,
         coins: bonusCoins,
     });
 
@@ -4942,6 +4967,7 @@ app.post('/api/competitive/challenges/:id/submit', async (req, res) => {
             scored,
             testResult,
             timedOut,
+            lang: requestLang(req),
         });
 
         if (!timedOut && scored.breakdown?.aiApproved !== false) {
@@ -5025,10 +5051,15 @@ app.post('/api/competitive/challenges/:id/force-summary', async (req, res) => {
             else if (rank <= 10) coins = 15;
 
             await db.execute(`
-                INSERT INTO user_mailbox (user_id, title, content, attachment_coins, is_read, is_claimed)
-                VALUES (?, ?, ?, ?, 0, 0)
+                INSERT INTO user_mailbox (user_id, title, content, title_en, content_en, attachment_coins, is_read, is_claimed)
+                VALUES (?, ?, ?, ?, ?, ?, 0, 0)
             `, [
                 participant.user_id,
+                // The Thai shape the Competitive Arena client already matches
+                // (CompetitiveArena.jsx getLocalizedMail*), so it renders in
+                // either language even for a client that ignores title_en.
+                `ผลการประลองโจทย์: ${challenge.title}`,
+                `ขอแสดงความยินดี! คุณได้อันดับที่ ${rank} ในโจทย์ '${challenge.title}' คะแนนของคุณคือ ${participant.score}/100 และได้รับรางวัลจำนวน ${coins} Code Coins`,
                 `Challenge Summary: ${challenge.title}`,
                 `Congratulations! You placed rank ${rank} in '${challenge.title}'. Your score is ${participant.score}/100 and you received ${coins} Code Coins.`,
                 coins,
@@ -7555,6 +7586,7 @@ const {
   createLevelSyncMigration,
   createEnglishNamesMigration,
   createAiTaskLangMigration,
+  createBilingualFeedbackMigration,
 } = require('./migrations/definitions');
 const { applyDataApiSecurity } = require('./security/data-api-security');
 const authProvisioningSchemaSql = fs.readFileSync(
@@ -7725,6 +7757,11 @@ const applicationMigrations = [
   createAiTaskLangMigration(
     () => require('./migrate-ai-task-lang').migrateAiTaskLang(db),
     require('fs').readFileSync(require.resolve('./migrate-ai-task-lang'), 'utf8'),
+  ),
+  // Arcade advice and system mail in both languages (one-language, Task 14).
+  createBilingualFeedbackMigration(
+    () => require('./migrate-bilingual-feedback').migrateBilingualFeedback(db),
+    require('fs').readFileSync(require.resolve('./migrate-bilingual-feedback'), 'utf8'),
   ),
 ];
 

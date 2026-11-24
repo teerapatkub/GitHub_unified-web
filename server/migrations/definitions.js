@@ -21,6 +21,7 @@ const {
   DATA_API_SECURITY_VERSION,
   ENGLISH_NAMES_VERSION,
   AI_TASK_LANG_VERSION,
+  BILINGUAL_FEEDBACK_VERSION,
   MINI_GAME_CHOICES_VERSION,
   SCHEMA_CLEANUP_VERSION,
   TUTORIALS_SEEN_VERSION,
@@ -199,7 +200,15 @@ const createAiTaskLangMigration = (up, signature) => defineMigration({
   up,
 });
 
+const createBilingualFeedbackMigration = (up, signature) => defineMigration({
+  version: BILINGUAL_FEEDBACK_VERSION,
+  name: 'bilingual_feedback_and_mail',
+  signature: signatureFor(up, signature),
+  up,
+});
+
 module.exports = {
+  createBilingualFeedbackMigration,
   createAiTaskLangMigration,
   createEnglishNamesMigration,
   createLevelSyncMigration,

@@ -2,6 +2,7 @@ import CompetitiveGenerator from '../components/CompetitiveGenerator';
 import usePauseThemeScene from '../fx/usePauseThemeScene.js';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
+import { pickLocalized } from '../utils/problemText.js';
 import { 
   Trophy, 
   BookOpen, 
@@ -279,7 +280,9 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
       const challengeTitle = mail.title.replace("ผลการประลองโจทย์: ", ""); // i18n-ignore: matches the server's Thai mail text, not shown
       return t('competitiveArena.mail.title', { title: testChallengeTitle(challengeTitle) });
     }
-    return mail.title;
+    // System mail carries both languages (title_en); one an administrator wrote
+    // has only its own text, which pickLocalized falls back to.
+    return pickLocalized(i18n.language, mail.title_en, mail.title);
   };
 
   const getLocalizedMailContent = (mail) => {
@@ -294,7 +297,7 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
         title: testChallengeTitle(challengeMatch ? challengeMatch[1] : ""),
       });
     }
-    return mail.content;
+    return pickLocalized(i18n.language, mail.content_en, mail.content);
   };
 
   // Fetch mailbox list

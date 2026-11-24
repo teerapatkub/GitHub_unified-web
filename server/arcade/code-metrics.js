@@ -172,15 +172,22 @@ function scoreQuality(answer, reference) {
   return { score, rubric, ...summarise(findings) };
 }
 
-const located = f => (f.line ? `บรรทัด ${f.line}: ${f.th}` : f.th);
+const located = (f, lang) => {
+  const text = lang === 'en' ? (f.en || f.th) : f.th;
+  if (!f.line) return text;
+  return lang === 'en' ? `line ${f.line}: ${text}` : `บรรทัด ${f.line}: ${text}`;
+};
 
-function summarise(findings) {
-  if (!findings.length) return { reason: 'ทำงานได้ใกล้เคียงเฉลย และเขียนตามมาตรฐาน', feedback: '' };
+// The findings are kept as {th, en} pairs, so the same stored rubric can be
+// read in either language. Only the wording changes; no score is touched.
+function summarise(findings, lang = 'th') {
+  const en = lang === 'en';
+  if (!findings.length) return { reason: en ? 'Works close to the reference answer and follows the standard' : 'ทำงานได้ใกล้เคียงเฉลย และเขียนตามมาตรฐาน', feedback: '' };
   const byCriterion = CRITERIA.map(c => findings.filter(f => f.criterion === c).length);
-  const names = ['เวลา', 'ประสิทธิภาพ', 'มาตรฐาน'].filter((_, i) => byCriterion[i]);
+  const names = (en ? ['time', 'efficiency', 'standard'] : ['เวลา', 'ประสิทธิภาพ', 'มาตรฐาน']).filter((_, i) => byCriterion[i]);
   return {
-    reason: `เสียคะแนนด้าน${names.join(' ')}`,
-    feedback: findings.slice(0, 4).map(located).join(' · '),
+    reason: en ? `Lost points on ${names.join(', ')}` : `เสียคะแนนด้าน${names.join(' ')}`,
+    feedback: findings.slice(0, 4).map(f => located(f, lang)).join(' · '),
   };
 }
 
