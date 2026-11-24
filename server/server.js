@@ -1542,6 +1542,9 @@ const drawLearningTaskFromBank = async ({ userId, mode, level, lang = 'th' }) =>
     // (debugLab.js). Only some problems have a bug that changes their answer,
     // so it draws several and uses the first that does.
     const isDebugLab = config.mode === 'exercise';
+    // In English, problems that have English text come first (random within each
+    // group), so English mode is not handed a Thai title while an English one
+    // exists. With none in the pool, the Thai fallback in wordBankProblem stays.
     const select = async (useGate) => {
         const [rows] = await db.query(
             `SELECT m.problem_id, m.xp_reward, m.coin_reward, m.lesson_id,
@@ -1559,7 +1562,7 @@ const drawLearningTaskFromBank = async ({ userId, mode, level, lang = 'th' }) =>
                      WHERE user_id = ? AND problem_id IS NOT NULL
                      ORDER BY updated_at DESC LIMIT 8
                 )
-              ORDER BY random()
+              ORDER BY ${lang === 'en' ? "(NULLIF(TRIM(p.title_en), '') IS NULL), " : ''}random()
               LIMIT ${isDebugLab ? 12 : 1}`,
             useGate ? [lessonCeiling, userId] : [userId]
         );

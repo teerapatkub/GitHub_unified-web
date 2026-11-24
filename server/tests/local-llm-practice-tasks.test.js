@@ -233,8 +233,9 @@ test('without LLM_BASE_URL a practice problem is the built-in one, and no model 
 });
 
 // Debug Lab and Hard Challenge draw from the bilingual problem bank first.
-// Finding for Task 13: the bank already has title_en/desc_en on every problem,
-// so the task simply takes the request's language; nothing is translated here.
+// Finding for Task 13: the task takes the request's language from the bank's
+// title_en/desc_en; nothing is translated here. A fresh seed does NOT give every
+// problem an English title, so English draws prefer problems that have one.
 test('a problem drawn from the bank is worded in the request language, with the same code and tests', { timeout: 600_000 }, async t => {
   const ollama = await startFakeOllama();
   t.after(() => ollama.close());
@@ -316,6 +317,9 @@ test('a problem drawn from the bank is worded in the request language, with the 
   // The twin is the same problem and the same pay, and a task is paid once
   // however many languages it was opened in or how many submits race.
   await t.test('the other-language twin is the same problem and pays once', async (st) => {
+    const { rows: [before50] } = await db.query('SELECT level, xp, virtual_currency FROM users WHERE user_id = $1', [server.userId]);
+    st.after(() => db.query('UPDATE users SET level = $2, xp = $3, virtual_currency = $4 WHERE user_id = $1',
+      [server.userId, before50.level, before50.xp, before50.virtual_currency]));
     await db.query('UPDATE users SET level = 50, xp = $2, virtual_currency = 0 WHERE user_id = $1', [server.userId, require('../levels').xpForLevel(50)]);
     const wallet = async () => {
       const { rows: [u] } = await db.query('SELECT xp, virtual_currency FROM users WHERE user_id = $1', [server.userId]);
@@ -381,6 +385,25 @@ test('a problem drawn from the bank is worded in the request language, with the 
       assert.deepEqual(results.map(r => r.status).sort(), [200, 404]);
       assert.deepEqual(paid(before, await wallet()), due(th, results.find(x => x.status === 200).body));
     });
+  });
+
+  await t.test('at a high level, an English draw prefers a problem that has an English title', async () => {
+    const { rows: [saved] } = await db.query('SELECT level, xp, virtual_currency FROM users WHERE user_id = $1', [server.userId]);
+    await db.query('UPDATE users SET level = 50 WHERE user_id = $1', [server.userId]);
+    try {
+    const { rows: [has] } = await db.query(
+      `SELECT count(*)::int AS n FROM problem_modes m JOIN problems p ON p.problem_id = m.problem_id
+        WHERE m.mode = 'lesson' AND COALESCE(m.is_active, 1) = 1 AND p.is_auto_gradable = 1
+          AND p.test_kind = 'stdio' AND NULLIF(TRIM(p.title_en), '') IS NOT NULL`);
+    assert.ok(has.n > 0, 'the seed must have some problem with an English title');
+    for (let i = 0; i < 8; i++) {
+      const { problem } = await drawIn('en');
+      assert.ok(problem.title_en?.trim(), `draw ${i} has no English title`);
+    }
+    } finally {
+      await db.query('UPDATE users SET level = $2, xp = $3, virtual_currency = $4 WHERE user_id = $1',
+        [server.userId, saved.level, saved.xp, saved.virtual_currency]);
+    }
   });
 
   await t.test('a reroll follows the language of the reroll request', async () => {
