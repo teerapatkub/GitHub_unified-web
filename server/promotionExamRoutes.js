@@ -15,6 +15,57 @@ const express = require('express');
 //
 // Bump `version` whenever a stage's questions change, so an exam a player
 // loaded before the change is refused instead of graded against new answers.
+// English for the exam, aligned by question number. Display text only: the
+// answer the player submits and the one graded stay the Thai/code `choices`
+// entry, so nothing here can change a verdict. `null` keeps the choices as they
+// are (they are code or numbers, the same in both languages).
+const PROMOTION_ENGLISH = Object.freeze({
+    beginner_to_intermediate: {
+        title: 'Promotion exam: Beginner → Intermediate',
+        questions: [
+            ['What does print(3 + 4 * 2) display?', null],
+            ['What data type is the value 3.0 in Python?', null],
+            ['What is int("7") + 3?', null],
+            ['What is the result of "Py" * 3?', null],
+            ['What type of value does the input() function always return?', ['str', 'int', 'float', 'Depends on what the user types']],
+            ['What is 7 // 2?', null],
+            ['What is 7 % 3?', null],
+            ['Which sequence of numbers does range(1, 5) give?', null],
+            ['If x = 15, what is the result of x > 10 and x < 20?', null],
+            ['With nums = [5, 6, 7], what is nums[-1]?', null],
+        ],
+    },
+    intermediate_to_advanced: {
+        title: 'Promotion exam: Intermediate → Advanced',
+        questions: [
+            ['With def f(a, b=2): return a * b, what is f(5)?', null],
+            ['What does a function that ends without a return statement return?', null],
+            ['With d = {"a": 1}, what does d.get("b", 0) give?', null],
+            ['What does [x * 2 for x in range(3)] give?', null],
+            ['What does "hello"[1:4] give?', null],
+            ['What does "a,b,c".split(",") give?', null],
+            ['What kind of exception does int("abc") raise?', null],
+            ['Which data type cannot have its members changed after it is created?', null],
+            ['What is len(set([1, 1, 2, 3, 3]))?', null],
+            ['What does sorted([3, 1, 2], reverse=True) give?', null],
+            ['Which class method is called to set the initial values when a new object is created?', null],
+            ['What is the main advantage of with open("data.txt") as f: ?', ['Reads the file faster', 'Creates the file if it does not exist', 'Closes the file automatically when the block ends', 'Locks the file so other programs cannot read it']],
+        ],
+    },
+});
+
+const withEnglish = (stage, questions) => {
+    const { questions: english } = PROMOTION_ENGLISH[stage];
+    if (english.length !== questions.length) throw new Error(`PROMOTION_ENGLISH.${stage} is not aligned with its questions`);
+    return questions.map((question, index) => {
+        const [prompt_en, choices_en] = english[index];
+        if (choices_en && choices_en.length !== question.choices.length) {
+            throw new Error(`PROMOTION_ENGLISH.${stage} question ${index + 1} has a different number of choices`);
+        }
+        return { ...question, prompt_en, choices_en: choices_en || [...question.choices] };
+    });
+};
+
 const PROMOTION_STAGES = Object.freeze({
     beginner_to_intermediate: {
         version: 1,
@@ -22,7 +73,7 @@ const PROMOTION_STAGES = Object.freeze({
         toTier: 'Intermediate',
         title: 'แบบทดสอบเลื่อนขั้น Beginner → Intermediate',
         passScore: 7,
-        questions: [
+        questions: withEnglish('beginner_to_intermediate', [
             { prompt: 'print(3 + 4 * 2) แสดงผลอะไร?', choices: ['14', '11', '24', '3 + 4 * 2'], answer: '11' },
             { prompt: 'ค่า 3.0 เป็นข้อมูลชนิดใดใน Python?', choices: ['int', 'str', 'float', 'bool'], answer: 'float' },
             { prompt: 'int("7") + 3 ได้ค่าเท่าไร?', choices: ['73', '10', 'Error', '"73"'], answer: '10' },
@@ -33,7 +84,7 @@ const PROMOTION_STAGES = Object.freeze({
             { prompt: 'range(1, 5) ให้ตัวเลขชุดใด?', choices: ['1, 2, 3, 4, 5', '0, 1, 2, 3, 4', '1, 2, 3, 4', '2, 3, 4, 5'], answer: '1, 2, 3, 4' },
             { prompt: 'ถ้า x = 15 แล้ว x > 10 and x < 20 ได้ผลเป็นอะไร?', choices: ['True', 'False', '15', 'Error'], answer: 'True' },
             { prompt: 'nums = [5, 6, 7] แล้ว nums[-1] ได้ค่าเท่าไร?', choices: ['5', '6', 'Error', '7'], answer: '7' },
-        ],
+        ]),
     },
     intermediate_to_advanced: {
         version: 1,
@@ -41,7 +92,7 @@ const PROMOTION_STAGES = Object.freeze({
         toTier: 'Advanced',
         title: 'แบบทดสอบเลื่อนขั้น Intermediate → Advanced',
         passScore: 9,
-        questions: [
+        questions: withEnglish('intermediate_to_advanced', [
             { prompt: 'def f(a, b=2): return a * b แล้ว f(5) ได้ค่าเท่าไร?', choices: ['7', '10', '5', 'Error'], answer: '10' },
             { prompt: 'ฟังก์ชันที่จบโดยไม่มีคำสั่ง return จะคืนค่าอะไร?', choices: ['0', '""', 'None', 'False'], answer: 'None' },
             { prompt: 'd = {"a": 1} แล้ว d.get("b", 0) ได้ค่าอะไร?', choices: ['None', 'KeyError', '1', '0'], answer: '0' },
@@ -54,7 +105,7 @@ const PROMOTION_STAGES = Object.freeze({
             { prompt: 'sorted([3, 1, 2], reverse=True) ได้ผลเป็นอะไร?', choices: ['[1, 2, 3]', '[3, 1, 2]', 'None', '[3, 2, 1]'], answer: '[3, 2, 1]' },
             { prompt: 'เมธอดใดของคลาสถูกเรียกเพื่อกำหนดค่าเริ่มต้นตอนสร้างอ็อบเจกต์ใหม่?', choices: ['__str__', '__init__', 'self', '__call__'], answer: '__init__' },
             { prompt: 'ข้อดีหลักของ with open("data.txt") as f: คืออะไร?', choices: ['อ่านไฟล์ได้เร็วขึ้น', 'สร้างไฟล์ใหม่ถ้ายังไม่มี', 'ปิดไฟล์ให้อัตโนมัติเมื่อจบบล็อก', 'ล็อกไฟล์ไม่ให้โปรแกรมอื่นอ่าน'], answer: 'ปิดไฟล์ให้อัตโนมัติเมื่อจบบล็อก' },
-        ],
+        ]),
     },
 });
 
@@ -70,9 +121,15 @@ const publicExam = (stage) => {
         examId: examIdFor(stage),
         stage,
         title,
+        title_en: PROMOTION_ENGLISH[stage].title,
         passScore,
         totalQuestions: questions.length,
-        questions: questions.map(({ prompt, choices }) => ({ prompt, choices: [...choices] })),
+        questions: questions.map(({ prompt, prompt_en, choices, choices_en }) => ({
+            prompt,
+            prompt_en,
+            choices: [...choices],
+            choices_en: [...choices_en],
+        })),
     };
 };
 

@@ -1,0 +1,8 @@
+{
+  "locations": [
+    { "location_key": "python_lab", "name": "Fixture classroom", "description": "Fixture classroom description" }
+  ],
+  "npcs": [
+    { "npc_key": "lumi", "name": "Fixture Lumi", "description": "Fixture Lumi description" }
+  ]
+}

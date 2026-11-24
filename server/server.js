@@ -104,6 +104,7 @@ const db = require('./db');
 const { createThemeRouter } = require('./themeRoutes');
 const { createLessonAdminRouter } = require('./lessonAdminRoutes');
 const { createLessonContentRouter } = require('./lessonContentRoutes');
+const { enSelect } = require('./contentEnColumns');
 const { createStudentProgressRouter } = require('./studentProgressRoutes');
 const { createPromotionExamRouter } = require('./promotionExamRoutes');
 const { createDiskAssetStore, createSupabaseAssetStore } = require('./assetStore');
@@ -5503,13 +5504,17 @@ const ensurePasswordResetSchema = async () => {
 // depending on a row id.
 app.get('/api/survey', async (req, res) => {
     try {
+        // English columns are selected only once the content-en migration has
+        // added them (contentEnColumns.js); until then the page shows Thai.
+        const questionEn = await enSelect(db, 'survey_questions', ['title_en', 'description_en']);
+        const optionEn = await enSelect(db, 'survey_options', ['option_text_en', 'option_description_en'], 'o');
         const [questions] = await db.execute(
-            `SELECT id, question_key, title, description, image
+            `SELECT id, question_key, title, description, image${questionEn}
                FROM survey_questions WHERE is_active = 1 ORDER BY sort_order ASC, id ASC`
         );
         const [options] = await db.execute(
             `SELECT o.id, o.question_id, o.option_key, o.option_text AS label,
-                    o.option_description AS description, o.sort_order, o.level_value AS level
+                    o.option_description AS description, o.sort_order, o.level_value AS level${optionEn}
                FROM survey_options o
                JOIN survey_questions q ON q.id = o.question_id AND q.is_active = 1
               ORDER BY o.sort_order ASC, o.id ASC`
@@ -5519,6 +5524,7 @@ app.get('/api/survey', async (req, res) => {
             key: q.question_key,
             title: q.title,
             text: q.description,
+            ...(q.title_en !== undefined ? { title_en: q.title_en, description_en: q.description_en } : {}),
             img: q.image,
             options: options.filter(o => o.question_id === q.id),
         })));
@@ -7085,20 +7091,28 @@ app.get('/api/mini-game/modules/:moduleId', async (req, res) => {
         const placeholder = targetExerciseIds.length > 0 ? targetExerciseIds.map(() => '?').join(',') : 'NULL';
         const queryValues = targetExerciseIds.length > 0 ? targetExerciseIds : [];
 
+        // English columns exist only after the content-en migration; absent
+        // ones are left out of the SELECT and the page shows Thai.
+        const dialogueEn = await enSelect(db, 'mini_game_dialogues', ['dialogue_text_en'], 'd');
+        const locationEn = (await enSelect(db, 'mini_game_locations', ['name_en', 'description_en'], 'l'))
+            .replace(/l\.(name_en|description_en)/g, 'l.$1 AS location_$1');
+        const npcEn = (await enSelect(db, 'mini_game_npcs', ['name_en', 'description_en'], 'n'))
+            .replace(/n\.(name_en|description_en)/g, 'n.$1 AS npc_$1');
+        const worldEn = locationEn + npcEn;
         const [dialogueRows] = await db.execute(
             `SELECT d.dialogue_id,
                     d.exercise_id AS mini_game_module_id,
                     d.exercise_id,
                     d.dialogue_order AS step_index,
                     COALESCE(n.npc_key, 'system') AS speaker,
-                    d.dialogue_text,
+                    d.dialogue_text${dialogueEn},
                     d.npc_emotion AS emotion,
                     COALESCE(d.dialogue_phase, 'pre_submit') AS dialogue_phase,
                     COALESCE(d.branch_key, 'default') AS branch_key,
                     n.avatar_asset_url,
                     l.bg_image_url,
                     l.location_key,
-                    l.name AS location_name
+                    l.name AS location_name${worldEn}
              FROM mini_game_dialogues d
              LEFT JOIN mini_game_npcs n ON n.npc_id = d.npc_id
              LEFT JOIN mini_game_locations l ON l.location_id = d.location_id
@@ -7115,14 +7129,14 @@ app.get('/api/mini-game/modules/:moduleId', async (req, res) => {
                     d.exercise_order,
                     d.dialogue_order AS step_index,
                     COALESCE(n.npc_key, 'system') AS speaker,
-                    d.dialogue_text,
+                    d.dialogue_text${dialogueEn},
                     d.npc_emotion AS emotion,
                     COALESCE(d.dialogue_phase, 'pre_submit') AS dialogue_phase,
                     COALESCE(d.branch_key, 'default') AS branch_key,
                     n.avatar_asset_url,
                     l.bg_image_url,
                     l.location_key,
-                    l.name AS location_name
+                    l.name AS location_name${worldEn}
              FROM mini_game_dialogues d
              LEFT JOIN mini_game_npcs n ON n.npc_id = d.npc_id
              LEFT JOIN mini_game_locations l ON l.location_id = d.location_id

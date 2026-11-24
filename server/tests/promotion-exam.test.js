@@ -65,7 +65,7 @@ test('promotion exam route exists and never sends the answer key to the browser'
   assert.equal(exam.passScore, 7);
   assert.equal(exam.questions.length, 10);
   for (const question of exam.questions) {
-    assert.deepEqual(Object.keys(question).sort(), ['choices', 'prompt']);
+    assert.deepEqual(Object.keys(question).sort(), ['choices', 'choices_en', 'prompt', 'prompt_en']);
   }
   assert.doesNotMatch(JSON.stringify(exam), /"answer"/);
 });

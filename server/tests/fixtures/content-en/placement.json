@@ -1,0 +1,9 @@
+{
+  "questions": [
+    {
+      "question_text_th": "ผลลัพธ์ของ len([1, 2, 3]) คืออะไร?",
+      "text": "Fixture placement question",
+      "choices": { "3": "Fixture three" }
+    }
+  ]
+}

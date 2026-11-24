@@ -1,0 +1,46 @@
+// Which `_en` content columns exist right now.
+//
+// The columns are added by migrate-content-en.js. Until that migration has run
+// on a database, a route that names them in its SELECT fails outright, which
+// would take the lesson, quiz, survey and mini-game pages down for a database
+// that is merely one step behind. So a route asks here first and selects only
+// the columns that are there; a missing English column simply means the
+// learner sees the Thai text (the client falls back to it).
+//
+// A column that exists is remembered for the life of the process (columns are
+// never dropped), so a migrated database pays for one catalog read per table.
+// A column that does not exist is looked up again on the next request, which is
+// what lets a server that started before the migration pick the columns up
+// without a restart.
+const present = new WeakMap(); // db -> Map(table -> Set(column))
+
+async function existingColumns(db, table, columns) {
+  let perDb = present.get(db);
+  if (!perDb) present.set(db, (perDb = new Map()));
+  let have = perDb.get(table);
+  if (!have) perDb.set(table, (have = new Set()));
+  if (columns.every((column) => have.has(column))) return columns;
+  try {
+    const [rows] = await db.execute(
+      'SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = ?',
+      [table],
+    );
+    for (const row of rows) have.add(row.column_name);
+  } catch {
+    // A catalog we cannot read is treated as "no English columns yet".
+  }
+  return columns.filter((column) => have.has(column));
+}
+
+/**
+ * SQL to append to a SELECT list: ", t.col_en, t.col2_en" for the columns of
+ * `table` that exist, "" when none do. `table` and `columns` are constants in
+ * the calling route, never request input. `alias` prefixes each column.
+ */
+async function enSelect(db, table, columns, alias = '') {
+  const found = await existingColumns(db, table, columns);
+  const prefix = alias ? `${alias}.` : '';
+  return found.map((column) => `, ${prefix}${column}`).join('');
+}
+
+module.exports = { enSelect, existingColumns };

@@ -1,0 +1,26 @@
+{
+  "lesson_title_th": "ทำความรู้จักและโครงสร้างการเขียนโปรแกรมภาษาไพธอน",
+  "content": "Fixture lesson content",
+  "slides": [
+    { "order": 1, "title": "Fixture slide one", "content": "Fixture slide one body" },
+    { "order": 2, "title": "Fixture slide two", "content": "Fixture slide two body" }
+  ],
+  "questions": [
+    {
+      "order": 1,
+      "quiz_type": "pre",
+      "text": "Fixture pre question one",
+      "choices": { "print()": "Fixture print choice", "Bill Gates": "Fixture Gates" }
+    },
+    {
+      "order": 1,
+      "quiz_type": "post",
+      "text": "Fixture post question one",
+      "choices": { "Guido van Rossum": "Fixture Guido" }
+    }
+  ],
+  "dialogues": [
+    { "exercise_order": "START", "order": 0, "branch_key": "default", "phase": "pre_submit", "text": "Fixture start line zero" },
+    { "exercise_order": "1A", "order": 0, "branch_key": "default", "phase": "pre_submit", "text": "Fixture 1A line zero" }
+  ]
+}

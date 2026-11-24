@@ -1,6 +1,7 @@
 const { msg } = require('./i18n/messages');
 const express = require('express');
 const { randomInt } = require('node:crypto');
+const { enSelect } = require('./contentEnColumns');
 
 // Fisher–Yates on a copy.
 const shuffled = (items) => {
@@ -91,14 +92,23 @@ function createPlacementRouter(db, { evaluateAchievements = async () => [] } = {
     router.get('/advanced-validation', async (req, res) => {
         res.set('Cache-Control', 'no-store');
         try {
-            const [questions] = await db.execute('SELECT id, question_text FROM advanced_validation ORDER BY id');
+            const questionEn = await enSelect(db, 'advanced_validation', ['question_text_en']);
+            const choiceEn = await enSelect(db, 'advanced_validation_choices', ['choice_text_en']);
+            const [questions] = await db.execute(`SELECT id, question_text${questionEn} FROM advanced_validation ORDER BY id`);
             const [choices] = await db.execute(
-                'SELECT question_id, choice_text FROM advanced_validation_choices ORDER BY question_id, id',
+                `SELECT question_id, choice_text${choiceEn} FROM advanced_validation_choices ORDER BY question_id, id`,
             );
+            // A choice is an object so the English can ride beside the Thai
+            // `choice_text`. The answer a player submits, and the one graded,
+            // is still the Thai `choice_text`.
             res.json(shuffled(questions.map(q => ({
                 id: q.id,
                 question_text: q.question_text,
-                choices: shuffled(choices.filter(c => Number(c.question_id) === Number(q.id)).map(c => c.choice_text)),
+                question_text_en: q.question_text_en ?? null,
+                choices: shuffled(choices.filter(c => Number(c.question_id) === Number(q.id)).map(c => ({
+                    choice_text: c.choice_text,
+                    choice_text_en: c.choice_text_en ?? null,
+                }))),
             }))));
         } catch (err) {
             console.error('❌ GET /api/advanced-validation error:', err?.message || err);
