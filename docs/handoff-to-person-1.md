@@ -1198,5 +1198,5 @@ Arcade ย้ายครบแล้ว (ticket 18) ตอนนี้สวม
 **ไฟล์ของ Person 2 ที่แตะ:** `server/competitiveAi.js`, `server/auth/index.js`, `client/src/pages/CompetitiveArena.jsx`
 (เลือกภาษาจดหมายด้วย `pickLocalized`) และใน `server/server.js` ส่วน Competitive/mailbox
 (`createCompetitiveMailbox`, `sendCompetitiveResultMail`, จดหมายอันดับตอนปิดโจทย์)
-- **ข้อควรรู้ CompetitiveArena:** จดหมายอันดับตอนปิดโจทย์เดิมเก็บอังกฤษใน `title`/`content` ตอนนี้เก็บไทยรูปที่ `getLocalizedMail*` จับคู่
-  และอังกฤษใน `_en`; ห้ามเปลี่ยนข้อความไทยของจดหมายระบบโดยไม่เช็คตัวจับคู่
+- **ข้อควรรู้ CompetitiveArena:** จดหมายอันดับตอนปิดโจทย์เดิมเก็บอังกฤษใน `title`/`content` ตอนนี้เก็บไทยใน `title`/`content` และอังกฤษใน `_en`
+  โดยไทย **ห้ามมีวลี** `ผลการประลองโจทย์:` / `ขอแสดงความยินดี!` (ตัวจับคู่ใน `getLocalizedMail*` จะแทนด้วยเทมเพลต "100/100"); สร้างจาก `server/competitiveMail.js`

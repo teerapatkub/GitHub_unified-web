@@ -4,6 +4,7 @@
 require('dotenv').config({ path: require('path').join(__dirname, '.env') });
 const { msg } = require('./i18n/messages');
 const { requestLang } = require('./i18n/lang');
+const { rankMail } = require('./competitiveMail');
 const express = require('express');
 const cors = require('cors');
 const compression = require('compression');
@@ -5050,20 +5051,13 @@ app.post('/api/competitive/challenges/:id/force-summary', async (req, res) => {
             else if (rank === 3) coins = Math.round(Number(challenge.reward || 0) * 0.25);
             else if (rank <= 10) coins = 15;
 
+            // Thai in title/content (deliberately not the phrases the client's
+            // test-challenge template matches), English in the _en columns.
+            const mail = rankMail({ challengeTitle: challenge.title, rank, score: participant.score, coins });
             await db.execute(`
                 INSERT INTO user_mailbox (user_id, title, content, title_en, content_en, attachment_coins, is_read, is_claimed)
                 VALUES (?, ?, ?, ?, ?, ?, 0, 0)
-            `, [
-                participant.user_id,
-                // The Thai shape the Competitive Arena client already matches
-                // (CompetitiveArena.jsx getLocalizedMail*), so it renders in
-                // either language even for a client that ignores title_en.
-                `ผลการประลองโจทย์: ${challenge.title}`,
-                `ขอแสดงความยินดี! คุณได้อันดับที่ ${rank} ในโจทย์ '${challenge.title}' คะแนนของคุณคือ ${participant.score}/100 และได้รับรางวัลจำนวน ${coins} Code Coins`,
-                `Challenge Summary: ${challenge.title}`,
-                `Congratulations! You placed rank ${rank} in '${challenge.title}'. Your score is ${participant.score}/100 and you received ${coins} Code Coins.`,
-                coins,
-            ]);
+            `, [participant.user_id, mail.title, mail.content, mail.titleEn, mail.contentEn, coins]);
         }
 
         await db.execute('DELETE FROM active_accepted_challenges WHERE challenge_id = ?', [challengeId]);
