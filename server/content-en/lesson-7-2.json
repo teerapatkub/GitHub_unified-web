@@ -1,0 +1,114 @@
+{
+  "lesson_title_th": "การสร้าง Exception เอง (raise) และการตรวจสอบสมมติฐาน (Assertions)",
+  "slides": [
+    {
+      "order": 1,
+      "title": "Meet Inheritance",
+      "content": "Inheritance lets a new class (a child class, or subclass) **receive the features and methods** of an existing class (a parent class, or superclass), so you do not have to write the same code twice.\n\n**Main benefits:**\n- Less repeated code (reusability)\n- Class structures that are organized into groups and easy to build on"
+    },
+    {
+      "order": 2,
+      "title": "How to Create a Child Class",
+      "content": "To create a child class, write the parent class name in parentheses after the new class name.\n\n```python\nclass Animal:  # parent class\n    def eat(self):\n        print(\"สัตว์กำลังกินอาหาร...\")\n\nclass Dog(Animal):  # child class, inherits from Animal\n    def bark(self):\n        print(\"โฮ่งๆ!\")\n\nd = Dog()\nd.eat()   # calls a method from the parent class\nd.bark()  # calls its own method\n```"
+    },
+    {
+      "order": 3,
+      "title": "Using the super() Function and the Constructor",
+      "content": "When a child class has its own `__init__()`, we use **`super()`** to call the parent class's constructor, so the parent can set up its attributes.\n\n```python\nclass Person:\n    def __init__(self, name):\n        self.name = name\n\nclass Employee(Person):\n    def __init__(self, name, salary):\n        super().__init__(name)  # gets name from the parent class Person\n        self.salary = salary    # adds its own attribute\n```"
+    },
+    {
+      "order": 4,
+      "title": "Method Overriding",
+      "content": "A child class can **override** a method of the parent class, to change the behavior so it suits the child class.\n\n```python\nclass Animal:\n    def make_sound(self):\n        print(\"สัตว์ส่งเสียง...\")\n\nclass Cat(Animal):\n    def make_sound(self):  # overrides the parent class's method\n        print(\"เหมียวๆ!\")\n\nc = Cat()\nc.make_sound()  # prints \"Meow!\" in Thai\n```"
+    },
+    {
+      "order": 5,
+      "title": "Meet Polymorphism",
+      "content": "Polymorphism is the idea that **objects of different classes can respond to a call to a method with the same name**, each showing its own behavior.\n\nIt lets you write code that handles many kinds of objects through the same interface."
+    },
+    {
+      "order": 6,
+      "title": "An Example of Polymorphism",
+      "content": "Write one shared function that accepts any object that has a method with the same name, and works with it.\n\n```python\nclass Dog:\n    def speak(self):\n        return \"โฮ่งๆ!\"\n\nclass Cat:\n    def speak(self):\n        return \"เหมียวๆ!\"\n\ndef animal_sound(animal_object):\n    print(animal_object.speak())\n\nanimal_sound(Dog())  # prints \"Woof!\" in Thai\nanimal_sound(Cat())  # prints \"Meow!\" in Thai\n```"
+    },
+    {
+      "order": 7,
+      "title": "Multiple Inheritance",
+      "content": "Python lets one child class inherit features from **several parent classes at the same time**.\n\n```python\nclass Flyer:\n    def fly(self):\n        print(\"กำลังบิน...\")\n\nclass Swimmer:\n    def swim(self):\n        print(\"กำลังว่ายน้ำ...\")\n\nclass Duck(Flyer, Swimmer):  # inherits from 2 parent classes\n    pass\n\ndonald = Duck()\ndonald.fly()\ndonald.swim()\n```"
+    },
+    {
+      "order": 8,
+      "title": "Checking Relationships with isinstance() and issubclass()",
+      "content": "Python has built-in functions to check the type of an object and how classes are related:\n\n- **`isinstance(obj, Class)`**: checks whether the object was created from that class (or from a parent class)\n- **`issubclass(Child, Parent)`**: checks whether the child class inherits from the parent class\n\n```python\nprint(isinstance(donald, Duck))    # Output: True\nprint(issubclass(Duck, Flyer))    # Output: True\n```"
+    },
+    {
+      "order": 9,
+      "title": "The 4 Pillars of Object-Oriented Programming (OOP)",
+      "content": "1. **Encapsulation**: wrapping up and hiding data (`__private`)\n2. **Abstraction**: hiding the complexity and showing only what is needed\n3. **Inheritance**: receiving features from a parent class (`super()`)\n4. **Polymorphism**: behaving in many ways through a method with the same name"
+    },
+    {
+      "order": 10,
+      "title": "Lesson Summary: Inheritance and Polymorphism",
+      "content": "1. **Inheritance** lets a child class use the attributes and methods of a parent class\n2. Use **`super().__init__()`** to call the parent class's constructor\n3. **Method overriding**: defining a method in the child class with the same name as the parent's, to change how it works\n4. **Polymorphism**: a method with the same name works according to each kind of object\n5. Use **`isinstance()`** and **`issubclass()`** to check how classes are built"
+    }
+  ],
+  "questions": [
+    {
+      "order": 1,
+      "quiz_type": "post",
+      "text": "If the class Dog inherits from the class Animal, which way of declaring the class in Python is correct?"
+    },
+    {
+      "order": 2,
+      "quiz_type": "post",
+      "text": "Which built-in function checks whether an object is an instance of a given class (or of a parent class)?"
+    },
+    {
+      "order": 3,
+      "quiz_type": "post",
+      "text": "What is the Python feature called that lets a child class inherit from several parent classes at the same time?"
+    },
+    {
+      "order": 4,
+      "quiz_type": "post",
+      "text": "Which of these is NOT one of the 4 core pillars of object-oriented programming (OOP)?"
+    },
+    {
+      "order": 5,
+      "quiz_type": "post",
+      "text": "What is the main purpose of calling super().__init__() in a child class?",
+      "choices": {
+        "เพื่อเรียกใช้ Constructor ของคลาสแม่ให้จัดเตรียม Attribute เริ่มต้น": "To call the parent class's constructor so it sets up the starting attributes",
+        "เพื่อลบตัวแปรทั้งหมดในคลาสลูก": "To delete all the variables in the child class",
+        "เพื่อเปลี่ยนคลาสลูกให้กลายเป็นคลาสแม่": "To turn the child class into the parent class",
+        "เพื่อป้องกันไม่ให้คลาสอื่นนำไปสืบทอดต่อ": "To stop other classes from inheriting from it"
+      }
+    },
+    {
+      "order": 1,
+      "quiz_type": "pre",
+      "text": "What is the OOP idea called that lets a new class take the attributes and methods of an existing class and use them?"
+    },
+    {
+      "order": 2,
+      "quiz_type": "pre",
+      "text": "Which built-in function in Python refers to and calls a method or the constructor of the parent class?"
+    },
+    {
+      "order": 3,
+      "quiz_type": "pre",
+      "text": "What is it called when a child class defines a method with the same name as a method in the parent class, to change its behavior?"
+    },
+    {
+      "order": 4,
+      "quiz_type": "pre",
+      "text": "Which built-in function checks whether one class inherits from another class?"
+    },
+    {
+      "order": 5,
+      "quiz_type": "pre",
+      "text": "What is the OOP principle called that lets objects of different types respond to a call to a method with the same name?"
+    }
+  ],
+  "dialogues": []
+}

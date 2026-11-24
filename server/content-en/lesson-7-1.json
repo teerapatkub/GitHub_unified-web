@@ -1,0 +1,131 @@
+{
+  "lesson_title_th": "ทำความรู้จักและจัดการข้อผิดพลาด (Exception Handling / try...except)",
+  "slides": [
+    {
+      "order": 1,
+      "title": "Meet Object-Oriented Programming (OOP)",
+      "content": "Object-oriented programming (OOP) is a way of designing programs that sees everything as an **object**, which keeps its data (attributes) and its actions (methods) together.\n\n**A simple comparison:**\n- **Class (the blueprint)**: the plan for building a car\n- **Object (the real thing)**: a real car built from that plan"
+    },
+    {
+      "order": 2,
+      "title": "Creating a Class and an Object",
+      "content": "We use the keyword `class` to define a class, and we create an object by calling the class name.\n\n```python\nclass Dog:\n    pass  # an empty class, with no attributes or methods yet\n\n# creating objects (instantiation)\ndog1 = Dog()\ndog2 = Dog()\nprint(type(dog1))  # Output: <class '__main__.Dog'>\n```"
+    },
+    {
+      "order": 3,
+      "title": "The Constructor and the self Parameter (__init__)",
+      "content": "The `__init__()` method is the **constructor**. It runs automatically as soon as an object is created. The `self` parameter stands for that object itself.\n\n```python\nclass Dog:\n    def __init__(self, name, age):\n        self.name = name  # instance attribute\n        self.age = age\n\ndog1 = Dog(\"Bung-gu\", 3)\nprint(dog1.name)  # Output: Bung-gu\n```"
+    },
+    {
+      "order": 4,
+      "content": "Data in a class comes in 2 levels:\n\n1. **Instance attribute**: data that belongs to each object (set in `__init__` with `self.`)\n2. **Class attribute**: shared data that every object uses (set inside the class, outside any method)\n\n```python\nclass Student:\n    school_name = \"Tech Academy\"  # class attribute\n\n    def __init__(self, name):\n        self.name = name          # instance attribute\n```"
+    },
+    {
+      "order": 5,
+      "title": "Creating and Calling Instance Methods",
+      "content": "An instance method is a function inside a class. It can reach and manage the object's data through `self`.\n\n```python\nclass Rectangle:\n    def __init__(self, width, height):\n        self.width = width\n        self.height = height\n\n    def get_area(self):\n        return self.width * self.height\n\nrect = Rectangle(5, 10)\nprint(f\"พื้นที่: {rect.get_area()}\")  # prints \"Area: 50\" in Thai\n```"
+    },
+    {
+      "order": 6,
+      "title": "Hiding Data (Encapsulation) and Private Attributes",
+      "content": "Python puts an underscore at the start of a variable name to limit access to the data from outside:\n\n- **`_name` (protected)**: a warning that it should be used only inside the class or its child classes\n- **`__name` (private)**: hides the data so it cannot be reached directly from outside\n\n```python\nclass BankAccount:\n    def __init__(self, balance):\n        self.__balance = balance  # private attribute\n```"
+    },
+    {
+      "order": 7,
+      "title": "Using Getter and Setter Methods",
+      "content": "You can control how private data is read and changed through **getter** and **setter** methods, to keep the data safe.\n\n```python\nclass BankAccount:\n    def __init__(self, balance):\n        self.__balance = balance\n\n    def get_balance(self):  # getter\n        return self.__balance\n\n    def deposit(self, amount):  # setter / an extra method\n        if amount > 0:\n            self.__balance += amount\n```"
+    },
+    {
+      "order": 8,
+      "title": "Choosing How an Object Is Shown with __str__",
+      "content": "The `__str__()` method lets us decide what text is shown when an object is passed to the `print()` or `str()` function.\n\n```python\nclass Person:\n    def __init__(self, name, age):\n        self.name = name\n        self.age = age\n\n    def __str__(self):\n        return f\"Person(Name: {self.name}, Age: {self.age})\"\n\np = Person(\"Alice\", 25)\nprint(p)  # Output: Person(Name: Alice, Age: 25)\n```"
+    },
+    {
+      "order": 9,
+      "title": "The Benefits and Heart of OOP",
+      "content": "Why should we use object-oriented programming (OOP)?\n\n1. **Modularity**: the code is sorted into neat parts, so it is easy to look after\n2. **Reusability**: you can easily use a class again\n3. **Maintainability**: you can fix one part of the code without affecting the rest\n4. **Data security**: important data is protected from direct changes by encapsulation"
+    },
+    {
+      "order": 10,
+      "title": "Lesson Summary: Basic Object-Oriented Programming (OOP)",
+      "content": "1. A **class** is the blueprint, and an **object** is the real thing that gets created (instantiation)\n2. **`__init__`** is the constructor, and it runs automatically when an object is created\n3. **`self`** stands for the object itself\n4. **Encapsulation**: hide data with **`__` (private)** and reach it through getters and setters\n5. **`__str__`**: a special method that returns text describing the object"
+    }
+  ],
+  "questions": [
+    {
+      "order": 1,
+      "quiz_type": "post",
+      "text": "Which special method is called automatically when you pass an object to the print() or str() function, to turn the object into text?"
+    },
+    {
+      "order": 2,
+      "quiz_type": "post",
+      "text": "How is a class attribute different from an instance attribute?",
+      "choices": {
+        "Class Attribute แชร์ใช้ร่วมกันทุก Object แต่ Instance Attribute เป็นของเฉพาะแต่ละ Object": "A class attribute is shared by every object, but an instance attribute belongs to each object alone",
+        "Instance Attribute ประกาศนอกคลาส ส่วน Class Attribute ประกาศใน __init__": "An instance attribute is set outside the class, but a class attribute is set in __init__",
+        "Class Attribute เปลี่ยนค่าไม่ได้ แต่ Instance Attribute เปลี่ยนค่าได้": "A class attribute cannot change its value, but an instance attribute can",
+        "ทั้งสองประเภทไม่มีความแตกต่างกันในการใช้งาน": "The two kinds make no difference when you use them"
+      }
+    },
+    {
+      "order": 3,
+      "quiz_type": "post",
+      "text": "Which kind of method is used to read the value of a private attribute from outside the class in a safe way?"
+    },
+    {
+      "order": 4,
+      "quiz_type": "post",
+      "text": "In Python, what is the process of creating an object from a class called?"
+    },
+    {
+      "order": 5,
+      "quiz_type": "post",
+      "text": "Which of these is NOT a main benefit of object-oriented programming (OOP)?",
+      "choices": {
+        "ทำให้โค้ดทำงานเร็วขึ้นกว่าการเขียนแบบ Procedural เสมอ": "It always makes the code run faster than procedural programming",
+        "ช่วยให้จัดการและดูแลรักษารหัสโปรแกรมง่ายขึ้น (Maintainability)": "It makes the program code easier to manage and maintain",
+        "ส่งเสริมการนำโค้ดกลับมาใช้ใหม่ (Reusability)": "It encourages reusing code",
+        "ปกป้องและควบคุมการเข้าถึงข้อมูลอย่างเป็นระบบ (Data Security)": "It protects data and controls access to it in an organized way"
+      }
+    },
+    {
+      "order": 1,
+      "quiz_type": "pre",
+      "text": "Which special method in Python works as the constructor, and runs automatically when an object is created?"
+    },
+    {
+      "order": 2,
+      "quiz_type": "pre",
+      "text": "Which choice describes the relationship between a class and an object most correctly?",
+      "choices": {
+        "Class คือพิมพ์เขียว ส่วน Object คือวัตถุจริงที่ถูกสร้างขึ้นจาก Class": "A class is the blueprint, and an object is the real thing created from the class",
+        "Object คือพิมพ์เขียว ส่วน Class คือตัวแปรเก็บข้อมูล": "An object is the blueprint, and a class is a variable that stores data",
+        "Class และ Object มีความหมายเดียวกัน สามารถใช้แทนกันได้": "A class and an object mean the same thing and can be used in place of each other",
+        "Class ใช้จัดการไฟล์ ส่วน Object ใช้จัดการหน่วยความจำ": "A class is used to manage files, and an object is used to manage memory"
+      }
+    },
+    {
+      "order": 3,
+      "quiz_type": "pre",
+      "text": "What is the first parameter of a class method (usually named self) for?",
+      "choices": {
+        "เป็นตัวแทนอ้างอิงถึงตัว Object นั้นๆ เอง": "It stands for the object itself",
+        "ใช้สำหรับส่งคืนค่าผลลัพธ์ของฟังก์ชัน": "It is used to return the result of the function",
+        "ใช้กำหนดประเภทข้อมูลของตัวแปร": "It is used to set the data type of a variable",
+        "เป็นชื่อสงวนสำหรับเรียกใช้งานฟังก์ชันภายนอก": "It is a reserved name for calling a function from outside"
+      }
+    },
+    {
+      "order": 4,
+      "quiz_type": "pre",
+      "text": "To hide an attribute so it cannot be reached directly from outside the class (a private attribute), which symbol must you put at the start of the variable name?"
+    },
+    {
+      "order": 5,
+      "quiz_type": "pre",
+      "text": "What is the main idea of hiding data and limiting access inside a class called?"
+    }
+  ],
+  "dialogues": []
+}

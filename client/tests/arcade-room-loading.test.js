@@ -33,15 +33,15 @@ function renderRoomBrowser(overrides = {}) {
 
 test('Arcade room browser keeps loading, empty, and error states distinct', () => {
   const loading = renderRoomBrowser();
-  assert.match(loading, /aria-label="กำลังโหลดห้อง Arcade/);
-  assert.doesNotMatch(loading, /noRoomsTitle|โหลดรายการห้องไม่สำเร็จ/);
+  assert.match(loading, /aria-label="loadingArcadeRooms"/);
+  assert.doesNotMatch(loading, /noRoomsTitle|roomsLoadFailed/);
 
   const empty = renderRoomBrowser({ roomsLoaded: true });
   assert.match(empty, /noRoomsTitle/);
-  assert.doesNotMatch(empty, /กำลังโหลดห้อง Arcade|โหลดรายการห้องไม่สำเร็จ/);
+  assert.doesNotMatch(empty, /loadingArcadeRooms|roomsLoadFailed/);
 
   const error = renderRoomBrowser({ roomsLoaded: true, roomsError: true });
-  assert.match(error, /โหลดรายการห้องไม่สำเร็จ/);
+  assert.match(error, /roomsLoadFailed/);
   assert.doesNotMatch(error, /noRoomsTitle/);
 });
 
@@ -51,6 +51,6 @@ test('Arcade room browser shows a skeleton again while refreshing prior rooms', 
   assert.match(ready, /Test room/);
 
   const refreshing = renderRoomBrowser({ rooms: [room], roomsLoaded: false });
-  assert.match(refreshing, /aria-label="กำลังโหลดห้อง Arcade/);
+  assert.match(refreshing, /aria-label="loadingArcadeRooms"/);
   assert.doesNotMatch(refreshing, /Test room/);
 });

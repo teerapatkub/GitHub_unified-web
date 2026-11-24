@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, ChevronLeft, ChevronRight, List } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 
 // The bar under the workbench: where you are (title, "ข้อ 2 / 5", passed?),
 // the list of the other problems, and the way back or on.
@@ -7,7 +8,10 @@ import { CheckCircle2, ChevronLeft, ChevronRight, List } from 'lucide-react';
 // items (optional): [{ id, label, done, active, onSelect }] - the problem list
 // back / next: { label, onClick, disabled } - either may be left out
 // extra: anything else that belongs on the right (Debug Lab's "new task")
-export default function WorkbenchFooter({ title, meta, done, doneLabel = 'ผ่านแล้ว', items, listLabel = 'โจทย์ทั้งหมด', back, next, extra }) {
+export default function WorkbenchFooter({ title, meta, done, doneLabel, items, listLabel, back, next, extra }) {
+  const { t } = useTranslation();
+  const doneText = doneLabel ?? t('workbench.passed');
+  const listText = listLabel ?? t('workbench.allProblems');
   const [open, setOpen] = useState(false);
   const rootRef = useRef(null);
 
@@ -31,8 +35,8 @@ export default function WorkbenchFooter({ title, meta, done, doneLabel = 'ผ่
             type="button"
             onClick={() => setOpen((value) => !value)}
             aria-expanded={open}
-            aria-label={listLabel}
-            title={listLabel}
+            aria-label={listText}
+            title={listText}
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-300 text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900"
           >
             <List className="h-5 w-5" aria-hidden="true" />
@@ -45,7 +49,7 @@ export default function WorkbenchFooter({ title, meta, done, doneLabel = 'ผ่
             {done ? (
               <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 font-bold text-emerald-700">
                 <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-                {doneLabel}
+                {doneText}
               </span>
             ) : null}
           </p>
@@ -53,7 +57,7 @@ export default function WorkbenchFooter({ title, meta, done, doneLabel = 'ผ่
 
         {open ? (
           <div className="absolute bottom-full left-0 z-40 mb-2 max-h-[60vh] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl">
-            <p className="px-2 pb-1 pt-1.5 text-xs font-bold text-slate-500">{listLabel}</p>
+            <p className="px-2 pb-1 pt-1.5 text-xs font-bold text-slate-500">{listText}</p>
             {items.map((item, index) => (
               <button
                 key={item.id}

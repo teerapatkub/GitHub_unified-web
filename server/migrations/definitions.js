@@ -23,6 +23,9 @@ const {
   CORE_SCHEMA_VERSION,
   DATA_API_SECURITY_VERSION,
   ENGLISH_NAMES_VERSION,
+  AI_TASK_LANG_VERSION,
+  BILINGUAL_FEEDBACK_VERSION,
+  CONTENT_EN_VERSION,
   MINI_GAME_CHOICES_VERSION,
   SCHEMA_CLEANUP_VERSION,
   TUTORIALS_SEEN_VERSION,
@@ -201,9 +204,23 @@ const createArcaneSetMigration = (up, signature) => defineMigration({
   up,
 });
 
+const createAiTaskLangMigration = (up, signature) => defineMigration({
+  version: AI_TASK_LANG_VERSION,
+  name: 'ai_task_language',
+  signature: signatureFor(up, signature),
+  up,
+});
+
 const createArcaneArtworkMigration = (up, signature) => defineMigration({
   version: ARCANE_ARTWORK_VERSION,
   name: 'arcane_theme_artwork',
+  signature: signatureFor(up, signature),
+  up,
+});
+
+const createBilingualFeedbackMigration = (up, signature) => defineMigration({
+  version: BILINGUAL_FEEDBACK_VERSION,
+  name: 'bilingual_feedback_and_mail',
   signature: signatureFor(up, signature),
   up,
 });
@@ -215,7 +232,17 @@ const createArcaneDescriptionMigration = (up, signature) => defineMigration({
   up,
 });
 
+const createContentEnMigration = (up, signature) => defineMigration({
+  version: CONTENT_EN_VERSION,
+  name: 'content_in_english',
+  signature: signatureFor(up, signature),
+  up,
+});
+
 module.exports = {
+  createContentEnMigration,
+  createBilingualFeedbackMigration,
+  createAiTaskLangMigration,
   createArcaneDescriptionMigration,
   createArcaneArtworkMigration,
   createArcaneSetMigration,

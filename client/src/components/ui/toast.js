@@ -25,6 +25,6 @@ export function subscribeToasts(listener) {
 export function friendlyError(serverMessage, fallback, lang = 'th') {
   const text = String(serverMessage || '').trim();
   if (!text) return fallback;
-  const isThai = /[฀-๿]/.test(text);
+  const isThai = /[฀-๿]/.test(text); // i18n-ignore: detects Thai in a server message, not display text
   return (lang === 'th') === isThai ? text : fallback;
 }

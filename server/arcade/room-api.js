@@ -1,4 +1,6 @@
 // Room polling and membership responses contain public gameplay state only.
+const { msg } = require('../i18n/messages');
+const { requestLang } = require('../i18n/lang');
 const arcadeConfig = require('../../shared/arcadeConfig.json');
 const { rematchRoster } = require('./match-api');
 const { gradeSubmission } = require('../problemGrader');
@@ -50,7 +52,7 @@ function installArcadeRoomReads(app, db) {
       const [rooms] = await db.query(`SELECT r.*, m.final_standings, m.ended_at AS previous_match_ended_at, clock_timestamp() AS server_now FROM arcade_rooms r
         LEFT JOIN arcade_matches m ON m.match_id = r.current_match_id WHERE r.room_id = ?`, [roomId]);
       if (!rooms || rooms.length === 0) {
-        return res.status(404).json({ error: 'ไม่พบห้องแข่งขัน' });
+        return res.status(404).json({ error: msg(req, 'arcade.matchRoomNotFound') });
       }
       const [participants] = await db.query(
         `SELECT * FROM arcade_participants WHERE room_id = ? ORDER BY joined_at ASC`,
@@ -94,14 +96,14 @@ function installArcadeRoomReads(app, db) {
   app.get('/api/arcade/rooms/:id/round', async (req, res) => {
     try {
       const [[room]] = await db.query('SELECT * FROM arcade_rooms WHERE room_id = ?', [req.params.id]);
-      if (!room) return res.status(404).json({ error: 'ไม่พบห้อง' });
+      if (!room) return res.status(404).json({ error: msg(req, 'arcade.roomNotFound') });
       const [[viewer]] = await db.query(
         `SELECT match_id FROM arcade_participants WHERE room_id = ? AND user_name = ? AND participant_kind = 'human'`,
         [room.room_id, req.player.username]
       );
-      if (!viewer || viewer.match_id !== room.current_match_id) return res.status(403).json({ error: 'เฉพาะผู้เล่นในแมตช์นี้เท่านั้น' });
+      if (!viewer || viewer.match_id !== room.current_match_id) return res.status(403).json({ error: msg(req, 'arcade.matchPlayersOnly') });
       const match = /^ROUND_([1-4])$/.exec(room.phase || '');
-      if (room.status !== 'PLAYING' || !match) return res.status(409).json({ error: 'ตอนนี้ไม่ได้อยู่ในรอบแข่ง' });
+      if (room.status !== 'PLAYING' || !match) return res.status(409).json({ error: msg(req, 'arcade.notInRound') });
       const roundNum = Number(match[1]);
       const kind = roundKindOf(room, roundNum);
       const taskId = Array.isArray(room.round_task_ids) ? room.round_task_ids[roundNum - 1] : undefined;
@@ -110,7 +112,7 @@ function installArcadeRoomReads(app, db) {
         ...publicRoundView(kind, problem, `${room.current_match_id}:${req.player.username}`) });
     } catch (err) {
       console.error('❌ GET /api/arcade/rooms/:id/round error:', err.message);
-      res.status(500).json({ error: 'โหลดข้อมูลรอบไม่สำเร็จ' });
+      res.status(500).json({ error: msg(req, 'arcade.roundLoadFailed') });
     }
   });
 
@@ -128,7 +130,7 @@ function installArcadeRoomReads(app, db) {
       const roomId = req.params.id;
       const target = req.params.user_name;
       const viewer = req.player.username;
-      if (!viewer) return res.status(400).json({ error: 'ต้องระบุผู้ขอดู' });
+      if (!viewer) return res.status(400).json({ error: msg(req, 'arcade.needViewer') });
 
       const [rows] = await db.query(
         `SELECT p.participant_kind, p.user_name, p.draft_code, p.submitted_code, p.has_submitted,
@@ -139,15 +141,15 @@ function installArcadeRoomReads(app, db) {
       );
       const viewerRow = rows.find((r) => r.user_name === viewer);
       const targetRow = rows.find((r) => r.user_name === target);
-      if (!viewerRow || viewerRow.participant_kind !== 'human') return res.status(404).json({ error: 'ไม่พบผู้ขอดูในห้องนี้' });
-      if (!targetRow) return res.status(404).json({ error: 'ไม่พบผู้เล่นคนนี้ในห้อง' });
+      if (!viewerRow || viewerRow.participant_kind !== 'human') return res.status(404).json({ error: msg(req, 'arcade.viewerNotFound') });
+      if (!targetRow) return res.status(404).json({ error: msg(req, 'arcade.playerNotInRoom') });
 
       const lookingAtSelf = viewer === target;
       const mayWatch = lookingAtSelf
         || Number(viewerRow.has_submitted) === 1
         || Number(viewerRow.is_eliminated) === 1;
       if (!mayWatch) {
-        return res.status(403).json({ error: 'ดูโค้ดของผู้เล่นคนอื่นได้หลังจากส่งคำตอบแล้วเท่านั้น' });
+        return res.status(403).json({ error: msg(req, 'arcade.codeAfterSubmit') });
       }
 
       const submitted = Number(targetRow.has_submitted) === 1;
@@ -172,7 +174,7 @@ function installArcadeRoomReads(app, db) {
   app.get('/api/arcade/players/:user_name/history', async (req, res) => {
     try {
       const userName = req.player.username;
-      if (req.params.user_name !== userName) return res.status(403).json({ error: 'ดูประวัติโค้ดได้เฉพาะบัญชีของคุณ' });
+      if (req.params.user_name !== userName) return res.status(403).json({ error: msg(req, 'arcade.historyOwnOnly') });
       const limit = Math.min(50, Math.max(1, parseInt(req.query.limit, 10) || 10));
       const before = parseInt(req.query.before, 10);
 
@@ -208,7 +210,7 @@ function installArcadeRoomReads(app, db) {
         `SELECT h.id AS history_id, h.match_id, h.room_id, h.room_code, h.room_name, h.difficulty, h.round_duration_mode,
             h.round_num, h.code, h.pass_count, h.total_count, h.quality_score, h.time_used_seconds,
             h.score_multiplier, h.round_score, h.match_ended_at,
-            h.quality_rubric, h.quality_reason, h.quality_feedback, h.quality_source,
+            h.quality_rubric, h.quality_reason, h.quality_feedback, h.quality_feedback_en, h.quality_source,
             rr.final_rank, COALESCE(rr.coins, 0) AS coins_awarded, m.round_format, m.round_kinds
         FROM arcade_round_history h
         LEFT JOIN arcade_reward_receipts rr ON rr.match_id = h.match_id AND rr.user_name = h.user_name
@@ -251,7 +253,7 @@ function installArcadeRoomReads(app, db) {
           score_multiplier: row.score_multiplier,
           round_score: row.round_score,
           quality_rubric: row.quality_rubric, quality_reason: row.quality_reason,
-          quality_feedback: row.quality_feedback, quality_source: row.quality_source
+          quality_feedback: row.quality_feedback, quality_feedback_en: row.quality_feedback_en, quality_source: row.quality_source
         });
       }
 
@@ -266,12 +268,12 @@ function installArcadeRoomReads(app, db) {
     try {
       const roomId = req.params.id;
       const userName = req.player.username;
-      if (!userName) return res.status(400).json({ error: 'ต้องระบุชื่อผู้เล่น' });
+      if (!userName) return res.status(400).json({ error: msg(req, 'arcade.needPlayerName') });
 
       const [rows] = await db.query(
         `SELECT h.id AS history_id, h.round_num, h.code, h.pass_count, h.total_count, h.quality_score, h.time_used_seconds,
           h.score_multiplier, h.round_score, h.match_ended_at,
-          h.quality_rubric, h.quality_reason, h.quality_feedback, h.quality_source, m.round_kinds
+          h.quality_rubric, h.quality_reason, h.quality_feedback, h.quality_feedback_en, h.quality_source, m.round_kinds
         FROM arcade_round_history h LEFT JOIN arcade_matches m ON m.match_id = h.match_id
         WHERE h.room_id = ? AND h.user_name = ?
          AND h.match_id = COALESCE(?, (SELECT current_match_id FROM arcade_rooms WHERE room_id = ?))
@@ -297,46 +299,65 @@ function installArcadeRoomReads(app, db) {
   const adviceInFlight = new Map();
   app.post('/api/arcade/history/:historyId/advice', async (req, res) => {
     const historyId = Number(req.params.historyId);
-    if (!Number.isSafeInteger(historyId) || historyId <= 0) return res.status(400).json({ error: 'รหัสรอบไม่ถูกต้อง' });
+    if (!Number.isSafeInteger(historyId) || historyId <= 0) return res.status(400).json({ error: msg(req, 'arcade.badRoundId') });
     try {
       const [[row]] = await db.query(
         `SELECT h.id, h.user_name, h.round_num, h.code, h.match_ended_at, h.quality_rubric, h.quality_reason,
-            h.quality_feedback, h.quality_source, m.round_task_ids
+            h.quality_feedback, h.quality_feedback_en, h.quality_source, m.round_task_ids
          FROM arcade_round_history h LEFT JOIN arcade_matches m ON m.match_id = h.match_id
          WHERE h.id = ?`, [historyId]);
       // Someone else's round and no round look the same: ids are not a way to
       // find out who played what.
-      if (!row || row.user_name !== req.player.username) return res.status(404).json({ error: 'ไม่พบรอบนี้' });
-      if (!row.match_ended_at) return res.status(409).json({ error: 'ดูคำแนะนำได้หลังจบแมตช์' });
+      if (!row || row.user_name !== req.player.username) return res.status(404).json({ error: msg(req, 'arcade.roundNotFound') });
+      if (!row.match_ended_at) return res.status(409).json({ error: msg(req, 'arcade.adviceAfterMatch') });
       // Only rows scored by measurement (or by the model judge before it,
       // ADR 0006) ever get model-written text here; an untouched starter, a
       // flagged answer or a fallback keeps the server's own fixed message.
+      const lang = requestLang(req);
+      const en = lang === 'en';
+      // Advice is kept once per language: Thai in quality_feedback, English in
+      // quality_feedback_en. A row holding only the other language is asked
+      // for again in this one (the model, or the measured findings).
+      const stored = en ? row.quality_feedback_en : row.quality_feedback;
       const storedSource = ['metrics', 'ai'].includes(row.quality_source) ? 'ai' : 'metrics';
-      if (row.quality_feedback) return res.json({ advice: row.quality_feedback, source: storedSource });
+      if (stored) return res.json({ advice: stored, source: storedSource });
+      // A fixed message the server wrote itself (untouched starter, flagged
+      // answer) is not model advice: it is shown in whichever language exists
+      // rather than being sent to the model.
+      if (row.quality_feedback && !['metrics', 'ai'].includes(row.quality_source)) {
+        return res.json({ advice: row.quality_feedback, source: 'metrics' });
+      }
 
       const findings = row.quality_rubric?.findings || [];
-      const judged = { rubric: row.quality_rubric, reason: row.quality_reason, feedback: summarise(findings).feedback };
+      const summary = summarise(findings, lang);
+      const judged = { rubric: row.quality_rubric, reason: en ? summary.reason : row.quality_reason, feedback: summary.feedback };
       if (!row.quality_rubric) return res.json({ advice: judged.feedback || judged.reason || '', source: 'metrics' });
       const taskId = Array.isArray(row.round_task_ids) ? row.round_task_ids[row.round_num - 1] : undefined;
       const problem = await loadArcadeProblem(db, taskId);
 
       // A match from before round_task_ids was kept has no problem to show the
       // model; the code and the findings still say enough.
-      if (!adviceInFlight.has(historyId)) {
-        adviceInFlight.set(historyId, (async () => {
-          const verdict = problem ? await gradeSubmission({ problem, code: row.code || '' }) : null;
-          const advice = await arcadeCodeJudge().advise({ problem, code: row.code || '', verdict, judged });
+      // One call per round and language.
+      const flightKey = `${historyId}:${lang}`;
+      if (!adviceInFlight.has(flightKey)) {
+        adviceInFlight.set(flightKey, (async () => {
+          const verdict = problem ? await gradeSubmission({ problem, code: row.code || '', lang }) : null;
+          const advice = await arcadeCodeJudge().advise({ problem, code: row.code || '', verdict, judged, lang });
           if (advice.source === 'ai') {
-            await db.query('UPDATE arcade_round_history SET quality_feedback = ? WHERE id = ? AND quality_feedback IS NULL', [advice.text, historyId]);
+            if (en) {
+              await db.query('UPDATE arcade_round_history SET quality_feedback_en = ? WHERE id = ? AND quality_feedback_en IS NULL', [advice.text, historyId]);
+            } else {
+              await db.query('UPDATE arcade_round_history SET quality_feedback = ? WHERE id = ? AND quality_feedback IS NULL', [advice.text, historyId]);
+            }
           }
           return advice;
-        })().finally(() => adviceInFlight.delete(historyId)));
+        })().finally(() => adviceInFlight.delete(flightKey)));
       }
-      const advice = await adviceInFlight.get(historyId);
+      const advice = await adviceInFlight.get(flightKey);
       res.json({ advice: advice.text, source: advice.source });
     } catch (err) {
       console.error('❌ POST /api/arcade/history/:id/advice error:', err.message);
-      res.status(500).json({ error: 'โหลดคำแนะนำไม่สำเร็จ' });
+      res.status(500).json({ error: msg(req, 'arcade.adviceLoadFailed') });
     }
   });
 }

@@ -2,6 +2,9 @@
 // Runtime environment variables supplied by the deploy platform take
 // precedence. The local file only fills values that were not provided.
 require('dotenv').config({ path: require('path').join(__dirname, '.env') });
+const { msg } = require('./i18n/messages');
+const { requestLang } = require('./i18n/lang');
+const { rankMail } = require('./competitiveMail');
 const express = require('express');
 const cors = require('cors');
 const compression = require('compression');
@@ -9,6 +12,7 @@ const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
 const nodemailer = require('nodemailer');
 const { createLlmCaller, llmSettingsFromEnv } = require('./ai/llm');
+const { withLumiRules } = require('./ai/lumi-rules');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
@@ -100,6 +104,7 @@ const db = require('./db');
 const { createThemeRouter } = require('./themeRoutes');
 const { createLessonAdminRouter } = require('./lessonAdminRoutes');
 const { createLessonContentRouter } = require('./lessonContentRoutes');
+const { enSelect } = require('./contentEnColumns');
 const { createStudentProgressRouter } = require('./studentProgressRoutes');
 const { createPromotionExamRouter } = require('./promotionExamRoutes');
 const { createDiskAssetStore, createSupabaseAssetStore } = require('./assetStore');
@@ -743,29 +748,14 @@ const _miniGameModuleCache = new Map();
 
 // ==========================================
 // AI routes
-// Lumi runs on a 4 GB laptop GPU at ~13 tokens/s (2026-10-25). Asked for no
-// length, the model wrote 600+ tokens and 8 of 10 questions ran into
-// LLM_TIMEOUT_MS, so the answer is asked to be short and capped. The rule joins
-// the page's own system message: a chat template takes only one.
-const LUMI_LENGTH_RULE = 'ตอบเป็นภาษาไทย สั้น กระชับ ไม่เกิน 5 บรรทัด ยกตัวอย่างโค้ดได้ไม่เกิน 5 บรรทัด';
-// Lumi is a woman (the mascot and the tour speak as one). Added here, with the
-// length rule, so every page's chat gets it whatever system message it sends;
-// left to the model, it answered with "ครับ" and "ผม".
-const LUMI_PERSONA_RULE = 'Lumi เป็นผู้หญิง แทนตัวเองว่า "ลูมี่" หรือ "เรา" ลงท้ายประโยคด้วย "ค่ะ" หรือ "คะ" เสมอ ห้ามใช้ "ครับ" หรือ "ผม"';
-const LUMI_RULES = `${LUMI_PERSONA_RULE}\n${LUMI_LENGTH_RULE}`;
+// Lumi runs on a 4 GB laptop GPU at ~13 tokens/s (2026-10-25): the answer is
+// asked to be short and capped. The rules (length, persona) are in
+// ai/lumi-rules.js, one version per language, and join the page's own system
+// message: a chat template takes only one.
 const LUMI_MAX_TOKENS = 400;
 // How long a streamed answer may take to start once the model has the request:
 // on the CPU-only host the prompt (problem + code) is read before the first word.
 const LUMI_FIRST_TOKEN_MS = Number(process.env.LLM_FIRST_TOKEN_MS) || 30000;
-const withLumiLengthRule = (messages) => {
-    const list = Array.isArray(messages) ? messages : [];
-    if (list[0]?.role === 'system') {
-        return [{ ...list[0], content: `${list[0].content}\n${LUMI_RULES}` }, ...list.slice(1)];
-    }
-    return [{ role: 'system', content: `คุณคือ Lumi ผู้ช่วยสอน Python สำหรับผู้เริ่มต้น\n${LUMI_RULES}` }, ...list];
-};
-
-const LUMI_UNAVAILABLE = '✨ อ๊ะ! พลังเวทมนตร์ของ Lumi ขัดข้องชั่วคราว ลองถามใหม่อีกทีน้า~';
 // Two pages once sent `message` instead of `messages`, and the model, given only
 // a system prompt, introduced itself to every question (2026-11-12). A request
 // with no question in it is refused instead of reaching the model.
@@ -777,10 +767,12 @@ app.post('/api/ai/chat', async (req, res) => {
     if (!hasLearnerQuestion(messages)) {
         return res.status(400).json({
             error: 'messages must contain at least one user message',
-            reply: 'Lumi ยังไม่ได้รับคำถามเลย ลองพิมพ์คำถามอีกครั้งนะคะ',
+            reply: msg(req, 'lumi.noQuestion'),
         });
     }
-    const prompt = withLumiLengthRule(messages);
+    const lang = requestLang(req);
+    const prompt = withLumiRules(messages, lang);
+    const unavailable = msg(lang, 'lumi.unavailable');
 
     // A browser that asks for text/event-stream gets the answer as it is
     // written (see ai/llm.js stream): on the CPU-only host a full answer takes
@@ -796,12 +788,12 @@ app.post('/api/ai/chat', async (req, res) => {
             return res.json({ reply });
         } catch (error) {
             console.error('❌ Lumi Error:', error.message);
-            return res.status(500).json({ reply: LUMI_UNAVAILABLE });
+            return res.status(500).json({ reply: unavailable });
         }
     }
 
     if (!chatLlm.enabled) {
-        return res.status(500).json({ reply: LUMI_UNAVAILABLE });
+        return res.status(500).json({ reply: unavailable });
     }
 
     // `no-transform` keeps the compression middleware from buffering the
@@ -836,7 +828,7 @@ app.post('/api/ai/chat', async (req, res) => {
     } catch (error) {
         if (!gone.signal.aborted) {
             console.error('❌ Lumi Error:', error.message);
-            send({ error: LUMI_UNAVAILABLE });
+            send({ error: unavailable });
         }
     } finally {
         if (!res.writableEnded) res.end();
@@ -1195,7 +1187,39 @@ const getLearningModeConfig = (mode = 'exercise') => {
     };
 };
 
-const buildFallbackLearningTask = (mode = 'exercise', level = 1) => {
+// The built-in tasks' instructions in English. The titles, example, starter
+// code and tests below are already English and are the same in both languages:
+// only the prose around the code changes.
+const FALLBACK_INSTRUCTIONS_EN = {
+    challengeHigh: [
+        'Read the sales figures for 3 months from the user and calculate the average.',
+        'Check whether the latest month is higher than the average.',
+        'Print the result as Average is [value] and Trend is Rising/Falling.',
+    ],
+    challengeLow: [
+        'Write a program that reads a product price from the user and calculates the total price including 7% VAT.',
+        'Print the result as Total price with VAT is [value].',
+    ],
+    exerciseHigh: [
+        'Fix the code so it reads the price and the discount percent from the user.',
+        'Calculate the final price after the discount correctly.',
+        'Print the result as Final price is [value].',
+    ],
+    exerciseLow: [
+        'Fix the code so it reads a salary from the user and calculates 7% VAT.',
+        'Make sure the result is printed as Tax is [value].',
+    ],
+};
+
+const buildFallbackLearningTask = (mode = 'exercise', level = 1, lang = 'th') => {
+    const task = buildThaiFallbackLearningTask(mode, level);
+    if (lang !== 'en') return task;
+    const high = Number(level || 1) >= (getLearningModeConfig(mode).mode === 'challenge' ? 4 : 3);
+    const key = `${getLearningModeConfig(mode).mode}${high ? 'High' : 'Low'}`;
+    return { ...task, instructions: FALLBACK_INSTRUCTIONS_EN[key] };
+};
+
+const buildThaiFallbackLearningTask = (mode = 'exercise', level = 1) => {
     const config = getLearningModeConfig(mode);
     const numericLevel = Number(level || 1);
 
@@ -1274,9 +1298,9 @@ const buildFallbackLearningTask = (mode = 'exercise', level = 1) => {
     };
 };
 
-const normalizeGeneratedLearningTask = (task, mode = 'exercise', level = 1) => {
+const normalizeGeneratedLearningTask = (task, mode = 'exercise', level = 1, lang = 'th') => {
     const config = getLearningModeConfig(mode);
-    const fallback = buildFallbackLearningTask(mode, level);
+    const fallback = buildFallbackLearningTask(mode, level, lang);
     const instructions = Array.isArray(task?.instructions) ? task.instructions.filter(Boolean) : fallback.instructions;
     const tests = Array.isArray(task?.testCases) ? task.testCases.filter((test) => test?.expected != null) : fallback.testCases;
     const example = task?.example && typeof task.example === 'object' ? task.example : fallback.example;
@@ -1367,10 +1391,16 @@ const verifyGeneratedLearningTask = async (task) => {
 // Labs (docs/llm-benchmark, 2026-10-27): the learner waited 20-45 s for a
 // problem that was then thrown away. A Debug Lab comes from the bank, or is the
 // built-in one when the bank has nothing left.
-const generateLearningTaskWithAI = async ({ mode = 'exercise', level = 1 }) => {
+const generateLearningTaskWithAI = async ({ mode = 'exercise', level = 1, lang = 'th' }) => {
     const config = getLearningModeConfig(mode);
-    if (config.mode !== 'challenge') return normalizeGeneratedLearningTask({}, mode, level);
+    if (config.mode !== 'challenge') return normalizeGeneratedLearningTask({}, mode, level, lang);
     const descriptiveLevel = normalizePlayerLevel(level);
+    // Only the words around the code follow the learner's language. The starter
+    // code, the solution and every test's input and expected output are code and
+    // are never translated.
+    const languageRule = lang === 'en'
+        ? 'Write the title and instructions in English.'
+        : 'Write the title and instructions in Thai.';
     const prompt = `
 You are a game designer for a Python learning platform.
 Create ONE challenge task for a ${descriptiveLevel} learner.
@@ -1390,6 +1420,7 @@ Return ONLY valid JSON with this exact structure:
 }
 
 Rules:
+- ${languageRule} Keep code, test inputs and expected outputs exactly as the program prints them.
 - The task must be solvable in one Python file.
 - Use beginner/intermediate/advanced Python topics based on level.
 - Generate 3 or 4 test cases.
@@ -1412,12 +1443,12 @@ Rules:
             throw new Error('AI task response is not valid JSON');
         }
 
-        return normalizeGeneratedLearningTask(await verifyGeneratedLearningTask(parsed), mode, level);
+        return normalizeGeneratedLearningTask(await verifyGeneratedLearningTask(parsed), mode, level, lang);
     } catch (error) {
         // Never fatal: a built-in task is a far better outcome for the learner
         // than an error screen, so the endpoint keeps working while the model is down.
         console.error(`⚠️ AI learning task generation failed for ${mode}, serving the built-in task instead:`, error.message);
-        return normalizeGeneratedLearningTask({}, mode, level);
+        return normalizeGeneratedLearningTask({}, mode, level, lang);
     }
 };
 
@@ -1439,9 +1470,68 @@ Rules:
 //
 // Returns null when the bank has nothing to offer, and the caller falls back to
 // the model.
-const DEBUG_LAB_INSTRUCTION = 'โค้ดด้านล่างมีบั๊ก 1 จุด: รันได้แต่ผลลัพธ์ผิด หาจุดที่ผิดแล้วแก้ให้ได้ผลลัพธ์ตามตัวอย่าง';
+const DEBUG_LAB_INSTRUCTION = {
+    th: 'โค้ดด้านล่างมีบั๊ก 1 จุด: รันได้แต่ผลลัพธ์ผิด หาจุดที่ผิดแล้วแก้ให้ได้ผลลัพธ์ตามตัวอย่าง',
+    en: 'The code below has 1 bug: it runs but prints the wrong output. Find it and fix it so the output matches the example.',
+};
 const { plantBug } = require('./debugLab');
-const drawLearningTaskFromBank = async ({ userId, mode, level }) => {
+
+// A bank problem's title and instruction lines in one language. The bank carries
+// both languages on every problem; a problem with no text in the asked language
+// shows the other one rather than a blank. The description is one block of prose
+// that the page renders as a numbered list; splitting on line breaks keeps the
+// author's own paragraphing instead of inventing steps that were never written.
+const wordBankProblem = (row, lang, withBugLine) => {
+    const wanted = lang === 'en'
+        ? { title: row.title_en || row.title_th, desc: row.desc_en || row.desc_th }
+        : { title: row.title_th || row.title_en, desc: row.desc_th || row.desc_en };
+    const lines = String(wanted.desc || '')
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean);
+    return {
+        title: wanted.title,
+        instructions: [
+            ...(withBugLine ? [DEBUG_LAB_INSTRUCTION[lang === 'en' ? 'en' : 'th']] : []),
+            ...(lines.length ? lines : [String(wanted.desc || '').trim()]),
+        ],
+    };
+};
+
+// The same task in the other language. Switching language must not work as a
+// free reroll, so the twin of a bank-drawn task is the SAME problem: same
+// starter code (and planted bug), tests, example and rewards, with only the
+// words taken in the request language. A model-generated or built-in task has no
+// problem_id to re-word, so it gets a fresh draw instead - and the caller copies
+// the existing task's rewards onto it, so it cannot be picked for more.
+const twinOfActiveTask = async (existing, lang) => {
+    if (!existing?.problem_id) return null;
+    const [rows] = await db.execute(
+        'SELECT title_th, title_en, desc_th, desc_en FROM problems WHERE problem_id = ?',
+        [existing.problem_id]
+    );
+    if (!rows[0]) return null;
+    const payload = typeof existing.ai_payload === 'object' && existing.ai_payload
+        ? existing.ai_payload
+        : (safeJsonParse(existing.ai_payload, {}) || {});
+    const worded = wordBankProblem(rows[0], lang, Boolean(payload.plantedBug));
+    return {
+        problemId: Number(existing.problem_id),
+        title: worded.title,
+        sectionLabel: existing.section_label,
+        subtitle: existing.subtitle,
+        accent: existing.accent,
+        instructions: worded.instructions,
+        example: { input: existing.example_input || '', output: existing.example_output || '' },
+        starterCode: existing.starter_code || '',
+        testCases: safeJsonParse(existing.test_cases_json, []),
+        ...(payload.plantedBug ? { plantedBug: payload.plantedBug } : {}),
+        rewardXp: Number(existing.reward_xp || 0),
+        rewardCoins: Number(existing.reward_coins || 0),
+    };
+};
+
+const drawLearningTaskFromBank = async ({ userId, mode, level, lang = 'th' }) => {
     const config = getLearningModeConfig(mode);
     // Later chapters unlock as the learner levels up, so a beginner is not
     // handed a problem about decorators on their first visit. The gate is
@@ -1452,10 +1542,13 @@ const drawLearningTaskFromBank = async ({ userId, mode, level }) => {
     // (debugLab.js). Only some problems have a bug that changes their answer,
     // so it draws several and uses the first that does.
     const isDebugLab = config.mode === 'exercise';
+    // In English, problems that have English text come first (random within each
+    // group), so English mode is not handed a Thai title while an English one
+    // exists. With none in the pool, the Thai fallback in wordBankProblem stays.
     const select = async (useGate) => {
         const [rows] = await db.query(
             `SELECT m.problem_id, m.xp_reward, m.coin_reward, m.lesson_id,
-                    p.title_th, p.desc_th, p.starter_code, p.test_cases, p.solution_code
+                    p.title_th, p.desc_th, p.title_en, p.desc_en, p.starter_code, p.test_cases, p.solution_code
                FROM problem_modes m
                JOIN problems p ON p.problem_id = m.problem_id
               WHERE m.mode = 'lesson'
@@ -1469,7 +1562,7 @@ const drawLearningTaskFromBank = async ({ userId, mode, level }) => {
                      WHERE user_id = ? AND problem_id IS NOT NULL
                      ORDER BY updated_at DESC LIMIT 8
                 )
-              ORDER BY random()
+              ORDER BY ${lang === 'en' ? "(NULLIF(TRIM(p.title_en), '') IS NULL), " : ''}random()
               LIMIT ${isDebugLab ? 12 : 1}`,
             useGate ? [lessonCeiling, userId] : [userId]
         );
@@ -1501,27 +1594,18 @@ const drawLearningTaskFromBank = async ({ userId, mode, level }) => {
     const cases = casesOf(row);
     if (cases.length === 0) return null;
 
-    // The description is one block of prose; the page renders a numbered list.
-    // Splitting on blank lines keeps the author's own paragraphing instead of
-    // inventing steps that were never written.
-    const instructions = String(row.desc_th || '')
-        .split('\n')
-        .map((line) => line.trim())
-        .filter(Boolean);
+    const worded = wordBankProblem(row, lang, Boolean(bug));
 
     const [xpMin] = config.rewardXpRange;
     const [coinMin] = config.rewardCoinsRange;
 
     return {
         problemId: Number(row.problem_id),
-        title: row.title_th,
+        title: worded.title,
         sectionLabel: config.sectionLabel,
         subtitle: config.subtitle,
         accent: config.accent,
-        instructions: [
-            ...(bug ? [DEBUG_LAB_INSTRUCTION] : []),
-            ...(instructions.length ? instructions : [String(row.desc_th || '').trim()]),
-        ],
+        instructions: worded.instructions,
         example: {
             input: String(cases[0]?.input ?? ''),
             output: String(cases[0]?.expected ?? ''),
@@ -1543,6 +1627,9 @@ const serializeLearningTask = (row) => {
     const instructions = safeJsonParse(row.instructions_json, []);
     return {
         taskId: row.task_id,
+        // Both languages' tasks for one problem share this id; the page uses
+        // it to keep the learner's work across a language switch.
+        problemId: row.problem_id == null ? null : Number(row.problem_id),
         userId: row.user_id,
         mode: row.mode,
         title: row.title,
@@ -1565,17 +1652,23 @@ const serializeLearningTask = (row) => {
     };
 };
 
-const createLearningTaskRecord = async (executor, { userId, mode, level }) => {
+const createLearningTaskRecord = async (executor, { userId, mode, level, lang = 'th', rerollsUsed = 0, presetTask = null, rewardsFrom = null }) => {
     // The bank first, the model only when the bank has nothing left to give.
     // A banked problem has been run against its own reference solution; a
     // generated one has never been run by anybody.
-    const generatedTask = (await drawLearningTaskFromBank({ userId, mode, level }))
-        || await generateLearningTaskWithAI({ mode, level });
+    const generatedTask = presetTask
+        || (await drawLearningTaskFromBank({ userId, mode, level, lang }))
+        || await generateLearningTaskWithAI({ mode, level, lang });
+    // The other-language twin of a task that could not be re-worded: same pay.
+    if (!presetTask && rewardsFrom) {
+        generatedTask.rewardXp = Number(rewardsFrom.xp || 0);
+        generatedTask.rewardCoins = Number(rewardsFrom.coins || 0);
+    }
     const config = getLearningModeConfig(mode);
     const [insertResult] = await executor.execute(
         `INSERT INTO learning_ai_tasks
-        (user_id, mode, title, section_label, subtitle, accent, instructions_json, example_input, example_output, starter_code, test_cases_json, reward_xp, reward_coins, rerolls_used, max_rerolls, status, ai_payload, problem_id)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 3, 'ACTIVE', ?, ?) RETURNING task_id`,
+        (user_id, mode, title, section_label, subtitle, accent, instructions_json, example_input, example_output, starter_code, test_cases_json, reward_xp, reward_coins, rerolls_used, max_rerolls, status, ai_payload, problem_id, lang)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 3, 'ACTIVE', ?, ?, ?) RETURNING task_id`,
         [
             userId,
             config.mode,
@@ -1590,8 +1683,10 @@ const createLearningTaskRecord = async (executor, { userId, mode, level }) => {
             JSON.stringify(generatedTask.testCases),
             generatedTask.rewardXp,
             generatedTask.rewardCoins,
+            rerollsUsed,
             JSON.stringify(generatedTask),
             generatedTask.problemId ?? null,
+            lang,
         ]
     );
 
@@ -1639,7 +1734,7 @@ app.get('/api/user/profile/:userId', async (req, res) => {
         );
 
         if (rows.length === 0) {
-            return res.status(404).json({ error: 'User not found' });
+            return res.status(404).json({ error: msg(req, 'profile.userNotFound') });
         }
 
         const user = rows[0];
@@ -1672,7 +1767,7 @@ app.get('/api/user/profile/:userId', async (req, res) => {
         });
     } catch (error) {
         console.error('❌ /api/user/profile error:', error.message);
-        res.status(500).json({ error: 'Failed to load user profile' });
+        res.status(500).json({ error: msg(req, 'profile.loadUserFailed') });
     }
 });
 
@@ -1684,7 +1779,7 @@ app.get('/api/user/profile/:userId', async (req, res) => {
 // ==========================================================================
 app.get('/api/profile/:userId', async (req, res) => {
     const userId = Number(req.params.userId);
-    if (!userId) return res.status(400).json({ error: 'userId is required' });
+    if (!userId) return res.status(400).json({ error: msg(req, 'common.userIdRequired') });
 
     try {
         const [userRows] = await db.execute(
@@ -1694,7 +1789,7 @@ app.get('/api/profile/:userId', async (req, res) => {
                FROM users WHERE user_id = ? LIMIT 1`,
             [userId]
         );
-        if (userRows.length === 0) return res.status(404).json({ error: 'User not found' });
+        if (userRows.length === 0) return res.status(404).json({ error: msg(req, 'profile.userNotFound') });
         const user = userRows[0];
 
         const [equippedItems] = await db.execute(
@@ -1983,7 +2078,7 @@ app.get('/api/profile/:userId', async (req, res) => {
         });
     } catch (error) {
         console.error('❌ /api/profile error:', describeError(error));
-        res.status(500).json({ error: 'Failed to load profile' });
+        res.status(500).json({ error: msg(req, 'profile.loadFailed') });
     }
 });
 
@@ -1997,12 +2092,12 @@ app.put('/api/profile/:userId/showcase', async (req, res) => {
     const userId = Number(req.params.userId);
     const ids = Array.isArray(req.body?.achievement_ids) ? req.body.achievement_ids : null;
     if (!userId || !ids) {
-        return res.status(400).json({ error: 'userId and achievement_ids are required' });
+        return res.status(400).json({ error: msg(req, 'profile.showcaseRequired') });
     }
     // Deduplicate before counting: the same id sent twice is still one pick.
     const wanted = [...new Set(ids.map(Number).filter(Number.isFinite))];
     if (wanted.length > PROFILE_SHOWCASE_MAX) {
-        return res.status(400).json({ error: `เลือกได้สูงสุด ${PROFILE_SHOWCASE_MAX} รายการ`, max: PROFILE_SHOWCASE_MAX });
+        return res.status(400).json({ error: msg(req, 'profile.showcaseMax', { max: PROFILE_SHOWCASE_MAX }), max: PROFILE_SHOWCASE_MAX });
     }
 
     const connection = await db.getConnection();
@@ -2018,7 +2113,7 @@ app.put('/api/profile/:userId/showcase', async (req, res) => {
             );
             if (owned.length !== wanted.length) {
                 await connection.rollback();
-                return res.status(400).json({ error: 'เลือกได้เฉพาะความสำเร็จที่ปลดล็อกแล้ว' });
+                return res.status(400).json({ error: msg(req, 'profile.showcaseUnlockedOnly') });
             }
         }
 
@@ -2035,7 +2130,7 @@ app.put('/api/profile/:userId/showcase', async (req, res) => {
     } catch (err) {
         await connection.rollback();
         console.error('❌ PUT /api/profile/:userId/showcase error:', describeError(err));
-        res.status(500).json({ error: 'บันทึกความสำเร็จที่เลือกไม่สำเร็จ' });
+        res.status(500).json({ error: msg(req, 'profile.showcaseSaveFailed') });
     } finally {
         connection.release();
     }
@@ -2046,7 +2141,7 @@ app.put('/api/profile/:userId/showcase', async (req, res) => {
 // account still pointed at it. Pictures now come from the level default,
 // Google, the shop or achievements.
 app.post('/api/profile/:userId/avatar', (req, res) => {
-    res.status(410).json({ error: 'ไม่รองรับการอัปโหลดรูปโปรไฟล์แล้ว เลือกรูปจากร้านค้า รางวัล หรือรูปจาก Google แทน' });
+    res.status(410).json({ error: msg(req, 'profile.avatarUploadGone') });
 });
 
 // Back to the level-based default. The Google picture stays in its own column,
@@ -2054,18 +2149,18 @@ app.post('/api/profile/:userId/avatar', (req, res) => {
 // back to later.
 app.post('/api/profile/:userId/avatar/reset', async (req, res) => {
     const userId = Number(req.params.userId);
-    if (!userId) return res.status(400).json({ error: 'userId is required' });
+    if (!userId) return res.status(400).json({ error: msg(req, 'common.userIdRequired') });
     try {
         const [result] = await db.execute(
             'UPDATE users SET avatar_url = NULL, avatar_source = NULL WHERE user_id = ?',
             [userId]
         );
-        if (!result.affectedRows) return res.status(404).json({ error: 'ไม่พบผู้ใช้' });
+        if (!result.affectedRows) return res.status(404).json({ error: msg(req, 'common.userNotFound') });
         const [rows] = await db.execute('SELECT level FROM users WHERE user_id = ? LIMIT 1', [userId]);
         res.json({ avatar: resolveAvatar({ level: rows[0]?.level }) });
     } catch (err) {
         console.error('❌ POST /api/profile/:userId/avatar/reset error:', describeError(err));
-        res.status(500).json({ error: 'รีเซ็ตรูปโปรไฟล์ไม่สำเร็จ' });
+        res.status(500).json({ error: msg(req, 'profile.avatarResetFailed') });
     }
 });
 
@@ -2076,24 +2171,24 @@ app.post('/api/profile/:userId/avatar/reset', async (req, res) => {
 app.post('/api/profile/:userId/avatar/select', async (req, res) => {
     const userId = Number(req.params.userId);
     const { source, itemId } = req.body || {};
-    if (!userId) return res.status(400).json({ error: 'userId is required' });
+    if (!userId) return res.status(400).json({ error: msg(req, 'common.userIdRequired') });
     try {
         if (source === AVATAR_SOURCE.GOOGLE) {
             const [rows] = await db.execute('SELECT google_picture_url FROM users WHERE user_id = ? LIMIT 1', [userId]);
             const url = rows[0]?.google_picture_url;
-            if (!url) return res.status(400).json({ error: 'ยังไม่มีรูปจากแหล่งนี้' });
+            if (!url) return res.status(400).json({ error: msg(req, 'profile.avatarNoSource') });
             await db.execute('UPDATE users SET avatar_url = ?, avatar_source = ? WHERE user_id = ?', [url, source, userId]);
             return res.json({ avatar: resolveAvatar({ avatar_url: url, avatar_source: source }) });
         }
         if (source === AVATAR_SOURCE.SHOP) {
             const avatar = await selectShopAvatar(userId, Number(itemId));
-            if (!avatar) return res.status(400).json({ error: 'คุณไม่มีรูปนี้' });
+            if (!avatar) return res.status(400).json({ error: msg(req, 'profile.avatarNotOwned') });
             return res.json({ avatar });
         }
-        return res.status(400).json({ error: 'แหล่งรูปไม่ถูกต้อง' });
+        return res.status(400).json({ error: msg(req, 'profile.avatarBadSource') });
     } catch (err) {
         console.error('❌ POST /api/profile/:userId/avatar/select error:', describeError(err));
-        res.status(500).json({ error: 'เลือกรูปไม่สำเร็จ' });
+        res.status(500).json({ error: msg(req, 'profile.avatarSelectFailed') });
     }
 });
 
@@ -2105,7 +2200,7 @@ app.post('/api/profile/:userId/avatar/select', async (req, res) => {
 // Arcade's history on the profile's two tabs (item 7).
 app.get('/api/competitive/players/:userId/history', async (req, res) => {
     const userId = Number(req.params.userId);
-    if (!userId) return res.status(400).json({ error: 'userId is required' });
+    if (!userId) return res.status(400).json({ error: msg(req, 'common.userIdRequired') });
     try {
         const [rows] = await db.execute(
             `SELECT s.challenge_id, c.title AS challenge_title, c.difficulty,
@@ -2130,22 +2225,23 @@ app.get('/api/competitive/players/:userId/history', async (req, res) => {
         });
     } catch (err) {
         console.error('❌ GET /api/competitive/players/:userId/history error:', describeError(err));
-        res.status(500).json({ error: 'โหลดประวัติ Competitive ไม่สำเร็จ' });
+        res.status(500).json({ error: msg(req, 'competitive.historyLoadFailed') });
     }
 });
 
 app.get('/api/learning/ai-task', async (req, res) => {
     const { userId, mode = 'exercise', prewarm } = req.query;
-    if (!userId) return res.status(400).json({ error: 'userId is required' });
+    if (!userId) return res.status(400).json({ error: msg(req, 'common.userIdRequired') });
+    const lang = requestLang(req);
     const normalizedMode = getLearningModeConfig(mode).mode;
     try {
         await schemaOnce(ensureLearningAiTaskSchema);
         const [existingRows] = await db.execute(
             `SELECT * FROM learning_ai_tasks
-             WHERE user_id = ? AND mode = ? AND status = 'ACTIVE'
+             WHERE user_id = ? AND mode = ? AND status = 'ACTIVE' AND lang = ?
              ORDER BY updated_at DESC
              LIMIT 1`,
-            [userId, normalizedMode]
+            [userId, normalizedMode, lang]
         );
         if (existingRows.length > 0) {
             return res.json({ success: true, task: serializeLearningTask(existingRows[0]), source: 'existing' });
@@ -2156,50 +2252,79 @@ app.get('/api/learning/ai-task', async (req, res) => {
         if (prewarm) return res.json({ success: true, task: null, source: 'none' });
         const [users] = await db.execute('SELECT level FROM users WHERE user_id = ? LIMIT 1', [userId]);
         const level = Number(users[0]?.level || 1);
-        const task = await createLearningTaskRecord(db, { userId, mode: normalizedMode, level });
+        // A learner holds at most one active task per mode per language, so a
+        // language switch must not hand out a fresh set of rerolls: the new
+        // task starts with the most the learner has already used in this mode.
+        const [used] = await db.execute(
+            `SELECT COALESCE(MAX(rerolls_used), 0) AS used FROM learning_ai_tasks
+             WHERE user_id = ? AND mode = ? AND status = 'ACTIVE'`,
+            [userId, normalizedMode]
+        );
+        // A task already open in the other language: this one is its twin (see
+        // twinOfActiveTask) - same problem, same rewards, same rerolls spent.
+        const [others] = await db.execute(
+            `SELECT * FROM learning_ai_tasks
+             WHERE user_id = ? AND mode = ? AND status = 'ACTIVE' AND lang <> ?
+             ORDER BY updated_at DESC
+             LIMIT 1`,
+            [userId, normalizedMode, lang]
+        );
+        const other = others[0] || null;
+        const task = await createLearningTaskRecord(db, {
+            userId,
+            mode: normalizedMode,
+            level,
+            lang,
+            rerollsUsed: Math.max(Number(used[0]?.used || 0), Number(other?.rerolls_used || 0)),
+            presetTask: other ? await twinOfActiveTask(other, lang) : null,
+            rewardsFrom: other ? { xp: other.reward_xp, coins: other.reward_coins } : null,
+        });
         res.json({ success: true, task, source: 'generated' });
     } catch (error) {
         console.error('❌ /api/learning/ai-task error:', describeError(error));
-        res.status(500).json({ error: 'Failed to prepare AI task', detail: String(error?.message || error) });
+        res.status(500).json({ error: msg(req, 'learning.aiTaskPrepareFailed'), detail: String(error?.message || error) });
     }
 });
 
 app.post('/api/learning/ai-task/reroll', async (req, res) => {
     const { userId, mode = 'exercise' } = req.body || {};
-    if (!userId) return res.status(400).json({ error: 'userId is required' });
+    if (!userId) return res.status(400).json({ error: msg(req, 'common.userIdRequired') });
     const normalizedMode = getLearningModeConfig(mode).mode;
     try {
         await schemaOnce(ensureLearningAiTaskSchema);
         const [taskRows] = await db.execute(
-            `SELECT * FROM learning_ai_tasks
-             WHERE user_id = ? AND mode = ? AND status = 'ACTIVE'
-             ORDER BY updated_at DESC
+            `SELECT *, (SELECT COALESCE(MAX(s.rerolls_used), 0) FROM learning_ai_tasks s
+                         WHERE s.user_id = t.user_id AND s.mode = t.mode AND s.status = 'ACTIVE') AS rerolls_any_lang
+             FROM learning_ai_tasks t
+             WHERE t.user_id = ? AND t.mode = ? AND t.status = 'ACTIVE' AND t.lang = ?
+             ORDER BY t.updated_at DESC
              LIMIT 1`,
-            [userId, normalizedMode]
+            [userId, normalizedMode, requestLang(req)]
         );
         if (taskRows.length === 0) {
-            return res.status(404).json({ error: 'No active task to reroll' });
+            return res.status(404).json({ error: msg(req, 'learning.noTaskToReroll') });
         }
         const currentTask = taskRows[0];
         const maxRerolls = Number(currentTask.max_rerolls || 3);
-        const rerollsUsed = Number(currentTask.rerolls_used || 0);
+        const rerollsUsed = Math.max(Number(currentTask.rerolls_used || 0), Number(currentTask.rerolls_any_lang || 0));
         if (rerollsUsed >= maxRerolls) {
-            return res.status(400).json({ error: 'Reroll limit reached', rerollsRemaining: 0 });
+            return res.status(400).json({ error: msg(req, 'learning.rerollLimit'), rerollsRemaining: 0 });
         }
         const [users] = await db.execute('SELECT level FROM users WHERE user_id = ? LIMIT 1', [userId]);
         const level = Number(users[0]?.level || 1);
         // Same order as the first draw: bank, then model. The draw skips the
         // learner's last few problems, so a reroll actually changes the
         // problem rather than handing back what they just rejected.
-        const generatedTask = (await drawLearningTaskFromBank({ userId, mode: normalizedMode, level }))
-            || await generateLearningTaskWithAI({ mode: normalizedMode, level });
+        const lang = requestLang(req);
+        const generatedTask = (await drawLearningTaskFromBank({ userId, mode: normalizedMode, level, lang }))
+            || await generateLearningTaskWithAI({ mode: normalizedMode, level, lang });
         const nextRerollCount = rerollsUsed + 1;
 
         await db.execute(
             `UPDATE learning_ai_tasks
              SET title = ?, section_label = ?, subtitle = ?, accent = ?, instructions_json = ?, example_input = ?, example_output = ?,
                  starter_code = ?, test_cases_json = ?, reward_xp = ?, reward_coins = ?, rerolls_used = ?, ai_payload = ?,
-                 problem_id = ?, updated_at = CURRENT_TIMESTAMP
+                 problem_id = ?, lang = ?, updated_at = CURRENT_TIMESTAMP
              WHERE task_id = ?`,
             [
                 generatedTask.title,
@@ -2216,25 +2341,34 @@ app.post('/api/learning/ai-task/reroll', async (req, res) => {
                 nextRerollCount,
                 JSON.stringify(generatedTask),
                 generatedTask.problemId ?? null,
+                lang,
                 currentTask.task_id,
             ]
+        );
+        // The task in the other language is now a different problem. Dropping it
+        // means switching back builds a new twin of THIS task (with the rerolls
+        // spent so far) instead of offering the one just rerolled away.
+        await db.execute(
+            `DELETE FROM learning_ai_tasks
+             WHERE user_id = ? AND mode = ? AND status = 'ACTIVE' AND task_id <> ?`,
+            [userId, normalizedMode, currentTask.task_id]
         );
         const [updatedRows] = await db.execute('SELECT * FROM learning_ai_tasks WHERE task_id = ?', [currentTask.task_id]);
         res.json({ success: true, task: serializeLearningTask(updatedRows[0]) });
     } catch (error) {
         console.error('❌ /api/learning/ai-task/reroll error:', describeError(error));
-        res.status(500).json({ error: 'Failed to reroll AI task', detail: String(error?.message || error) });
+        res.status(500).json({ error: msg(req, 'learning.rerollFailed'), detail: String(error?.message || error) });
     }
 });
 
 app.post('/api/learning/ai-task/submit', async (req, res) => {
     const { userId, taskId, mode = 'exercise', code } = req.body || {};
-    if (!userId || !taskId) return res.status(400).json({ error: 'userId and taskId are required' });
+    if (!userId || !taskId) return res.status(400).json({ error: msg(req, 'learning.needUserAndTask') });
     // `passed` used to come from the request body, so posting {passed:true}
     // collected the reward without writing any code. The submitted code is
     // graded below instead, against the task's own stored test cases.
     if (!String(code || '').trim()) {
-        return res.status(400).json({ error: 'ต้องส่งโค้ดมาให้ตรวจก่อน' });
+        return res.status(400).json({ error: msg(req, 'learning.needCode') });
     }
 
     const normalizedMode = getLearningModeConfig(mode).mode;
@@ -2251,7 +2385,7 @@ app.post('/api/learning/ai-task/submit', async (req, res) => {
         [taskId, userId, normalizedMode]
     );
     if (preTaskRows.length === 0) {
-        return res.status(404).json({ error: 'Active task not found' });
+        return res.status(404).json({ error: msg(req, 'learning.noActiveTask') });
     }
 
     // A task drawn from the bank keeps its problem_id; with that problem's
@@ -2272,20 +2406,34 @@ app.post('/api/learning/ai-task/submit', async (req, res) => {
             solution_code: solutionCode,
         },
         code,
+        lang: requestLang(req),
     });
     if (!gradedVerdict.accepted) {
         return res.status(400).json({
-            error: 'ยังผ่านไม่ครบทุกเทสเคส',
-            detail: `ผ่าน ${gradedVerdict.passedCount ?? 0} จาก ${gradedVerdict.totalCount ?? 0} เทสเคส`,
+            error: msg(req, 'exercise.notAllPassed'),
+            detail: msg(req, 'exercise.passedOf', { passed: gradedVerdict.passedCount ?? 0, total: gradedVerdict.totalCount ?? 0 }),
             passed: gradedVerdict.passedCount ?? 0,
             total: gradedVerdict.totalCount ?? 0,
-            ...publicFailureFeedback(gradedVerdict),
+            ...publicFailureFeedback(gradedVerdict, requestLang(req)),
         });
     }
 
     const connection = await db.getConnection();
     try {
         await connection.beginTransaction();
+
+        // One submit at a time per learner. Two racing submits (the same task
+        // twice, or a task and its other-language twin) would otherwise each
+        // pass their own checks and each pay.
+        const [userRows] = await connection.execute(
+            'SELECT user_id, username, level, xp, virtual_currency FROM users WHERE user_id = ? LIMIT 1 FOR UPDATE',
+            [userId]
+        );
+
+        if (userRows.length === 0) {
+            await connection.rollback();
+            return res.status(404).json({ error: msg(req, 'profile.userNotFound') });
+        }
 
         // Re-read inside the transaction: another request may have completed
         // this task while Python was running.
@@ -2298,27 +2446,31 @@ app.post('/api/learning/ai-task/submit', async (req, res) => {
 
         if (taskRows.length === 0) {
             await connection.rollback();
-            return res.status(404).json({ error: 'Active task not found' });
+            return res.status(404).json({ error: msg(req, 'learning.noActiveTask') });
         }
 
         const task = taskRows[0];
 
+        // The claim: this statement succeeds for exactly one submit. Nothing is
+        // paid unless it changed one row.
+        const [claim] = await connection.execute(
+            `UPDATE learning_ai_tasks
+             SET status = 'COMPLETED', completed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+             WHERE task_id = ? AND user_id = ? AND mode = ? AND status = 'ACTIVE'`,
+            [taskId, userId, normalizedMode]
+        );
+        if (claim?.affectedRows !== 1) {
+            await connection.rollback();
+            return res.status(404).json({ error: msg(req, 'learning.noActiveTask') });
+        }
+        // Solving the task closes its other-language twin, so one problem is
+        // paid once however many languages it was opened in.
         await connection.execute(
             `UPDATE learning_ai_tasks
              SET status = 'COMPLETED', completed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
-             WHERE task_id = ?`,
-            [taskId]
+             WHERE user_id = ? AND mode = ? AND status = 'ACTIVE' AND lang <> ?`,
+            [userId, normalizedMode, task.lang]
         );
-
-        const [userRows] = await connection.execute(
-            'SELECT user_id, username, level, xp, virtual_currency FROM users WHERE user_id = ? LIMIT 1',
-            [userId]
-        );
-
-        if (userRows.length === 0) {
-            await connection.rollback();
-            return res.status(404).json({ error: 'User not found' });
-        }
 
         const user = userRows[0];
         const nextCoins = Number(user.virtual_currency || 0) + Number(task.reward_coins || 0);
@@ -2333,7 +2485,7 @@ app.post('/api/learning/ai-task/submit', async (req, res) => {
 
         res.json({
             success: true,
-            message: normalizedMode === 'challenge' ? 'ผ่าน Challenge และได้รับรางวัลแล้ว' : 'แก้โจทย์สำเร็จและได้รับรางวัลแล้ว',
+            message: normalizedMode === 'challenge' ? msg(req, 'learning.challengeRewarded') : msg(req, 'learning.taskRewarded'),
             reward: {
                 xp: Number(task.reward_xp || 0),
                 coins: Number(task.reward_coins || 0),
@@ -2350,7 +2502,7 @@ app.post('/api/learning/ai-task/submit', async (req, res) => {
     } catch (error) {
         await connection.rollback();
         console.error('❌ /api/learning/ai-task/submit error:', describeError(error));
-        res.status(500).json({ error: 'Failed to submit learning task', detail: String(error?.message || error) });
+        res.status(500).json({ error: msg(req, 'learning.submitFailed'), detail: String(error?.message || error) });
     } finally {
         connection.release();
     }
@@ -2438,37 +2590,37 @@ async function createProblem(mode, {
 // fail learners who wrote a perfectly good answer. Those stay accepted on
 // submission. scripts/mark-auto-gradable.js decides which is which by running
 // every reference solution, so the exception list is computed, not assumed.
-async function judgeLearnerSubmission({ problem, code }) {
+async function judgeLearnerSubmission({ problem, code, lang = 'th' }) {
     if (!problem) {
-        return { accepted: false, graded: false, reason: 'ไม่พบโจทย์ข้อนี้' };
+        return { accepted: false, graded: false, reason: msg(lang, 'exercise.problemNotFound') };
     }
     if (Number(problem.is_auto_gradable ?? 1) === 0) {
         // Accepted without a verdict, but not accepted unconditionally: an
         // empty string used to collect the full reward here. See
         // screenUnverifiedSubmission() for what still has to hold.
-        const screened = await screenUnverifiedSubmission({ problem, code });
+        const screened = await screenUnverifiedSubmission({ problem, code, lang });
         return {
             accepted: screened.accepted,
             graded: false,
-            reason: screened.reason || (screened.accepted ? 'โจทย์ข้อนี้ตรวจอัตโนมัติไม่ได้ จึงรับคำตอบไว้' : ''),
+            reason: screened.reason || (screened.accepted ? msg(lang, 'exercise.unverifiedAccepted') : ''),
         };
     }
 
-    const result = await gradeSubmission({ problem, code });
+    const result = await gradeSubmission({ problem, code, lang });
     return {
         accepted: result.allPassed,
         graded: true,
         passedCount: result.passed,
         totalCount: result.total,
         results: result.results,
-        reason: result.allPassed ? '' : (result.error || `ผ่าน ${result.passed} จาก ${result.total} เทสเคส`),
+        reason: result.allPassed ? '' : (result.error || msg(lang, 'exercise.passedOf', { passed: result.passed, total: result.total })),
     };
 }
 
-function publicFailureFeedback(verdict) {
+function publicFailureFeedback(verdict, lang = 'th') {
     const failure = verdict.results?.find((item) => !item.passed);
     return {
-        hint: String(failure?.hint || 'ตรวจรูปแบบผลลัพธ์และเงื่อนไขในโจทย์อีกครั้ง').slice(0, 500),
+        hint: String(failure?.hint || msg(lang, 'exercise.checkFormat')).slice(0, 500),
         errorLine: failure?.errorLine || null,
     };
 }
@@ -2476,13 +2628,13 @@ function publicFailureFeedback(verdict) {
 // ==========================================
 // Password Validation Helper
 // ==========================================
-const validatePassword = (password) => {
+const validatePassword = (password, lang = 'th') => {
     const errors = [];
-    if (password.length < 8) errors.push('ต้องมีอย่างน้อย 8 ตัวอักษร');
-    if (!/[A-Z]/.test(password)) errors.push('ต้องมีตัวพิมพ์ใหญ่ (A-Z)');
-    if (!/[a-z]/.test(password)) errors.push('ต้องมีตัวพิมพ์เล็ก (a-z)');
-    if (!/[0-9]/.test(password)) errors.push('ต้องมีตัวเลข (0-9)');
-    if (!/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password)) errors.push('ต้องมีอักขระพิเศษ');
+    if (password.length < 8) errors.push(msg(lang, 'auth.pwMin8'));
+    if (!/[A-Z]/.test(password)) errors.push(msg(lang, 'auth.pwUpper'));
+    if (!/[a-z]/.test(password)) errors.push(msg(lang, 'auth.pwLower'));
+    if (!/[0-9]/.test(password)) errors.push(msg(lang, 'auth.pwDigit'));
+    if (!/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password)) errors.push(msg(lang, 'auth.pwSpecial'));
     return errors;
 };
 
@@ -2534,7 +2686,7 @@ app.post('/api/register', async (req, res) => {
     }
 
     // Server-side password validation
-    const passwordErrors = validatePassword(password);
+    const passwordErrors = validatePassword(password, requestLang(req));
     if (passwordErrors.length > 0) {
         return res.status(400).json({ message: `รหัสผ่านไม่ผ่านเกณฑ์: ${passwordErrors.join(', ')}` });
     }
@@ -2667,7 +2819,7 @@ app.get(['/achievements/:userId', '/api/achievements/:userId'], async (req, res)
         res.json(rows);
     } catch (err) {
         console.error('❌ Achievements Error:', err.message);
-        res.status(500).json({ error: 'Failed to fetch achievements' });
+        res.status(500).json({ error: msg(req, 'achievement.loadFailed') });
     }
 });
 
@@ -2676,7 +2828,7 @@ app.get(['/achievements/:userId', '/api/achievements/:userId'], async (req, res)
 // most of those screens never said anything; the client asks here instead and
 // shows a popup for each, then marks them seen.
 app.get('/api/achievement-unlocks/unseen', async (req, res) => {
-    if (!req.player) return res.status(401).json({ error: 'กรุณาเข้าสู่ระบบ' });
+    if (!req.player) return res.status(401).json({ error: msg(req, 'common.signInRequired') });
     try {
         const [rows] = await db.execute(
             `SELECT ua.achievement_id, a.code, a.name, a.description, a.name_en, a.description_en,
@@ -2698,12 +2850,12 @@ app.get('/api/achievement-unlocks/unseen', async (req, res) => {
         res.json({ unlocks: rows.map((r) => ({ ...r, reward_money: Math.round(Number(r.reward_money || 0)) })) });
     } catch (err) {
         console.error('❌ unseen achievements error:', describeError(err));
-        res.status(500).json({ error: 'Failed to load achievement unlocks' });
+        res.status(500).json({ error: msg(req, 'achievement.unlockLoadFailed') });
     }
 });
 
 app.post('/api/achievement-unlocks/seen', async (req, res) => {
-    if (!req.player) return res.status(401).json({ error: 'กรุณาเข้าสู่ระบบ' });
+    if (!req.player) return res.status(401).json({ error: msg(req, 'common.signInRequired') });
     const ids = (Array.isArray(req.body?.achievement_ids) ? req.body.achievement_ids : [])
         .map(Number).filter((id) => Number.isInteger(id) && id > 0).slice(0, 50);
     if (ids.length === 0) return res.json({ success: true, marked: 0 });
@@ -2716,7 +2868,7 @@ app.post('/api/achievement-unlocks/seen', async (req, res) => {
         res.json({ success: true, marked: Number(result?.affectedRows || 0) });
     } catch (err) {
         console.error('❌ mark achievements seen error:', describeError(err));
-        res.status(500).json({ error: 'Failed to mark achievements seen' });
+        res.status(500).json({ error: msg(req, 'achievement.markSeenFailed') });
     }
 });
 
@@ -3612,7 +3764,7 @@ const buildCompetitivePerfectTestScore = ({ challenge, testResult, acceptedAt = 
 // and was marked wrong. Now there is one runner, in server/pythonRunner.js.
 const { normalizeOutput, runPythonCase } = require('./pythonRunner');
 
-const runCompetitivePythonTests = async ({ code, testCases }) => {
+const runCompetitivePythonTests = async ({ code, testCases, lang = 'th' }) => {
     const normalizedCases = normalizeCompetitiveTestCases(testCases);
     if (normalizedCases.length === 0) {
         return { total: 0, passed: 0, results: [], runnerAvailable: true };
@@ -3627,6 +3779,7 @@ const runCompetitivePythonTests = async ({ code, testCases }) => {
     const verdict = await gradeSubmission({
         problem: { test_kind: 'stdio', test_cases: normalizedCases.slice(0, 8) },
         code,
+        lang,
     });
 
     return {
@@ -3740,7 +3893,20 @@ if (judgeLlm.enabled) {
 // for the advice on top of it, then gets the rubric's own feedback instead.
 const COMPETITIVE_ADVICE_TIMEOUT_MS = 12000;
 
-const adviseOnFailedCompetitiveSubmission = async ({ challenge, code, testCases, testResult, rubricScore }) => {
+// The system message asking for the advice, in the learner's language. Only the
+// words of the advice change; the instruction not to score or to write the
+// solution is the same in both, and nothing the model says reaches the score.
+const competitiveAdviceInstruction = (lang) => (lang === 'en'
+    ? `You are a friendly Python tutor for a coding challenge game.
+The learner's code failed some of the tests shown in testSummary. Explain in English, in 2-4 short sentences,
+what is most likely wrong and how to fix it. Do not give a score. Do not write the full solution.
+Return ONLY valid JSON: {"feedback":"short English advice"}`
+    : `You are a friendly Python tutor for a Thai coding challenge game.
+The learner's code failed some of the tests shown in testSummary. Explain in Thai, in 2-4 short sentences,
+what is most likely wrong and how to fix it. Do not give a score. Do not write the full solution.
+Return ONLY valid JSON: {"feedback":"short Thai advice"}`);
+
+const adviseOnFailedCompetitiveSubmission = async ({ challenge, code, testCases, testResult, rubricScore, lang = 'th' }) => {
     const withAdvice = (feedback, fromModel) => ({
         ...rubricScore,
         breakdown: {
@@ -3770,10 +3936,7 @@ const adviseOnFailedCompetitiveSubmission = async ({ challenge, code, testCases,
             messages: [
                 {
                     role: 'system',
-                    content: `You are a friendly Python tutor for a Thai coding challenge game.
-The learner's code failed some of the tests shown in testSummary. Explain in Thai, in 2-4 short sentences,
-what is most likely wrong and how to fix it. Do not give a score. Do not write the full solution.
-Return ONLY valid JSON: {"feedback":"short Thai advice"}`
+                    content: competitiveAdviceInstruction(lang),
                 },
                 {
                     role: 'user',
@@ -3821,7 +3984,11 @@ const calculateCompetitiveCreatorBonus = (challenge, solverUserId) => {
     return Math.max(10, Math.round(reward * 0.15));
 };
 
-const createCompetitiveMailbox = async ({ userId, title, content, coins = 0 }) => {
+// A system mail is written in both languages at once: title/content stay the
+// Thai the client's mail text matching reads, title_en/content_en carry the
+// English, and the client picks by the language it is showing. Mail an
+// administrator writes has no English columns and is shown as written.
+const createCompetitiveMailbox = async ({ userId, title, content, titleEn = null, contentEn = null, coins = 0 }) => {
     if (!userId) return;
     const [existing] = await db.execute(
         'SELECT mail_id FROM user_mailbox WHERE user_id = ? AND title = ? AND content = ? LIMIT 1',
@@ -3830,12 +3997,15 @@ const createCompetitiveMailbox = async ({ userId, title, content, coins = 0 }) =
     if (existing.length > 0) return;
 
     await db.execute(`
-        INSERT INTO user_mailbox (user_id, title, content, attachment_coins, is_read, is_claimed)
-        VALUES (?, ?, ?, ?, 0, 0)
-    `, [userId, title, content, Math.max(0, Math.round(Number(coins || 0)))]);
+        INSERT INTO user_mailbox (user_id, title, content, title_en, content_en, attachment_coins, is_read, is_claimed)
+        VALUES (?, ?, ?, ?, ?, ?, 0, 0)
+    `, [userId, title, content, titleEn, contentEn, Math.max(0, Math.round(Number(coins || 0)))]);
 };
 
-const sendCompetitiveResultMail = async ({ challenge, userId, scored, testResult, timedOut }) => {
+// `lang` is the language of scored.feedback (it is written once, in the
+// language of the request that was scored), so the advice line goes only into
+// the matching side of the mail.
+const sendCompetitiveResultMail = async ({ challenge, userId, scored, testResult, timedOut, lang = 'th' }) => {
     const rewardCoins = timedOut ? 0 : calculateCompetitiveSolverReward(challenge, scored);
     const passed = Number(testResult?.passed || scored?.passedCases || 0);
     const total = Number(testResult?.total || scored?.totalCases || 0);
@@ -3850,11 +4020,27 @@ const sendCompetitiveResultMail = async ({ challenge, userId, scored, testResult
         : !approved
             ? `ตรวจโค้ดโจทย์ "${challenge.title}" แล้ว คะแนนรวม ${scored.score}/100 ผ่าน test cases ${passed}/${total} ยังไม่ผ่านเกณฑ์รับรางวัล (ต้องผ่าน test cases ครบ) จึงได้รับ 0 เหรียญ\n\nคำแนะนำ: ${scored.feedback}`
         : `คุณส่งโจทย์ "${challenge.title}" แล้ว คะแนนรวม ${scored.score}/100 ผ่าน test cases ${passed}/${total} ได้รับรางวัล ${rewardCoins} เหรียญ`;
+    const titleEn = timedOut
+        ? `Challenge not completed: ${challenge.title}`
+        : !approved
+            ? `Not yet eligible for the reward: ${challenge.title}`
+        : `Challenge completed: ${challenge.title}`;
+    const contentEn = timedOut
+        ? `You did not finish the challenge "${challenge.title}" in time, so you got a score of 0 and 0 coins.`
+        : !approved
+            ? `Your code for "${challenge.title}" was checked: total score ${scored.score}/100, test cases passed ${passed}/${total}. It is not yet eligible for the reward (all test cases must pass), so you received 0 coins.${lang === 'en' && scored.feedback ? `\n\nAdvice: ${scored.feedback}` : ''}`
+        : `You submitted the challenge "${challenge.title}": total score ${scored.score}/100, test cases passed ${passed}/${total}. You received ${rewardCoins} coins.`;
+    // The Thai text above holds the advice only when it was written in Thai.
+    const contentTh = !timedOut && !approved && lang === 'en'
+        ? content.replace(/\n\nคำแนะนำ: [\s\S]*$/, '')
+        : content;
 
     await createCompetitiveMailbox({
         userId,
         title,
-        content,
+        content: contentTh,
+        titleEn,
+        contentEn,
         coins: rewardCoins,
     });
 
@@ -3876,6 +4062,8 @@ const sendCompetitiveCreatorBonusMail = async ({ challenge, solverUserId, scored
         userId: creatorId,
         title: `มีคนทำโจทย์ของคุณแล้ว: ${challenge.title}`,
         content: `ผู้เล่น #${solverUserId} ส่งคำตอบโจทย์ "${challenge.title}" ของคุณแล้ว คะแนนที่ได้คือ ${scored.score}/100 คุณได้รับโบนัสผู้สร้างโจทย์ ${bonusCoins} เหรียญ`,
+        titleEn: `Someone solved your challenge: ${challenge.title}`,
+        contentEn: `Player #${solverUserId} submitted an answer to your challenge "${challenge.title}" and scored ${scored.score}/100. You received a creator bonus of ${bonusCoins} coins.`,
         coins: bonusCoins,
     });
 
@@ -4263,10 +4451,10 @@ app.get('/api/admin/users', async (_req, res) => {
 
 app.post('/api/password/forgot', async (req, res) => {
     const email = String(req.body?.email || '').trim();
-    const genericMessage = 'ถ้าอีเมลนี้มีบัญชีอยู่ในระบบ เราจะส่งลิงก์สำหรับเปลี่ยนรหัสผ่านให้ทันที';
+    const genericMessage = msg(req, 'auth.pwForgotSent');
 
     if (!email || !email.includes('@')) {
-        return res.status(400).json({ message: 'กรุณากรอกอีเมลให้ถูกต้อง' });
+        return res.status(400).json({ message: msg(req, 'auth.emailInvalid') });
     }
 
     try {
@@ -4317,7 +4505,7 @@ app.post('/api/password/forgot', async (req, res) => {
         });
     } catch (err) {
         console.error('Password forgot error:', err.message);
-        res.status(500).json({ message: 'ไม่สามารถส่งอีเมลเปลี่ยนรหัสผ่านได้' });
+        res.status(500).json({ message: msg(req, 'auth.pwEmailFailed') });
     }
 });
 
@@ -4338,13 +4526,13 @@ app.get('/api/password/reset/:token', async (req, res) => {
         );
 
         if (rows.length === 0) {
-            return res.status(400).json({ message: 'ลิงก์เปลี่ยนรหัสผ่านไม่ถูกต้องหรือหมดอายุแล้ว' });
+            return res.status(400).json({ message: msg(req, 'auth.resetLinkInvalid') });
         }
 
         res.json({ valid: true, email: rows[0].email });
     } catch (err) {
         console.error('Password reset token check error:', err.message);
-        res.status(500).json({ message: 'ตรวจสอบลิงก์ไม่สำเร็จ' });
+        res.status(500).json({ message: msg(req, 'auth.resetCheckFailed') });
     }
 });
 
@@ -4354,12 +4542,12 @@ app.post('/api/password/reset', async (req, res) => {
     const tokenHash = crypto.createHash('sha256').update(resetToken).digest('hex');
 
     if (!resetToken || !password) {
-        return res.status(400).json({ message: 'ข้อมูลไม่ครบถ้วน' });
+        return res.status(400).json({ message: msg(req, 'auth.resetIncomplete') });
     }
 
-    const passwordErrors = validatePassword(password);
+    const passwordErrors = validatePassword(password, requestLang(req));
     if (passwordErrors.length > 0) {
-        return res.status(400).json({ message: `รหัสผ่านไม่ผ่านเกณฑ์: ${passwordErrors.join(', ')}` });
+        return res.status(400).json({ message: msg(req, 'auth.pwRejected', { errors: passwordErrors.join(', ') }) });
     }
 
     try {
@@ -4374,7 +4562,7 @@ app.post('/api/password/reset', async (req, res) => {
         );
 
         if (rows.length === 0) {
-            return res.status(400).json({ message: 'ลิงก์เปลี่ยนรหัสผ่านไม่ถูกต้องหรือหมดอายุแล้ว' });
+            return res.status(400).json({ message: msg(req, 'auth.resetLinkInvalid') });
         }
 
         const passwordHash = await bcrypt.hash(password, 10);
@@ -4385,10 +4573,10 @@ app.post('/api/password/reset', async (req, res) => {
             [rows[0].user_id]
         );
 
-        res.json({ message: 'เปลี่ยนรหัสผ่านสำเร็จ กรุณาเข้าสู่ระบบด้วยรหัสผ่านใหม่' });
+        res.json({ message: msg(req, 'auth.resetDone') });
     } catch (err) {
         console.error('Password reset error:', err.message);
-        res.status(500).json({ message: 'เปลี่ยนรหัสผ่านไม่สำเร็จ' });
+        res.status(500).json({ message: msg(req, 'auth.resetFailed') });
     }
 });
 
@@ -4469,7 +4657,7 @@ app.get('/api/competitive/challenges', async (req, res) => {
         res.json(challenges.map(({ test_cases, ...publicChallenge }) => publicChallenge));
     } catch (err) {
         console.error('Competitive challenges fetch error:', err.message);
-        res.status(500).json({ error: err.message });
+        res.status(500).json({ error: msg(req, 'common.serverError') });
     }
 });
 
@@ -4488,13 +4676,13 @@ app.post('/api/competitive/challenges', async (req, res) => {
     } = req.body;
 
     if (!title || !description) {
-        return res.status(400).json({ error: 'title and description are required' });
+        return res.status(400).json({ error: msg(req, 'competitive.needTitleDesc') });
     }
 
     try {
         const normalizedScope = normalizeCompetitiveChallengeScope(challengeScope);
         if (normalizedScope !== 'standard' && req.player?.role !== 'admin') {
-            return res.status(403).json({ error: 'เฉพาะแอดมินสร้างโจทย์พิเศษได้' });
+            return res.status(403).json({ error: msg(req, 'competitive.adminOnlySpecial') });
         }
         const normalizedType = normalizeCompetitiveChallengeType(challengeType, normalizedScope);
         const expires = expiresAt || new Date(Date.now() + 24 * 3600000).toISOString();
@@ -4507,7 +4695,7 @@ app.post('/api/competitive/challenges', async (req, res) => {
         const postedCases = normalizeCompetitiveTestCases(parseCompetitiveTestCases(tests));
         if (new Set(postedCases.map((testCase) => String(testCase.input ?? '').trim())).size < 2) {
             return res.status(400).json({
-                error: 'ต้องมี test case อย่างน้อย 2 ข้อที่ input ต่างกัน ไม่อย่างนั้นแค่พิมพ์คำตอบไว้ตรงๆ ก็ผ่านได้',
+                error: msg(req, 'competitive.needTwoCases'),
             });
         }
 
@@ -4531,12 +4719,12 @@ app.post('/api/competitive/challenges', async (req, res) => {
         });
 
         res.status(201).json({
-            message: 'Challenge created successfully',
+            message: msg(req, 'competitive.created'),
             challenge_id: entryId,
         });
     } catch (err) {
         console.error('Competitive challenge create error:', err.message);
-        res.status(500).json({ error: err.message });
+        res.status(500).json({ error: msg(req, 'common.serverError') });
     }
 });
 
@@ -4545,7 +4733,7 @@ app.post('/api/competitive/challenges/:id/accept', async (req, res) => {
     const { user_id: userId } = req.body;
 
     if (!challengeId || !userId) {
-        return res.status(400).json({ error: 'challengeId and user_id are required' });
+        return res.status(400).json({ error: msg(req, 'competitive.needIds') });
     }
 
     try {
@@ -4555,16 +4743,16 @@ app.post('/api/competitive/challenges/:id/accept', async (req, res) => {
         );
 
         if (challengeRows.length === 0) {
-            return res.status(404).json({ error: 'challenge not found' });
+            return res.status(404).json({ error: msg(req, 'competitive.notFound') });
         }
 
         if (String(challengeRows[0]?.challenge_scope || '').toLowerCase() === 'special') {
-            return res.status(410).json({ error: 'challenge is no longer available' });
+            return res.status(410).json({ error: msg(req, 'competitive.unavailable') });
         }
 
         const expiresAt = challengeRows[0]?.expires_at ? new Date(challengeRows[0].expires_at).getTime() : NaN;
         if (Number(challengeRows[0]?.is_test) !== 1 && Number.isFinite(expiresAt) && expiresAt <= Date.now()) {
-            return res.status(410).json({ error: 'challenge is no longer available' });
+            return res.status(410).json({ error: msg(req, 'competitive.unavailable') });
         }
 
         const [existing] = await db.execute(
@@ -4573,7 +4761,7 @@ app.post('/api/competitive/challenges/:id/accept', async (req, res) => {
         );
 
         if (existing.length > 0) {
-            return res.json({ success: true, message: 'Already accepted' });
+            return res.json({ success: true, message: msg(req, 'competitive.alreadyAccepted') });
         }
 
         // Checked here as well as in the listing: a player whose browser is
@@ -4585,7 +4773,7 @@ app.post('/api/competitive/challenges/:id/accept', async (req, res) => {
             [challengeId]
         );
         if (live.length === 0) {
-            return res.status(410).json({ error: 'โจทย์ข้อนี้หมดอายุแล้ว' });
+            return res.status(410).json({ error: msg(req, 'competitive.expired') });
         }
 
         await db.execute(`
@@ -4593,10 +4781,10 @@ app.post('/api/competitive/challenges/:id/accept', async (req, res) => {
             VALUES (?, ?, '')
         `, [userId, challengeId]);
 
-        res.json({ success: true, message: 'Challenge accepted successfully' });
+        res.json({ success: true, message: msg(req, 'competitive.accepted') });
     } catch (err) {
         console.error('Competitive challenge accept error:', err.message);
-        res.status(500).json({ error: err.message });
+        res.status(500).json({ error: msg(req, 'common.serverError') });
     }
 });
 
@@ -4605,7 +4793,7 @@ app.post('/api/competitive/challenges/:id/save-draft', async (req, res) => {
     const { user_id: userId, code } = req.body;
 
     if (!challengeId || !userId) {
-        return res.status(400).json({ error: 'challengeId and user_id are required' });
+        return res.status(400).json({ error: msg(req, 'competitive.needIds') });
     }
 
     try {
@@ -4618,7 +4806,7 @@ app.post('/api/competitive/challenges/:id/save-draft', async (req, res) => {
         res.json({ success: true });
     } catch (err) {
         console.error('Competitive draft save error:', err.message);
-        res.status(500).json({ error: err.message });
+        res.status(500).json({ error: msg(req, 'common.serverError') });
     }
 });
 
@@ -4627,7 +4815,7 @@ app.post('/api/competitive/challenges/:id/run-tests', async (req, res) => {
     const { user_id: userId, code } = req.body;
 
     if (!challengeId) {
-        return res.status(400).json({ error: 'challengeId is required' });
+        return res.status(400).json({ error: msg(req, 'competitive.needChallengeId') });
     }
 
     try {
@@ -4637,7 +4825,7 @@ app.post('/api/competitive/challenges/:id/run-tests', async (req, res) => {
         );
 
         if (challenges.length === 0) {
-            return res.status(404).json({ error: 'Challenge not found' });
+            return res.status(404).json({ error: msg(req, 'competitive.challengeNotFound') });
         }
 
         if (userId) {
@@ -4646,18 +4834,19 @@ app.post('/api/competitive/challenges/:id/run-tests', async (req, res) => {
                 [userId, challengeId]
             );
             if (isCompetitiveChallengeExpired(challenges[0], acceptedRows[0]?.accepted_at)) {
-                return res.status(400).json({ error: 'Time limit exceeded. This challenge is lost.' });
+                return res.status(400).json({ error: msg(req, 'competitive.timeLimitLost') });
             }
         }
 
         const parsedTestCases = parseCompetitiveTestCases(challenges[0].test_cases);
         if (parsedTestCases.length === 0) {
-            return res.status(400).json({ error: 'This challenge has no runnable test cases.' });
+            return res.status(400).json({ error: msg(req, 'competitive.noRunnableTests') });
         }
 
         const testResult = await runCompetitivePythonTests({
             code,
             testCases: parsedTestCases,
+            lang: requestLang(req),
         });
 
         res.json({
@@ -4668,7 +4857,7 @@ app.post('/api/competitive/challenges/:id/run-tests', async (req, res) => {
         });
     } catch (err) {
         console.error('Competitive test run error:', err.message);
-        res.status(500).json({ error: err.message });
+        res.status(500).json({ error: msg(req, 'common.serverError') });
     }
 });
 
@@ -4677,7 +4866,7 @@ app.post('/api/competitive/challenges/:id/submit', async (req, res) => {
     const { user_id: userId, code } = req.body;
 
     if (!challengeId || !userId) {
-        return res.status(400).json({ error: 'challengeId and user_id are required' });
+        return res.status(400).json({ error: msg(req, 'competitive.needIds') });
     }
 
     try {
@@ -4687,7 +4876,7 @@ app.post('/api/competitive/challenges/:id/submit', async (req, res) => {
         );
 
         if (challenges.length === 0) {
-            return res.status(404).json({ error: 'Challenge not found' });
+            return res.status(404).json({ error: msg(req, 'competitive.challengeNotFound') });
         }
 
         const [acceptedRows] = await db.execute(
@@ -4701,13 +4890,14 @@ app.post('/api/competitive/challenges/:id/submit', async (req, res) => {
             : await runCompetitivePythonTests({
                 code,
                 testCases: parsedTestCases,
+                lang: requestLang(req),
             });
         const allTestsPassed = !timedOut
             && Number(testResult.total || 0) > 0
             && Number(testResult.passed || 0) === Number(testResult.total || 0);
 
-        if (!timedOut && testResult.runnerAvailable === false) return res.status(503).json({ error: 'ระบบรัน Python ไม่พร้อม กรุณาลองส่งอีกครั้ง' });
-        if (!parsedTestCases.length) return res.status(400).json({ error: 'โจทย์นี้ยังไม่มี test cases สำหรับตรวจคำตอบ' });
+        if (!timedOut && testResult.runnerAvailable === false) return res.status(503).json({ error: msg(req, 'competitive.runnerUnavailable') });
+        if (!parsedTestCases.length) return res.status(400).json({ error: msg(req, 'competitive.noTests') });
 
         const preliminaryScore = timedOut
             ? buildCompetitiveTimeUpScore(parsedTestCases)
@@ -4733,6 +4923,7 @@ app.post('/api/competitive/challenges/:id/submit', async (req, res) => {
                 testCases: parsedTestCases,
                 testResult,
                 rubricScore: preliminaryScore,
+                lang: requestLang(req),
             });
         const breakdownJson = JSON.stringify(scored.breakdown);
         const feedbackJson = JSON.stringify({ review: scored.feedback });
@@ -4784,6 +4975,7 @@ app.post('/api/competitive/challenges/:id/submit', async (req, res) => {
             scored,
             testResult,
             timedOut,
+            lang: requestLang(req),
         });
 
         if (!timedOut && scored.breakdown?.aiApproved !== false) {
@@ -4812,7 +5004,7 @@ app.post('/api/competitive/challenges/:id/submit', async (req, res) => {
         });
     } catch (err) {
         console.error('Competitive challenge submit error:', err.message);
-        res.status(500).json({ error: err.message });
+        res.status(500).json({ error: msg(req, 'common.serverError') });
     }
 });
 
@@ -4866,15 +5058,13 @@ app.post('/api/competitive/challenges/:id/force-summary', async (req, res) => {
             else if (rank === 3) coins = Math.round(Number(challenge.reward || 0) * 0.25);
             else if (rank <= 10) coins = 15;
 
+            // Thai in title/content (deliberately not the phrases the client's
+            // test-challenge template matches), English in the _en columns.
+            const mail = rankMail({ challengeTitle: challenge.title, rank, score: participant.score, coins });
             await db.execute(`
-                INSERT INTO user_mailbox (user_id, title, content, attachment_coins, is_read, is_claimed)
-                VALUES (?, ?, ?, ?, 0, 0)
-            `, [
-                participant.user_id,
-                `Challenge Summary: ${challenge.title}`,
-                `Congratulations! You placed rank ${rank} in '${challenge.title}'. Your score is ${participant.score}/100 and you received ${coins} Code Coins.`,
-                coins,
-            ]);
+                INSERT INTO user_mailbox (user_id, title, content, title_en, content_en, attachment_coins, is_read, is_claimed)
+                VALUES (?, ?, ?, ?, ?, ?, 0, 0)
+            `, [participant.user_id, mail.title, mail.content, mail.titleEn, mail.contentEn, coins]);
         }
 
         await db.execute('DELETE FROM active_accepted_challenges WHERE challenge_id = ?', [challengeId]);
@@ -4914,7 +5104,7 @@ app.get('/api/competitive/leaderboard', async (_req, res) => {
         res.json(rows);
     } catch (err) {
         console.error('Competitive leaderboard error:', err.message);
-        res.status(500).json({ error: err.message });
+        res.status(500).json({ error: msg(_req, 'common.serverError') });
     }
 });
 
@@ -5072,7 +5262,7 @@ app.get('/api/leaderboard', async (req, res) => {
         });
     } catch (err) {
         console.error('❌ GET /api/leaderboard error:', err.message);
-        res.status(500).json({ error: err.message });
+        res.status(500).json({ error: msg(req, 'common.serverError') });
     }
 });
 
@@ -5110,7 +5300,7 @@ app.get('/api/stats/active-players', async (_req, res) => {
         res.json({ count: arcade + competitive, arcade, competitive });
     } catch (err) {
         console.error('❌ GET /api/stats/active-players error:', err.message);
-        res.status(500).json({ error: err.message });
+        res.status(500).json({ error: msg(_req, 'common.serverError') });
     }
 });
 
@@ -5204,7 +5394,7 @@ app.get('/api/mailbox/:userId', async (req, res) => {
     const userId = Number(req.params.userId);
 
     if (!userId) {
-        return res.status(400).json({ error: 'userId is required' });
+        return res.status(400).json({ error: msg(req, 'common.userIdRequired') });
     }
 
     try {
@@ -5215,7 +5405,7 @@ app.get('/api/mailbox/:userId', async (req, res) => {
         res.json(mails);
     } catch (err) {
         console.error('Mailbox fetch error:', err.message);
-        res.status(500).json({ error: err.message });
+        res.status(500).json({ error: msg(req, 'common.serverError') });
     }
 });
 
@@ -5223,7 +5413,7 @@ app.post('/api/mailbox/:userId/read-all', async (req, res) => {
     const userId = Number(req.params.userId);
 
     if (!userId) {
-        return res.status(400).json({ error: 'userId is required' });
+        return res.status(400).json({ error: msg(req, 'common.userIdRequired') });
     }
 
     try {
@@ -5234,7 +5424,7 @@ app.post('/api/mailbox/:userId/read-all', async (req, res) => {
         res.json({ success: true });
     } catch (err) {
         console.error('Mailbox read-all error:', err.message);
-        res.status(500).json({ error: err.message });
+        res.status(500).json({ error: msg(req, 'common.serverError') });
     }
 });
 
@@ -5243,7 +5433,7 @@ app.post('/api/mailbox/:mailId/claim', async (req, res) => {
     const { user_id: userId } = req.body;
 
     if (!mailId || !userId) {
-        return res.status(400).json({ error: 'mailId and user_id are required' });
+        return res.status(400).json({ error: msg(req, 'mailbox.needIds') });
     }
 
     try {
@@ -5253,12 +5443,12 @@ app.post('/api/mailbox/:mailId/claim', async (req, res) => {
         );
 
         if (mails.length === 0) {
-            return res.status(404).json({ error: 'Mail message not found' });
+            return res.status(404).json({ error: msg(req, 'mailbox.notFound') });
         }
 
         const mail = mails[0];
         if (Number(mail.is_claimed) === 1) {
-            return res.status(400).json({ error: 'Coins already claimed from this message.' });
+            return res.status(400).json({ error: msg(req, 'mailbox.alreadyClaimed') });
         }
 
         const coins = Number(mail.attachment_coins || 0);
@@ -5285,7 +5475,7 @@ app.post('/api/mailbox/:mailId/claim', async (req, res) => {
         res.json({ success: true, claimed_coins: coins });
     } catch (err) {
         console.error('Mailbox claim error:', err.message);
-        res.status(500).json({ error: err.message });
+        res.status(500).json({ error: msg(req, 'common.serverError') });
     }
 });
 
@@ -5320,13 +5510,17 @@ const ensurePasswordResetSchema = async () => {
 // depending on a row id.
 app.get('/api/survey', async (req, res) => {
     try {
+        // English columns are selected only once the content-en migration has
+        // added them (contentEnColumns.js); until then the page shows Thai.
+        const questionEn = await enSelect(db, 'survey_questions', ['title_en', 'description_en']);
+        const optionEn = await enSelect(db, 'survey_options', ['option_text_en', 'option_description_en'], 'o');
         const [questions] = await db.execute(
-            `SELECT id, question_key, title, description, image
+            `SELECT id, question_key, title, description, image${questionEn}
                FROM survey_questions WHERE is_active = 1 ORDER BY sort_order ASC, id ASC`
         );
         const [options] = await db.execute(
             `SELECT o.id, o.question_id, o.option_key, o.option_text AS label,
-                    o.option_description AS description, o.sort_order, o.level_value AS level
+                    o.option_description AS description, o.sort_order, o.level_value AS level${optionEn}
                FROM survey_options o
                JOIN survey_questions q ON q.id = o.question_id AND q.is_active = 1
               ORDER BY o.sort_order ASC, o.id ASC`
@@ -5336,12 +5530,13 @@ app.get('/api/survey', async (req, res) => {
             key: q.question_key,
             title: q.title,
             text: q.description,
+            ...(q.title_en !== undefined ? { title_en: q.title_en, description_en: q.description_en } : {}),
             img: q.image,
             options: options.filter(o => o.question_id === q.id),
         })));
     } catch (err) {
         console.error('❌ Survey Error:', describeError(err));
-        res.status(500).json({ error: 'โหลดแบบสำรวจไม่สำเร็จ' });
+        res.status(500).json({ error: msg(req, 'survey.loadFailed') });
     }
 });
 
@@ -5352,7 +5547,7 @@ app.post('/api/survey/responses', async (req, res) => {
     const userId = Number(req.body?.userId);
     const answers = Array.isArray(req.body?.answers) ? req.body.answers : null;
     if (!userId || !answers) {
-        return res.status(400).json({ error: 'userId and answers are required' });
+        return res.status(400).json({ error: msg(req, 'survey.needAnswers') });
     }
 
     try {
@@ -5379,7 +5574,7 @@ app.post('/api/survey/responses', async (req, res) => {
         res.json({ success: true, saved });
     } catch (err) {
         console.error('❌ /api/survey/responses error:', describeError(err));
-        res.status(500).json({ error: 'บันทึกคำตอบไม่สำเร็จ' });
+        res.status(500).json({ error: msg(req, 'survey.saveFailed') });
     }
 });
 
@@ -5515,7 +5710,7 @@ app.get(shopPath('/items'), async (req, res) => {
         });
         res.json(items);
     } catch (err) {
-        res.status(500).json({ error: 'Failed to fetch shop items' });
+        res.status(500).json({ error: msg(req, 'shop.itemsLoadFailed') });
     }
 });
 
@@ -5536,7 +5731,7 @@ app.get(shopPath('/inventory/:userId'), async (req, res) => {
         });
         res.json(items);
     } catch (err) {
-        res.status(500).json({ error: 'Failed to fetch inventory' });
+        res.status(500).json({ error: msg(req, 'shop.inventoryLoadFailed') });
     }
 });
 
@@ -5597,7 +5792,7 @@ app.get(shopPath('/sets'), async (req, res) => {
         res.json(payload);
     } catch (err) {
         console.error('❌ /shop/sets error:', describeError(err));
-        res.status(500).json({ error: 'Failed to fetch shop sets' });
+        res.status(500).json({ error: msg(req, 'shop.setsLoadFailed') });
     }
 });
 
@@ -5607,7 +5802,7 @@ app.get(shopPath('/sets'), async (req, res) => {
 app.post(shopPath('/buy-set'), async (req, res) => {
     const { userId, setKey } = req.body || {};
     if (!userId || !setKey) {
-        return res.status(400).json({ error: 'userId and setKey are required' });
+        return res.status(400).json({ error: msg(req, 'shop.needSetKey') });
     }
     const connection = await db.getConnection();
     try {
@@ -5619,7 +5814,7 @@ app.post(shopPath('/buy-set'), async (req, res) => {
         );
         if (users.length === 0) {
             await connection.rollback();
-            return res.status(401).json({ error: 'กรุณาออกจากระบบแล้วเข้าสู่ระบบใหม่อีกครั้ง' });
+            return res.status(401).json({ error: msg(req, 'common.signOutAndIn') });
         }
 
         const [sets] = await connection.execute(
@@ -5628,7 +5823,7 @@ app.post(shopPath('/buy-set'), async (req, res) => {
         );
         if (sets.length === 0) {
             await connection.rollback();
-            return res.status(404).json({ error: 'ไม่พบเซ็ตนี้ในร้านค้า' });
+            return res.status(404).json({ error: msg(req, 'shop.setNotFound') });
         }
         const set = sets[0];
 
@@ -5638,7 +5833,7 @@ app.post(shopPath('/buy-set'), async (req, res) => {
         );
         if (setItems.length === 0) {
             await connection.rollback();
-            return res.status(404).json({ error: 'เซ็ตนี้ยังไม่มีของอยู่ข้างใน' });
+            return res.status(404).json({ error: msg(req, 'shop.setEmpty') });
         }
 
         const [ownedRows] = await connection.execute(
@@ -5648,7 +5843,7 @@ app.post(shopPath('/buy-set'), async (req, res) => {
         const missing = setItems.filter(i => !owned.has(Number(i.item_id)));
         if (missing.length === 0) {
             await connection.rollback();
-            return res.status(400).json({ error: 'คุณมีของในเซ็ตนี้ครบแล้ว' });
+            return res.status(400).json({ error: msg(req, 'shop.setComplete') });
         }
 
         const individualTotal = setItems.reduce((sum, i) => sum + Number(i.price || 0), 0);
@@ -5660,7 +5855,7 @@ app.post(shopPath('/buy-set'), async (req, res) => {
         const balance = Number(users[0].virtual_currency || 0);
         if (balance < price) {
             await connection.rollback();
-            return res.status(400).json({ error: 'เงินไม่พอ', price, balance });
+            return res.status(400).json({ error: msg(req, 'shop.notEnoughCoins'), price, balance });
         }
 
         const nextBalance = balance - price;
@@ -5678,7 +5873,7 @@ app.post(shopPath('/buy-set'), async (req, res) => {
         return res.json({
             success: true,
             new_achievements: newAchievements,
-            message: `ซื้อ ${set.name_th} สำเร็จ! ได้ของ ${missing.length} ชิ้น`,
+            message: msg(req, 'shop.setBought', { name: set.name_th, count: missing.length }),
             set_key: setKey,
             purchased: missing.map(i => ({ item_id: i.item_id, name: i.name })),
             paid: price,
@@ -5688,7 +5883,7 @@ app.post(shopPath('/buy-set'), async (req, res) => {
     } catch (err) {
         await connection.rollback();
         console.error('❌ /shop/buy-set error:', describeError(err));
-        return res.status(500).json({ error: 'Failed to purchase set' });
+        return res.status(500).json({ error: msg(req, 'shop.setBuyFailed') });
     } finally {
         connection.release();
     }
@@ -5707,7 +5902,7 @@ app.post(shopPath('/buy'), async (req, res) => {
         );
         if (users.length === 0) {
             await connection.rollback();
-            return res.status(401).json({ error: 'กรุณาออกจากระบบแล้วเข้าสู่ระบบใหม่อีกครั้ง' });
+            return res.status(401).json({ error: msg(req, 'common.signOutAndIn') });
         }
 
         const [items] = await connection.execute(`
@@ -5718,7 +5913,7 @@ app.post(shopPath('/buy'), async (req, res) => {
         `, [itemId]);
         if (items.length === 0) {
             await connection.rollback();
-            return res.status(404).json({ error: 'Item not found' });
+            return res.status(404).json({ error: msg(req, 'shop.itemNotFound') });
         }
         const item = items[0];
 
@@ -5726,7 +5921,7 @@ app.post(shopPath('/buy'), async (req, res) => {
         const [owned] = await connection.execute('SELECT * FROM user_inventory WHERE user_id = ? AND item_id = ?', [userId, itemId]);
         if (owned.length > 0) {
             await connection.rollback();
-            return res.status(400).json({ error: 'คุณมีไอเทมนี้อยู่แล้ว' });
+            return res.status(400).json({ error: msg(req, 'shop.alreadyOwned') });
         }
 
         // ตรวจสอบเงินใน simulation
@@ -5736,7 +5931,7 @@ app.post(shopPath('/buy'), async (req, res) => {
         const [saves] = await connection.execute('SELECT virtual_currency AS sim_money FROM users WHERE user_id = ? LIMIT 1', [userId]);
         if (saves.length === 0 || Number(saves[0].sim_money) < price) {
             await connection.rollback();
-            return res.status(400).json({ error: 'เงินไม่พอ' });
+            return res.status(400).json({ error: msg(req, 'shop.notEnoughCoins') });
         }
 
         // หักเงินจาก simulation
@@ -5758,13 +5953,13 @@ app.post(shopPath('/buy'), async (req, res) => {
         return res.json({
             success: true,
             new_achievements: newAchievements,
-            message: `ซื้อ ${item.name} สำเร็จ!`,
+            message: msg(req, 'shop.itemBought', { name: item.name }),
             virtual_currency: nextVirtualCurrency,
         });
     } catch (err) {
         await connection.rollback();
         console.error('Shop buy error:', err);
-        res.status(500).json({ error: 'Failed to purchase item' });
+        res.status(500).json({ error: msg(req, 'shop.buyFailed') });
     } finally {
         connection.release();
     }
@@ -5777,14 +5972,14 @@ app.post(shopPath('/equip'), async (req, res) => {
     // through avatar_url, the single selector (docs/adr 0002). Equipping one from
     // the shop is the same act as choosing it in the profile picker.
     if (type === 'PROFILE_PICTURE') {
-        if (!userId || !itemId) return res.status(400).json({ error: 'userId and itemId are required' });
+        if (!userId || !itemId) return res.status(400).json({ error: msg(req, 'shop.needItemId') });
         try {
             const avatar = await selectShopAvatar(Number(userId), Number(itemId));
-            if (!avatar) return res.status(400).json({ error: 'คุณไม่มีรูปนี้' });
+            if (!avatar) return res.status(400).json({ error: msg(req, 'profile.avatarNotOwned') });
             return res.json({ success: true, avatar });
         } catch (err) {
             console.error('❌ equip PROFILE_PICTURE error:', describeError(err));
-            return res.status(500).json({ error: 'เลือกรูปโปรไฟล์ไม่สำเร็จ' });
+            return res.status(500).json({ error: msg(req, 'shop.equipPictureFailed') });
         }
     }
 
@@ -5795,7 +5990,7 @@ app.post(shopPath('/equip'), async (req, res) => {
         'PROFILE_BACKGROUND': 'equipped_profile_frame_id'
     };
     const column = columnMap[type];
-    if (!column) return res.status(400).json({ error: 'Invalid type' });
+    if (!column) return res.status(400).json({ error: msg(req, 'shop.badType') });
 
     try {
         // ตรวจสอบว่าเป็นเจ้าของ
@@ -5806,21 +6001,21 @@ app.post(shopPath('/equip'), async (req, res) => {
                 JOIN shop_items si ON si.item_id = ui.item_id
                 WHERE ui.user_id = ? AND ui.item_id = ? AND si.item_type = ? AND si.is_active = 1
             `, [userId, itemId, type]);
-            if (owned.length === 0) return res.status(400).json({ error: 'คุณไม่มีไอเทมนี้' });
+            if (owned.length === 0) return res.status(400).json({ error: msg(req, 'shop.itemNotOwned') });
         }
 
         const [result] = await db.execute(`UPDATE users SET ${column} = ? WHERE user_id = ?`, [itemId || null, userId]);
-        if (result.affectedRows === 0) return res.status(404).json({ error: 'User not found' });
+        if (result.affectedRows === 0) return res.status(404).json({ error: msg(req, 'profile.userNotFound') });
         res.json({ success: true });
     } catch (err) {
-        res.status(500).json({ error: 'Failed to equip item' });
+        res.status(500).json({ error: msg(req, 'shop.equipFailed') });
     }
 });
 
 // Do not serve Arcade against a partially migrated schema.
 app.use('/api/arcade', async (req, res, next) => {
   await db.ready;
-  if (!db.arcadeReady) return res.status(503).json({ error: 'Arcade is unavailable until its database migration succeeds.' });
+  if (!db.arcadeReady) return res.status(503).json({ error: msg(req, 'arcade.unavailable') });
   next();
 });
 
@@ -5856,11 +6051,11 @@ app.get('/api/arcade/tasks', async (req, res) => {
         });
     } catch (err) {
         console.error('❌ GET /api/arcade/tasks error:', err.message);
-        res.status(500).json({ error: 'โหลดโจทย์ Arcade ไม่สำเร็จ' });
+        res.status(500).json({ error: msg(req, 'arcade.tasksLoadFailed') });
     }
 });
 
-app.post('/api/arcade/evaluate', (_req, res) => res.status(410).json({ error: 'ใช้การส่งคำตอบของแมตช์ปัจจุบันแทน' }));
+app.post('/api/arcade/evaluate', (_req, res) => res.status(410).json({ error: msg(_req, 'arcade.evaluateGone') }));
 
 // --- ARCADE ROOM MANAGEMENT ENDPOINTS ---
 
@@ -6060,12 +6255,12 @@ app.post('/api/arcade/rooms/:id/chat', async (req, res) => {
     try {
         const roomId = req.params.id;
         const { user_name, message, emoji } = req.body;
-        if (!user_name) return res.status(400).json({ error: 'กรุณาระบุ user_name' });
+        if (!user_name) return res.status(400).json({ error: msg(req, 'chat.needUserName') });
 
         const [rooms] = await db.query(`SELECT phase FROM arcade_rooms WHERE room_id = ?`, [roomId]);
-        if (!rooms || rooms.length === 0) return res.status(404).json({ error: 'ไม่พบห้อง' });
+        if (!rooms || rooms.length === 0) return res.status(404).json({ error: msg(req, 'arcade.roomNotFound') });
         if (String(rooms[0].phase).startsWith('ROUND_')) {
-            return res.status(400).json({ error: 'ปิดแชทระหว่างรอบแข่งขัน' });
+            return res.status(400).json({ error: msg(req, 'chat.closedInRound') });
         }
 
         // Must actually be in the room — otherwise anyone who knows a room id
@@ -6075,18 +6270,18 @@ app.post('/api/arcade/rooms/:id/chat', async (req, res) => {
             [roomId, user_name]
         );
         if (!participants || participants.length === 0) {
-            return res.status(403).json({ error: 'คุณไม่ได้อยู่ในห้องนี้' });
+            return res.status(403).json({ error: msg(req, 'chat.notInRoom') });
         }
 
         const isEmoji = typeof emoji === 'string' && emoji.length > 0;
         let cleanMessage = null;
         if (isEmoji) {
             if (!ARCADE_CHAT_EMOJI.includes(emoji)) {
-                return res.status(400).json({ error: 'อีโมจิไม่ถูกต้อง' });
+                return res.status(400).json({ error: msg(req, 'arcade.badEmoji') });
             }
         } else {
             cleanMessage = sanitizeName(message, ARCADE_CHAT_MAX_LEN);
-            if (!cleanMessage) return res.status(400).json({ error: 'ข้อความว่างเปล่า' });
+            if (!cleanMessage) return res.status(400).json({ error: msg(req, 'chat.empty') });
         }
 
         const [recent] = await db.query(
@@ -6098,7 +6293,7 @@ app.post('/api/arcade/rooms/:id/chat', async (req, res) => {
         if (recent && recent.length > 0) {
             const last = new Date(String(recent[0].created_at).replace(' ', 'T') + 'Z').getTime();
             if (Number.isFinite(last) && Date.now() - last < ARCADE_CHAT_MIN_INTERVAL_MS) {
-                return res.status(429).json({ error: 'ส่งข้อความเร็วเกินไป' });
+                return res.status(429).json({ error: msg(req, 'chat.tooFast') });
             }
         }
 
@@ -6110,7 +6305,7 @@ app.post('/api/arcade/rooms/:id/chat', async (req, res) => {
         res.json({ success: true });
     } catch (err) {
         console.error('❌ POST /api/arcade/rooms/:id/chat error:', err.message);
-        res.status(500).json({ error: err.message });
+        res.status(500).json({ error: msg(req, 'common.serverError') });
     }
 });
 
@@ -6133,7 +6328,7 @@ app.get('/api/arcade/rooms/:id/chat', async (req, res) => {
         res.json({ success: true, messages: rows || [], emojiSet: ARCADE_CHAT_EMOJI });
     } catch (err) {
         console.error('❌ GET /api/arcade/rooms/:id/chat error:', err.message);
-        res.status(500).json({ error: err.message });
+        res.status(500).json({ error: msg(req, 'common.serverError') });
     }
 });
 
@@ -6518,13 +6713,13 @@ app.get('/api/user-stats/:userId', async (req, res) => {
         );
 
         if (rows.length === 0) {
-            return res.status(404).json({ error: 'ไม่พบผู้ใช้ในระบบ' });
+            return res.status(404).json({ error: msg(req, 'stats.userNotFound') });
         }
 
         res.json(rows[0]);
     } catch (error) {
         logRouteError('GET /api/user-stats', error);
-        res.status(500).json({ error: 'เกิดข้อผิดพลาดในการดึงข้อมูล' });
+        res.status(500).json({ error: msg(req, 'stats.loadFailed') });
     }
 });
 
@@ -6534,7 +6729,7 @@ app.get('/api/exercises/:lessonId', async (req, res) => {
         const { lessonId } = req.params;
         await ensureLessonExerciseExists(lessonId);
         if (lessonId === 'list' || lessonId === 'progress') {
-            return res.status(404).json({ error: 'not found' });
+            return res.status(404).json({ error: msg(req, 'exercise.routeNotFound') });
         }
 
         const [rows] = await db.execute(
@@ -6547,7 +6742,7 @@ app.get('/api/exercises/:lessonId', async (req, res) => {
         );
 
         if (rows.length === 0) {
-            return res.json({ success: false, message: 'ไม่พบแบบฝึกหัดสำหรับบทเรียนนี้' });
+            return res.json({ success: false, message: msg(req, 'exercise.noneForLesson') });
         }
 
         const exercise = rows[0];
@@ -6602,13 +6797,13 @@ app.get('/api/exercises/list/:lessonId', async (req, res) => {
 
         res.json(result);
     } catch (err) {
-        res.status(500).json({ error: "Error loading exercises" });
+        res.status(500).json({ error: msg(req, 'exercise.listFailed') });
     }
 });
 
 app.get('/api/exercises/progress/:lessonId/:userId', async (req, res) => {
     if (Number(req.params.userId) !== Number(req.player?.user_id)) {
-        return res.status(403).json({ error: 'ดำเนินการได้เฉพาะบัญชีของคุณ' });
+        return res.status(403).json({ error: msg(req, 'common.ownAccountOnly') });
     }
     try {
         await ensureLessonExercisesSeeded();
@@ -6648,7 +6843,7 @@ app.post('/api/exercises/:exerciseId/submit', async (req, res) => {
     const { user_id, submitted_code } = req.body || {};
 
     if (!user_id) {
-        return res.status(400).json({ error: 'user_id is required' });
+        return res.status(400).json({ error: msg(req, 'common.snakeUserIdRequired') });
     }
 
     try {
@@ -6666,7 +6861,7 @@ app.post('/api/exercises/:exerciseId/submit', async (req, res) => {
         );
 
         if (exerciseRows.length === 0) {
-            return res.status(404).json({ error: 'Exercise not found' });
+            return res.status(404).json({ error: msg(req, 'exercise.notFound') });
         }
 
         // Run the submitted code before paying for it. This endpoint used to set
@@ -6680,14 +6875,15 @@ app.post('/api/exercises/:exerciseId/submit', async (req, res) => {
         const verdict = await judgeLearnerSubmission({
             problem: problemRows[0],
             code: submitted_code,
+            lang: requestLang(req),
         });
         if (!verdict.accepted) {
             return res.status(400).json({
-                error: 'ยังผ่านไม่ครบทุกเทสเคส',
-                detail: `ผ่าน ${verdict.passedCount ?? 0} จาก ${verdict.totalCount ?? 0} เทสเคส`,
+                error: msg(req, 'exercise.notAllPassed'),
+                detail: msg(req, 'exercise.passedOf', { passed: verdict.passedCount ?? 0, total: verdict.totalCount ?? 0 }),
                 passed: verdict.passedCount ?? 0,
                 total: verdict.totalCount ?? 0,
-                ...publicFailureFeedback(verdict),
+                ...publicFailureFeedback(verdict, requestLang(req)),
             });
         }
 
@@ -6785,7 +6981,7 @@ app.get('/api/lessons/:lessonId/exercise', async (req, res) => {
         );
 
         if (rows.length === 0) {
-            return res.status(404).json({ message: 'ไม่พบแบบฝึกหัดสำหรับบทเรียนนี้' });
+            return res.status(404).json({ message: msg(req, 'exercise.noneForLesson') });
         }
 
         res.json(rows[0]);
@@ -6820,7 +7016,7 @@ app.get('/api/mini-game/modules/:moduleId', async (req, res) => {
     try {
         const lessonId = Number(req.params.moduleId);
         if (!lessonId) {
-            return res.status(400).json({ error: 'Invalid lessonId' });
+            return res.status(400).json({ error: msg(req, 'minigame.badLessonId') });
         }
 
         const [miniGameRows] = await db.execute(
@@ -6831,7 +7027,7 @@ app.get('/api/mini-game/modules/:moduleId', async (req, res) => {
             [lessonId]
         );
         if (miniGameRows.length === 0) {
-            return res.status(404).json({ error: 'MiNi Game lesson not found' });
+            return res.status(404).json({ error: msg(req, 'minigame.lessonNotFound') });
         }
 
         // ถ้ามีข้อมูลใน cache และยังไม่หมดอายุ (2 วินาที) ให้คืนทันที
@@ -6853,7 +7049,7 @@ app.get('/api/mini-game/modules/:moduleId', async (req, res) => {
         );
 
         if (lessonRows.length === 0) {
-            return res.status(404).json({ error: 'MiNi Game lesson not found' });
+            return res.status(404).json({ error: msg(req, 'minigame.lessonNotFound') });
         }
 
         // หมายเหตุ: ตาราง mini_game_exercises ไม่มีคอลัมน์ required_syntax_json,
@@ -6881,7 +7077,7 @@ app.get('/api/mini-game/modules/:moduleId', async (req, res) => {
                     END AS required_syntax_json,
                     JSON_ARRAY() AS required_vars_json,
                     test_cases_json,
-                    'แบบฝึกหัดผ่านแล้ว' AS success_message,
+                    '' AS success_message,
                     '/data_MiNiGame/locations/classroom.png' AS scene_background_image,
                     1 AS is_active
              FROM mini_game_exercises
@@ -6891,28 +7087,39 @@ app.get('/api/mini-game/modules/:moduleId', async (req, res) => {
         );
 
         if (exerciseRows.length === 0) {
-            return res.status(404).json({ error: 'No mini game exercises found for this lesson' });
+            return res.status(404).json({ error: msg(req, 'minigame.noExercises') });
         }
+        // success_message stays empty on purpose: this module is cached for every
+        // learner, so it carries no language-specific text. The page words a pass
+        // itself (miniGame.subtopicDone), in the language it is showing now.
 
         // exercise_id ของด่านทั้งหมดในบทเรียนนี้ ใช้กรอง dialogue/ไฟล์เสริมต่อ
         const targetExerciseIds = exerciseRows.map((row) => row.exercise_id);
         const placeholder = targetExerciseIds.length > 0 ? targetExerciseIds.map(() => '?').join(',') : 'NULL';
         const queryValues = targetExerciseIds.length > 0 ? targetExerciseIds : [];
 
+        // English columns exist only after the content-en migration; absent
+        // ones are left out of the SELECT and the page shows Thai.
+        const dialogueEn = await enSelect(db, 'mini_game_dialogues', ['dialogue_text_en'], 'd');
+        const locationEn = (await enSelect(db, 'mini_game_locations', ['name_en', 'description_en'], 'l'))
+            .replace(/l\.(name_en|description_en)/g, 'l.$1 AS location_$1');
+        const npcEn = (await enSelect(db, 'mini_game_npcs', ['name_en', 'description_en'], 'n'))
+            .replace(/n\.(name_en|description_en)/g, 'n.$1 AS npc_$1');
+        const worldEn = locationEn + npcEn;
         const [dialogueRows] = await db.execute(
             `SELECT d.dialogue_id,
                     d.exercise_id AS mini_game_module_id,
                     d.exercise_id,
                     d.dialogue_order AS step_index,
                     COALESCE(n.npc_key, 'system') AS speaker,
-                    d.dialogue_text,
+                    d.dialogue_text${dialogueEn},
                     d.npc_emotion AS emotion,
                     COALESCE(d.dialogue_phase, 'pre_submit') AS dialogue_phase,
                     COALESCE(d.branch_key, 'default') AS branch_key,
                     n.avatar_asset_url,
                     l.bg_image_url,
                     l.location_key,
-                    l.name AS location_name
+                    l.name AS location_name${worldEn}
              FROM mini_game_dialogues d
              LEFT JOIN mini_game_npcs n ON n.npc_id = d.npc_id
              LEFT JOIN mini_game_locations l ON l.location_id = d.location_id
@@ -6929,14 +7136,14 @@ app.get('/api/mini-game/modules/:moduleId', async (req, res) => {
                     d.exercise_order,
                     d.dialogue_order AS step_index,
                     COALESCE(n.npc_key, 'system') AS speaker,
-                    d.dialogue_text,
+                    d.dialogue_text${dialogueEn},
                     d.npc_emotion AS emotion,
                     COALESCE(d.dialogue_phase, 'pre_submit') AS dialogue_phase,
                     COALESCE(d.branch_key, 'default') AS branch_key,
                     n.avatar_asset_url,
                     l.bg_image_url,
                     l.location_key,
-                    l.name AS location_name
+                    l.name AS location_name${worldEn}
              FROM mini_game_dialogues d
              LEFT JOIN mini_game_npcs n ON n.npc_id = d.npc_id
              LEFT JOIN mini_game_locations l ON l.location_id = d.location_id
@@ -6960,8 +7167,9 @@ app.get('/api/mini-game/modules/:moduleId', async (req, res) => {
             miniGameFileRows = fileRows;
         }
 
+        const choiceEn = await enSelect(db, 'mini_game_choices', ['choice_text_en'], 'c');
         const [choiceRows] = await db.execute(
-            `SELECT c.choice_id, c.dialogue_id, c.choice_text,
+            `SELECT c.choice_id, c.dialogue_id, c.choice_text${choiceEn},
                     c.next_dialogue_id, c.next_branch_key, c.choice_order
              FROM mini_game_choices c
              JOIN mini_game_dialogues d ON d.dialogue_id = c.dialogue_id
@@ -7042,7 +7250,7 @@ app.get('/api/mini-game/modules/:moduleId', async (req, res) => {
         res.json(result);
     } catch (err) {
         console.error('MiNi Game lesson detail error:', err?.code || err?.name);
-        res.status(500).json({ error: 'โหลดด่านเนื้อเรื่องไม่สำเร็จ' });
+        res.status(500).json({ error: msg(req, 'minigame.loadFailed') });
     }
 });
 
@@ -7085,7 +7293,7 @@ app.post('/api/mini-game/modules/:moduleId/progress', async (req, res) => {
     } = req.body || {};
 
     if (!lessonId || !mini_game_module_id || !user_id) {
-        return res.status(400).json({ error: 'lessonId, exercise id and user_id are required' });
+        return res.status(400).json({ error: msg(req, 'minigame.needFields') });
     }
 
     try {
@@ -7098,7 +7306,7 @@ app.post('/api/mini-game/modules/:moduleId/progress', async (req, res) => {
         );
 
         if (exerciseRows.length === 0) {
-            return res.status(404).json({ error: 'MiNi Game exercise not found' });
+            return res.status(404).json({ error: msg(req, 'minigame.exerciseNotFound') });
         }
 
         const exercise = exerciseRows[0];
@@ -7111,21 +7319,21 @@ app.post('/api/mini-game/modules/:moduleId/progress', async (req, res) => {
             ? config.isinstance.length > 0
             : Boolean(config?.isinstance && Object.keys(config.isinstance).length > 0);
         if ((!Array.isArray(correctness) || correctness.length === 0) && !hasCodeChecks && !hasTypeChecks) {
-            return res.status(400).json({ error: 'โจทย์นี้ยังไม่มีเงื่อนไขตรวจคำตอบ' });
+            return res.status(400).json({ error: msg(req, 'minigame.noCheckConditions') });
         }
         if (!String(submitted_code).trim()) {
-            return res.status(400).json({ error: 'โจทย์นี้ยังไม่มีเทสเคสที่ตรวจได้ หรือไม่ได้ส่งโค้ด' });
+            return res.status(400).json({ error: msg(req, 'minigame.noTestsOrCode') });
         }
         const [fileRows] = await db.execute(
             'SELECT file_name, file_content FROM mini_game_exercises_files WHERE exercise_id = ?',
             [exercise.exercise_id]
         );
         const files = Object.fromEntries(fileRows.map((row) => [row.file_name, row.file_content || '']));
-        const verdict = await gradeMiniGameSubmission(submitted_code, config, files, { solutionCode: exercise.solution_code });
+        const verdict = await gradeMiniGameSubmission(submitted_code, config, files, { solutionCode: exercise.solution_code, lang: requestLang(req) });
         if (!verdict.accepted) {
-            return res.status(400).json({ error: 'ยังผ่านไม่ครบทุกเทสเคส',
+            return res.status(400).json({ error: msg(req, 'exercise.notAllPassed'),
                 passed: verdict.passed, total: verdict.total,
-                hint: verdict.hint || 'ตรวจรูปแบบผลลัพธ์และเงื่อนไขในโจทย์อีกครั้ง',
+                hint: verdict.hint || msg(req, 'exercise.checkFormat'),
                 errorLine: verdict.errorLine });
         }
         const rules = Array.isArray(config)
@@ -7217,19 +7425,19 @@ app.post('/api/mini-game/modules/:moduleId/progress', async (req, res) => {
         });
     } catch (err) {
         console.error('MiNi Game exercise progress error:', err?.code || err?.name);
-        res.status(500).json({ error: 'บันทึกผลด่านเนื้อเรื่องไม่สำเร็จ' });
+        res.status(500).json({ error: msg(req, 'minigame.saveFailed') });
     }
 });
 
 app.get('/api/mini-game/modules/:moduleId/progress/:userId', async (req, res) => {
     if (Number(req.params.userId) !== Number(req.player?.user_id)) {
-        return res.status(403).json({ error: 'ดำเนินการได้เฉพาะบัญชีของคุณ' });
+        return res.status(403).json({ error: msg(req, 'common.ownAccountOnly') });
     }
     try {
         const lessonId = Number(req.params.moduleId);
         const userId = req.params.userId;
         if (!lessonId || !userId) {
-            return res.status(400).json({ error: 'Invalid progress lookup' });
+            return res.status(400).json({ error: msg(req, 'minigame.badProgressLookup') });
         }
 
         if (isGuestUserId(userId)) {
@@ -7275,7 +7483,7 @@ app.post('/api/presence', async (req, res) => {
         const numericUserId = Number(userId);
 
         if (!numericUserId) {
-            return res.status(400).json({ error: 'userId is required' });
+            return res.status(400).json({ error: msg(req, 'common.userIdRequired') });
         }
 
         await schemaOnce(ensureUserPresenceSchema);
@@ -7396,6 +7604,9 @@ const {
   createArcaneSetMigration,
   createArcaneArtworkMigration,
   createArcaneDescriptionMigration,
+  createAiTaskLangMigration,
+  createBilingualFeedbackMigration,
+  createContentEnMigration,
 } = require('./migrations/definitions');
 const { applyDataApiSecurity } = require('./security/data-api-security');
 const authProvisioningSchemaSql = fs.readFileSync(
@@ -7576,6 +7787,27 @@ const applicationMigrations = [
     () => require('./migrate-arcane-description').migrateArcaneDescription(db),
     require('fs').readFileSync(require.resolve('./migrate-arcane-description'), 'utf8'),
   ),
+  // Which language each practice task was written in, so a learner who
+  // switches language is handed one in the new language (one-language, Task 13).
+  createAiTaskLangMigration(
+    () => require('./migrate-ai-task-lang').migrateAiTaskLang(db),
+    require('fs').readFileSync(require.resolve('./migrate-ai-task-lang'), 'utf8'),
+  ),
+  // Arcade advice and system mail in both languages (one-language, Task 14).
+  createBilingualFeedbackMigration(
+    () => require('./migrate-bilingual-feedback').migrateBilingualFeedback(db),
+    require('fs').readFileSync(require.resolve('./migrate-bilingual-feedback'), 'utf8'),
+  ),
+  // English text for lessons, quizzes, placement, survey and the mini-game world
+  // (one-language, Task 17). The checksum covers the loader only, NOT the JSON in
+  // content-en/: the loader fills empty cells and this runs once per database, so
+  // editing a JSON file cannot reach a database that already ran it. Hashing the
+  // JSON would turn a fixed typo into a startup checksum failure on every deployed
+  // database; instead an edit ships as a NEW migration (content-en/README.md).
+  createContentEnMigration(
+    () => require('./migrate-content-en').migrateContentEn(db),
+    require('fs').readFileSync(require.resolve('./migrate-content-en'), 'utf8'),
+  ),
 ];
 
 const supabasePublishableKey = String(
@@ -7629,7 +7861,9 @@ const HASHED_ASSET = /^assets\/[^/]+-(?=[A-Za-z0-9_-]*[A-Z0-9_])[A-Za-z0-9_-]{8}
 const clientCacheHeaders = (root) => (res, filePath) => {
     const rel = path.relative(root, filePath).split(path.sep).join('/');
     let policy = 'public, max-age=86400';
-    if (rel === 'index.html') policy = 'no-cache';
+    // The locale files are not content-hashed and the page asks for them by a
+    // fixed name: a copy cached before a deploy would show raw keys for a day.
+    if (rel === 'index.html' || rel.startsWith('locales/')) policy = 'no-cache';
     else if (HASHED_ASSET.test(rel)) policy = 'public, max-age=31536000, immutable';
     else if (rel.startsWith('pyodide/')) policy = 'public, max-age=604800';
     res.setHeader('Cache-Control', policy);
@@ -7694,6 +7928,7 @@ module.exports = {
     app,
     applicationMigrations,
     checkReadiness,
+    clientCacheHeaders,
     prepareApplication,
     startBackgroundJobs,
     startupState,

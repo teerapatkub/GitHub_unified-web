@@ -106,11 +106,14 @@ export class BotAIEngine {
     return this.activeEffects.some(e => e.expiresAt > Date.now());
   }
 
-  // Register when another player attacks this bot
+  // Register when another player attacks this bot. The result carries a message
+  // key and params, not text: botManager.js translates it when it is shown, so
+  // this file stays free of display strings. `item` is the whole item, which
+  // botManager turns into its localised name.
   receiveAttack(attackerName, item) {
     if (this.hasShield) {
       this.hasShield = false;
-      return { blocked: true, msg: `🛡️ ${this.name} กางเกราะป้องกันไอเทม ${item.name || item.type} ได้สำเร็จ!` };
+      return { blocked: true, msgKey: 'botBlockedMsg', msgParams: { name: this.name, item } };
     }
 
     // Set revenge target so bot attacks back
@@ -124,7 +127,7 @@ export class BotAIEngine {
       expiresAt: Date.now() + 6000
     });
 
-    return { blocked: false, msg: `💥 ${this.name} โดนโจมตีด้วยไอเทม ${item.name || item.type}!` };
+    return { blocked: false, msgKey: 'botHitMsg', msgParams: { name: this.name, item } };
   }
 
   // Main AI Tick update called inside game interval loop.

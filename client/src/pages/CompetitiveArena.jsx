@@ -2,6 +2,7 @@ import CompetitiveGenerator from '../components/CompetitiveGenerator';
 import usePauseThemeScene from '../fx/usePauseThemeScene.js';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
+import { pickLocalized } from '../utils/problemText.js';
 import { 
   Trophy, 
   BookOpen, 
@@ -39,42 +40,10 @@ import SkeletonLoading from '../components/ui/Skeleton.jsx';
 import { toast } from '../components/ui/toast.js';
 import InlineCodeText from '../components/ui/InlineCodeText.jsx';
 
-const arenaFallbacks = {
-  acceptChallenge: 'Accept Challenge',
-  accepted: 'Open Editor',
-  activeSolversSuffix: 'active solvers',
-  backToHub: 'Back to Hub',
-  claimBtn: 'Claim',
-  claimed: 'Claimed',
-  closeEditor: 'Close editor',
-  codeOutput: 'Code Output',
-  codeOutputPlaceholder: 'Run tests to see output here.',
-  feedTitle: 'Competitive Challenges',
-  forceSummary: 'Force Summary',
-  forceSummaryWarning: 'Summarize this test challenge immediately.',
-  mailboxEmpty: 'No mail yet.',
-  mailboxTitle: 'Mailbox',
-  noActiveChallenges: 'No active challenges yet.',
-  openEditor: 'Open editor',
-  postChallenge: 'Post a challenge',
-  postDesc: 'Description',
-  postSubmit: 'Post',
-  postTitle: 'Title',
-  rewardCoins: 'Reward coins',
-  runTests: 'Run tests',
-  saved: 'Saved',
-  saving: 'Saving',
-  solverReward: 'Solver reward',
-  submitCode: 'Submit code',
-  submitted: 'Submitted',
-  timeRemaining: 'Time remaining',
-  unlimitedTime: 'Unlimited time',
-};
-
 const scoringRubric = [
-  { key: 'correctness', label: 'Correctness', th: 'ถูกต้อง', weight: 50, icon: ShieldCheck, color: 'text-emerald-600', bg: 'bg-emerald-50' },
-  { key: 'complexity', label: 'Efficiency', th: 'ทำงานเร็ว', weight: 20, icon: Gauge, color: 'text-blue-600', bg: 'bg-blue-50' },
-  { key: 'cleanCode', label: 'Clean Code', th: 'อ่านง่าย', weight: 30, icon: Sparkles, color: 'text-violet-600', bg: 'bg-violet-50' },
+  { key: 'correctness', weight: 50, icon: ShieldCheck, color: 'text-emerald-600', bg: 'bg-emerald-50' },
+  { key: 'complexity', weight: 20, icon: Gauge, color: 'text-blue-600', bg: 'bg-blue-50' },
+  { key: 'cleanCode', weight: 30, icon: Sparkles, color: 'text-violet-600', bg: 'bg-violet-50' },
 ];
 
 const defaultPostTestCases = [
@@ -83,27 +52,27 @@ const defaultPostTestCases = [
 
 const MAX_TOPICS = 3; // matches the server's MAX_TOPICS (competitiveAi.js)
 
+// category is the topic id sent to the server and stays as is; guide is a key
+// translated at render.
 const challengeTemplates = [
-  { category: 'Loop', guide: 'เหมาะกับโจทย์ที่ต้องทำซ้ำ เช่น รวมค่า นับจำนวน หรือพิมพ์รูปแบบหลายบรรทัด' },
-  { category: 'If-Else', guide: 'เหมาะกับโจทย์ตัดสินเงื่อนไข เช่น ผ่าน/ไม่ผ่าน มากกว่า/น้อยกว่า หรือแบ่งกลุ่มคำตอบ' },
-  { category: 'List', guide: 'เหมาะกับโจทย์ข้อมูลหลายตัว เช่น หาค่าสูงสุด ค่าต่ำสุด กรองข้อมูล หรือคำนวณจากรายการ' },
-  { category: 'String', guide: 'เหมาะกับโจทย์ข้อความ เช่น นับตัวอักษร กลับข้อความ ตรวจคำ หรือจัดรูปแบบข้อความ' },
-  { category: 'Function', guide: 'เหมาะกับโจทย์ที่อยากให้ผู้เล่นแยก logic เป็นฟังก์ชัน เพื่อฝึกโครงสร้างโค้ด' },
-  { category: 'Nested Loop', guide: 'เหมาะกับโจทย์ลูปซ้อน เช่น ตาราง รูปดาว matrix หรือการเปรียบเทียบข้อมูลเป็นคู่' },
-  { category: 'Dictionary', guide: 'เหมาะกับโจทย์ key-value เช่น นับความถี่ จัดกลุ่มข้อมูล หรือค้นหาจากรหัส' },
-  { category: 'Math', guide: 'เหมาะกับโจทย์คำนวณ เช่น สูตรพื้นฐาน หารลงตัว จำนวนเฉพาะ หรือเลขลำดับ' },
+  { category: 'Loop', guide: 'competitiveArena.guide.loop' },
+  { category: 'If-Else', guide: 'competitiveArena.guide.ifElse' },
+  { category: 'List', guide: 'competitiveArena.guide.list' },
+  { category: 'String', guide: 'competitiveArena.guide.string' },
+  { category: 'Function', guide: 'competitiveArena.guide.function' },
+  { category: 'Nested Loop', guide: 'competitiveArena.guide.nestedLoop' },
+  { category: 'Dictionary', guide: 'competitiveArena.guide.dictionary' },
+  { category: 'Math', guide: 'competitiveArena.guide.math' },
 ];
 
 const challengeScopeMeta = {
   daily: {
-    th: 'โจทย์รายวัน',
-    en: 'Daily',
+    labelKey: 'competitiveArena.scope.daily',
     className: 'bg-sky-50 text-sky-700 border-sky-100',
     icon: CalendarDays,
   },
   weekly: {
-    th: 'โจทย์รายสัปดาห์',
-    en: 'Weekly',
+    labelKey: 'competitiveArena.scope.weekly',
     className: 'bg-orange-50 text-orange-700 border-orange-100',
     icon: Flame,
   },
@@ -115,22 +84,27 @@ const getChallengeScopeMeta = (challenge) => (
 
 const getInputLines = (value) => String(value ?? '').split(/\r?\n/);
 
+// Console lines are kept as { k, o } (key and options) and translated when
+// drawn, so the console follows a language switch. { raw } is text from the server.
+const msg = (k, o) => ({ k: `competitiveArena.console.${k}`, o });
+
 const buildScoreLine = (scoreBreakdown) => {
-  if (!scoreBreakdown) return 'Rubric pending.';
-  return `Correctness ${scoreBreakdown.correctness}/50 | Efficiency ${scoreBreakdown.complexity}/20 | Clean ${scoreBreakdown.cleanCode}/30 | Speed ${scoreBreakdown.speedBonus || 0}`;
+  if (!scoreBreakdown) return msg('rubricPending');
+  return msg('scoreLine', {
+    correctness: scoreBreakdown.correctness,
+    efficiency: scoreBreakdown.complexity,
+    clean: scoreBreakdown.cleanCode,
+    speed: scoreBreakdown.speedBonus || 0,
+  });
 };
 
 const buildAiReviewLine = (scoreBreakdown) => {
-  if (!scoreBreakdown) return '';
+  if (!scoreBreakdown) return null;
   if (scoreBreakdown.aiReviewed) {
-    return scoreBreakdown.aiApproved
-      ? 'AI review: approved for reward.'
-      : 'AI review: needs fixes before reward.';
+    return scoreBreakdown.aiApproved ? msg('aiApproved') : msg('aiNeedsFix');
   }
-  if (scoreBreakdown.aiUnavailable) {
-    return 'AI review: temporarily unavailable, fallback rubric used.';
-  }
-  return '';
+  if (scoreBreakdown.aiUnavailable) return msg('aiUnavailable');
+  return null;
 };
 
 const parseChallengeTestCases = (challenge) => {
@@ -177,20 +151,20 @@ const getRemainingSeconds = (challenge, nowValue = Date.now()) => {
   return Math.max(0, timeLimit - elapsed);
 };
 
-const formatRemainingTime = (seconds) => {
-  if (seconds == null) return 'No limit';
+const formatRemainingTime = (seconds, t) => {
+  if (seconds == null) return t('competitiveArena.time.noLimit');
   const mins = Math.floor(seconds / 60);
   const secs = seconds % 60;
   return `${mins}:${String(secs).padStart(2, '0')}`;
 };
 
-const formatChallengeTimeLimit = (seconds) => {
+const formatChallengeTimeLimit = (seconds, t) => {
   const totalSeconds = Number(seconds || 0);
-  if (!totalSeconds) return 'No limit';
-  if (totalSeconds < 3600) return `${Math.round(totalSeconds / 60)} min`;
+  if (!totalSeconds) return t('competitiveArena.time.noLimit');
+  if (totalSeconds < 3600) return t('competitiveArena.time.min', { n: Math.round(totalSeconds / 60) });
   const hours = Math.floor(totalSeconds / 3600);
   const minutes = Math.round((totalSeconds % 3600) / 60);
-  return minutes > 0 ? `${hours}h ${minutes}m` : `${hours}h`;
+  return minutes > 0 ? t('competitiveArena.time.hourMin', { h: hours, m: minutes }) : t('competitiveArena.time.hour', { h: hours });
 };
 
 const formatChallengeExpiresAt = (value, language) => {
@@ -221,14 +195,7 @@ const getLoadErrorKey = (error, fallback) => {
 };
 
 export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
-  const { t: translate, i18n } = useTranslation();
-  const isThaiUi = !String(i18n.language || 'th').startsWith('en');
-  const t = (key, fallback) => {
-    if (key.startsWith('arena.')) {
-      return translate(key, arenaFallbacks[key.replace('arena.', '')] || fallback || key);
-    }
-    return translate(key, fallback);
-  };
+  const { t, i18n } = useTranslation();
 
   // States for Challenges Feed
   const [challenges, setChallenges] = useState([]);
@@ -250,7 +217,9 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
   const [activeTabs, setActiveTabs] = useState([]); // Array of challenge objects
   const [activeTabId, setActiveTabId] = useState(null);
   const [editorCode, setEditorCode] = useState("");
-  const [consoleOutput, setConsoleOutput] = useState("");
+  // { sep, lines } of descriptors from msg() or { raw }, drawn through t() below.
+  const [consoleOutput, setConsoleOutput] = useState(null);
+  const say = (...lines) => setConsoleOutput({ sep: '\n', lines });
   const [saveStatus, setSaveStatus] = useState(""); // saving, saved
   
   // Post Challenge Form States
@@ -279,18 +248,18 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
   // special cases below. Those stay for the Thai direction: the two test
   // challenges were authored in English, so `c.title` is already English and
   // there is no Thai column to fall back to.
+  const testChallengeTitle = (title) => {
+    if (title.includes("Hello World")) return t('competitiveArena.testChallenge.helloTitle');
+    if (title.includes("Number Adder")) return t('competitiveArena.testChallenge.adderTitle');
+    return title;
+  };
+
   const getLocalizedTitle = (c) => {
     if (i18n.language !== 'th') {
       const en = String(c.title_en || '').trim();
       if (en) return en;
     }
-    if (Number(c.is_test) === 1) {
-      if (c.title.includes("Hello World")) {
-        return i18n.language === 'th' ? "โจทย์ทดสอบ 1: การแสดงผลข้อความ" : "Test Challenge 1: Hello World";
-      } else if (c.title.includes("Number Adder")) {
-        return i18n.language === 'th' ? "โจทย์ทดสอบ 2: การบวกเลข" : "Test Challenge 2: Number Adder";
-      }
-    }
+    if (Number(c.is_test) === 1) return testChallengeTitle(c.title);
     return c.title;
   };
 
@@ -300,57 +269,35 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
       if (en) return en;
     }
     if (Number(c.is_test) === 1) {
-      if (c.title.includes("Hello World")) {
-        return i18n.language === 'th' 
-          ? "เขียนโปรแกรม Python แสดงผลคำว่า 'Hello World' ออกทางหน้าจอ · โจทย์ชุดทดสอบระบบ ไม่มีเวลาจำกัดและส่งซ้ำได้เรื่อยๆ ใช้ลองว่าสนามแข่งทำงานอย่างไร"
-          : "Write a Python script that prints 'Hello World'. A system test challenge: no time limit and you can submit as often as you like, so you can see how the arena works.";
-      } else if (c.title.includes("Number Adder")) {
-        return i18n.language === 'th'
-          ? "เขียนโปรแกรม Python รับค่าอินพุตเป็นตัวเลข 2 บรรทัดและพิมพ์ผลบวกออกทางหน้าจอ · โจทย์ชุดทดสอบระบบ ไม่มีเวลาจำกัดและส่งซ้ำได้เรื่อยๆ ใช้ลองว่าสนามแข่งทำงานอย่างไร"
-          : "Write a Python script that takes two inputs and prints their sum. A system test challenge: no time limit and you can submit as often as you like, so you can see how the arena works.";
-      }
+      if (c.title.includes("Hello World")) return t('competitiveArena.testChallenge.helloDesc');
+      if (c.title.includes("Number Adder")) return t('competitiveArena.testChallenge.adderDesc');
     }
     return c.description;
   };
 
   const getLocalizedMailTitle = (mail) => {
-    if (mail.title.includes("ผลการประลองโจทย์:")) {
-      const challengeTitle = mail.title.replace("ผลการประลองโจทย์: ", "");
-      let localizedChallengeTitle = challengeTitle;
-      if (challengeTitle.includes("Hello World")) {
-        localizedChallengeTitle = i18n.language === 'th' ? "โจทย์ทดสอบ 1: การแสดงผลข้อความ" : "Test Challenge 1: Hello World";
-      } else if (challengeTitle.includes("Number Adder")) {
-        localizedChallengeTitle = i18n.language === 'th' ? "โจทย์ทดสอบ 2: การบวกเลข" : "Test Challenge 2: Number Adder";
-      }
-      return i18n.language === 'th' 
-        ? `ผลการประลองโจทย์: ${localizedChallengeTitle}`
-        : `Challenge Summary: ${localizedChallengeTitle}`;
+    if (mail.title.includes("ผลการประลองโจทย์:")) { // i18n-ignore: matches the server's Thai mail text, not shown
+      const challengeTitle = mail.title.replace("ผลการประลองโจทย์: ", ""); // i18n-ignore: matches the server's Thai mail text, not shown
+      return t('competitiveArena.mail.title', { title: testChallengeTitle(challengeTitle) });
     }
-    return mail.title;
+    // System mail carries both languages (title_en); one an administrator wrote
+    // has only its own text, which pickLocalized falls back to.
+    return pickLocalized(i18n.language, mail.title_en, mail.title);
   };
 
   const getLocalizedMailContent = (mail) => {
-    if (mail.content.includes("ขอแสดงความยินดี!")) {
-      const rankMatch = mail.content.match(/อันดับที่ (\d+)/);
-      const coinsMatch = mail.content.match(/จำนวน (\d+) Code Coins/);
-      const challengeMatch = mail.content.match(/โจทย์ '([^']+)'/);
-      
-      const rank = rankMatch ? rankMatch[1] : "1";
-      const coins = coinsMatch ? coinsMatch[1] : "0";
-      const challengeTitle = challengeMatch ? challengeMatch[1] : "";
-      
-      let localizedChallengeTitle = challengeTitle;
-      if (challengeTitle.includes("Hello World")) {
-        localizedChallengeTitle = i18n.language === 'th' ? "โจทย์ทดสอบ 1: การแสดงผลข้อความ" : "Test Challenge 1: Hello World";
-      } else if (challengeTitle.includes("Number Adder")) {
-        localizedChallengeTitle = i18n.language === 'th' ? "โจทย์ทดสอบ 2: การบวกเลข" : "Test Challenge 2: Number Adder";
-      }
+    if (mail.content.includes("ขอแสดงความยินดี!")) { // i18n-ignore: matches the server's Thai mail text, not shown
+      const rankMatch = mail.content.match(/อันดับที่ (\d+)/); // i18n-ignore: matches the server's Thai mail text, not shown
+      const coinsMatch = mail.content.match(/จำนวน (\d+) Code Coins/); // i18n-ignore: matches the server's Thai mail text, not shown
+      const challengeMatch = mail.content.match(/โจทย์ '([^']+)'/); // i18n-ignore: matches the server's Thai mail text, not shown
 
-      return i18n.language === 'th'
-        ? `ขอแสดงความยินดี! คุณได้อันดับที่ ${rank} จากการเข้าร่วมแข่งขันในโจทย์ '${localizedChallengeTitle}' ผลคะแนนของคุณคือ 100/100 และได้รับรางวัลเป็นจำนวน ${coins} Code Coins (โหมดจำลองระบบทดสอบ)`
-        : `Congratulations! You placed Rank ${rank} in challenge '${localizedChallengeTitle}'. Your final score is 100/100 and you received a reward of ${coins} Code Coins (Simulation Test Mode).`;
+      return t('competitiveArena.mail.content', {
+        rank: rankMatch ? rankMatch[1] : "1",
+        coins: coinsMatch ? coinsMatch[1] : "0",
+        title: testChallengeTitle(challengeMatch ? challengeMatch[1] : ""),
+      });
     }
-    return mail.content;
+    return pickLocalized(i18n.language, mail.content_en, mail.content);
   };
 
   // Fetch mailbox list
@@ -434,7 +381,7 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
 
   useEffect(() => {
     if (isActiveExpired) {
-      setConsoleOutput("Time is up. This challenge is lost and cannot receive score.");
+      say(msg('timeUpLost'));
       const syncTimeoutMailbox = async () => {
         await fetchChallenges();
         if (user?.user_id) {
@@ -456,7 +403,7 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
     if (target) {
       setEditorCode(getInitialEditorCode(target));
     }
-    setConsoleOutput("");
+    setConsoleOutput(null);
   };
 
   // Debounced auto-save draft code
@@ -530,10 +477,10 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
   const handleSubmitCode = async () => {
     if (!user || !activeTabId) return;
     if (isActiveExpired) {
-      setConsoleOutput("Time is up. You lost this challenge and received 0 score.");
+      say(msg('timeUpZero'));
       return;
     }
-    setConsoleOutput("Submitting solution...\nRunning test cases...");
+    say(msg('submitting'), msg('runningCases'));
     try {
       const res = await requestJson(`/api/competitive/challenges/${activeTabId}/submit`, {
         method: 'POST',
@@ -542,38 +489,38 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
       });
       if (res.success) {
         const creatorBonusLine = Number(res.creatorBonusCoins || 0) > 0
-          ? `Creator bonus: ${res.creatorBonusCoins} coins were sent to the poster.`
-          : '';
-        setConsoleOutput([
-          `Submitted successfully.`,
-          `Tests: ${res.passed}/${res.total} passed.`,
-          `Final score: ${res.score}/100`,
-          `Reward mail: ${res.rewardCoins || 0} coins are waiting in your mailbox.`,
+          ? msg('creatorBonus', { coins: res.creatorBonusCoins })
+          : null;
+        say(
+          msg('submitted'),
+          msg('tests', { passed: res.passed, total: res.total }),
+          msg('finalScore', { score: res.score }),
+          msg('rewardMail', { coins: res.rewardCoins || 0 }),
           creatorBonusLine,
           buildAiReviewLine(res.breakdown),
           buildScoreLine(res.breakdown),
-          res.feedback ? `Feedback: ${res.feedback}` : '',
-        ].filter(Boolean).join('\n'));
+          res.feedback ? msg('feedback', { text: res.feedback }) : null,
+        );
         await fetchChallenges();
         await fetchMailbox(user.user_id);
         setIsEditorOpen(false);
         setMailboxOpen(true);
       } else {
-        setConsoleOutput(`Error: ${res.error}`);
+        say(msg('error', { message: res.error }));
       }
     } catch (error) {
-      setConsoleOutput(`Error: ${error.detail || error.message || 'Connection failed.'}`);
+      say({ k: 'competitiveArena.console.error', o: { message: error.detail || error.message || t('competitiveArena.console.connFailed') } });
     }
   };
 
   const handleRunTests = async () => {
     if (!user || !activeTabId) return;
     if (isActiveExpired) {
-      setConsoleOutput("Time is up. You cannot run tests for this challenge anymore.");
+      say(msg('timeUpNoRun'));
       return;
     }
     setIsRunningTests(true);
-    setConsoleOutput("Running Python test cases on the server...");
+    say(msg('runningServer'));
 
     try {
       const data = await requestJson(`/api/competitive/challenges/${activeTabId}/run-tests`, {
@@ -582,18 +529,16 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
         body: JSON.stringify({ user_id: user.user_id, code: editorCode })
       });
       if (!data.success) {
-        setConsoleOutput(`Error: ${data.error || 'Failed to run tests.'}`);
+        setConsoleOutput({ sep: '\n', lines: [{ k: 'competitiveArena.console.error', o: { message: data.error || t('competitiveArena.console.runFailed') } }] });
         return;
       }
 
-      const lines = [
-        `Run complete: ${data.passed}/${data.total} test cases passed.`,
-        'ตรวจคำตอบกับเทสเคสบนเซิร์ฟเวอร์แล้ว แก้โค้ดและลองใหม่ได้ก่อนส่งจริง',
-      ];
-
-      setConsoleOutput(lines.join('\n\n'));
+      setConsoleOutput({
+        sep: '\n\n',
+        lines: [msg('runComplete', { passed: data.passed, total: data.total }), msg('runNote')],
+      });
     } catch (error) {
-      setConsoleOutput(`Error: ${error.detail || 'Connection failed while running tests.'}`);
+      say({ k: 'competitiveArena.console.error', o: { message: error.detail || t('competitiveArena.console.runConnFailed') } });
     } finally {
       setIsRunningTests(false);
     }
@@ -626,7 +571,7 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
         method: 'POST'
       });
       if (data.success) {
-        toast(i18n.language === 'th' ? "สรุปผลและส่งรางวัลเข้ากล่องจดหมายผู้เล่นเรียบร้อย" : "Instant summary completed. Mailbox rewards generated.", 'success');
+        toast(t('competitiveArena.summaryDone'), 'success');
         fetchChallenges();
         fetchMailbox(user.user_id);
       }
@@ -649,7 +594,7 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
 
     // The server refuses the same: with one input, printing the answer passes.
     if (new Set(normalizedTestCases.map((testCase) => testCase.input.trim())).size < 2) {
-      alert('ต้องมี test case อย่างน้อย 2 ชุดที่ข้อมูลที่รับเข้าต่างกัน ไม่อย่างนั้นแค่พิมพ์คำตอบไว้ตรงๆ ก็ผ่านได้');
+      alert(t('competitiveArena.needTwoCases'));
       return;
     }
     
@@ -741,6 +686,9 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
   };
   const selectedTemplates = challengeTemplates.filter((template) => selectedTopics.includes(template.category));
   const topicLabel = selectedTopics.join(' + ');
+  const consoleText = consoleOutput
+    ? consoleOutput.lines.filter(Boolean).map((line) => (line.k ? t(line.k, line.o) : line.raw)).join(consoleOutput.sep)
+    : '';
 
   return (
     <div className={`${!isEditorOpen ? 'mode-entry mode-entry--competitive ' : ''}min-h-screen bg-pysim-surface text-slate-800 flex flex-col font-sans antialiased overflow-x-hidden relative`}>
@@ -776,8 +724,8 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
                     <Trophy className="h-5 w-5" aria-hidden="true" />
                   </span>
                   <div className="min-w-0">
-                    <h1 className={!isEditorOpen ? "mode-entry-title text-slate-800" : "text-lg font-black text-slate-800"}>{isThaiUi ? 'กระดานโจทย์' : 'Competitive Arena'}</h1>
-                    <p className="text-sm font-semibold text-blue-600">{isThaiUi ? 'โจทย์จากเพื่อนผู้เล่น ทำให้ผ่านแล้วรับเหรียญ' : 'Challenges posted by players. Solve one to earn coins.'}</p>
+                    <h1 className={!isEditorOpen ? "mode-entry-title text-slate-800" : "text-lg font-black text-slate-800"}>{t('competitiveArena.arenaTitle')}</h1>
+                    <p className="text-sm font-semibold text-blue-600">{t('competitiveArena.subtitle')}</p>
                   </div>
                 </div>
                 <div data-tour="competitive-scoring" className="flex flex-wrap gap-2 text-label font-bold text-slate-600">
@@ -786,7 +734,7 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
                     return (
                       <div key={item.key} className={`flex items-center gap-2 rounded-xl px-3 py-2 ${item.bg}`}>
                         <Icon className={`h-3.5 w-3.5 ${item.color}`} aria-hidden="true" />
-                        <span>{isThaiUi ? `คะแนน${item.th} ${item.weight}%` : `${item.weight}% ${item.label}`}</span>
+                        <span>{t(`competitiveArena.rubric.${item.key}`, { weight: item.weight })}</span>
                       </div>
                     );
                   })}
@@ -794,8 +742,8 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
               </div>
               <div data-tour="competitive-post" className={`flex flex-wrap items-center justify-between gap-3 pt-4 ${showPostForm ? 'mb-4' : ''}`}>
                 <div className="min-w-0">
-                  <p className="text-sm font-bold text-slate-800">{isThaiUi ? 'มีโจทย์อยากให้คนอื่นลอง?' : 'Have a task for others to try?'}</p>
-                  <p className="text-xs text-slate-500">{isThaiUi ? 'โพสต์แล้วได้โบนัสทุกครั้งที่มีคนส่งคำตอบ' : 'You earn a bonus each time someone submits.'}</p>
+                  <p className="text-sm font-bold text-slate-800">{t('competitiveArena.postPrompt')}</p>
+                  <p className="text-xs text-slate-500">{t('competitiveArena.postHint')}</p>
                 </div>
                 <button
                   type="button"
@@ -804,7 +752,7 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
                   className="mode-entry-action inline-flex items-center gap-2 rounded-xl border border-blue-200 bg-white px-4 py-2.5 text-sm font-bold text-blue-700 transition-colors hover:bg-blue-50"
                 >
                   {showPostForm ? <X className="h-4 w-4" aria-hidden="true" /> : <PlusCircle className="h-4 w-4" aria-hidden="true" />}
-                  {showPostForm ? (isThaiUi ? 'ปิด' : 'Close') : t('arena.postChallenge')}
+                  {showPostForm ? t('competitiveArena.close') : t('arena.postChallenge')}
                 </button>
               </div>
 
@@ -820,11 +768,9 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
                     <div className="rounded-2xl border border-blue-100 bg-blue-50/50 p-4">
                       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
                         <div>
-                          <p id="topic-picker-label" className="text-label font-black uppercase tracking-widest text-blue-600">{isThaiUi ? 'หมวดบทเรียน' : 'Python lesson topic'}</p>
+                          <p id="topic-picker-label" className="text-label font-black uppercase tracking-widest text-blue-600">{t('competitiveArena.topicLabel')}</p>
                           <p className="mt-1 text-label font-semibold text-slate-500">
-                            {isThaiUi
-                              ? `เลือกได้ 1-${MAX_TOPICS} หมวด เช่น List + Loop แล้วเขียนโจทย์เอง หรือให้ระบบสร้างโจทย์ที่ใช้ทุกหมวดที่เลือก`
-                              : `Pick 1-${MAX_TOPICS} topics, e.g. List + Loop, then write the problem or generate one that uses all of them.`}
+                            {t('competitiveArena.topicHint', { max: MAX_TOPICS })}
                           </p>
                         </div>
                         <div className="rounded-xl bg-white px-3 py-2 text-label font-black uppercase tracking-widest text-blue-600 ring-1 ring-blue-100" aria-live="polite">
@@ -850,12 +796,12 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
                       </div>
                       {topicLimitHit ? (
                         <p role="status" className="mt-2 text-label font-bold text-amber-700">
-                          {isThaiUi ? `เลือกได้สูงสุด ${MAX_TOPICS} หมวด เอาหมวดที่เลือกไว้ออกก่อนแล้วค่อยเลือกหมวดใหม่` : `Up to ${MAX_TOPICS} topics. Remove one before adding another.`}
+                          {t('competitiveArena.topicLimit', { max: MAX_TOPICS })}
                         </p>
                       ) : null}
                       <ul className="mt-3 space-y-1 rounded-xl bg-white/80 px-3 py-2 text-label font-semibold leading-relaxed text-slate-500 ring-1 ring-blue-100">
                         {selectedTemplates.map((template) => (
-                          <li key={template.category}><span className="font-black text-slate-700">{template.category}:</span> {template.guide}</li>
+                          <li key={template.category}><span className="font-black text-slate-700">{template.category}:</span> {t(template.guide)}</li>
                         ))}
                       </ul>
                     </div>
@@ -874,7 +820,7 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
                         required 
                         value={postTitle}
                         onChange={(e) => setPostTitle(e.target.value)}
-                        placeholder="เช่น ตั้งชื่อโจทย์ของคุณเอง"
+                        placeholder={t('competitiveArena.titlePlaceholder')}
                         className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-700 placeholder-slate-400 focus:outline-none focus:border-blue-500 transition-colors"
                       />
                     </div>
@@ -884,7 +830,7 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
                         required
                         value={postDesc}
                         onChange={(e) => setPostDesc(e.target.value)}
-                        placeholder={'เขียนรายละเอียดโจทย์เอง เช่น\nข้อมูลนำเข้า:\n...\n\nผลลัพธ์:\n...'}
+                        placeholder={t('competitiveArena.descPlaceholder')}
                         rows={3}
                         className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-700 placeholder-slate-400 focus:outline-none focus:border-blue-500 transition-colors"
                       />
@@ -912,9 +858,7 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
                     </div>
 
                     <div className="rounded-2xl border border-amber-100 bg-amber-50/70 px-4 py-3 text-label font-bold leading-relaxed text-amber-800">
-                      {i18n.language === 'th'
-                        ? `คนโพสต์จะได้รับโบนัส ${Math.max(10, Math.round(Number(postReward || 0) * 0.15))} เหรียญต่อ 1 คนที่ส่งงานสำเร็จ`
-                        : `Poster bonus: ${Math.max(10, Math.round(Number(postReward || 0) * 0.15))} coins for each successful solver.`}
+                      {t('competitiveArena.posterBonusPreview', { n: Math.max(10, Math.round(Number(postReward || 0) * 0.15)) })}
                     </div>
 
                     <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -924,8 +868,8 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
                             <ListChecks className="h-5 w-5" />
                           </div>
                           <div>
-                            <h3 className="text-lg font-black text-slate-900">{isThaiUi ? 'ชุดทดสอบ' : 'Test cases'}</h3>
-                            <p className="mt-0.5 text-xs font-bold text-slate-400">ตรวจ input และคำตอบก่อนโพสต์ แก้ไขเองหรือกด "สร้างโจทย์อัตโนมัติ" ได้</p>
+                            <h3 className="text-lg font-black text-slate-900">{t('competitiveArena.testCasesTitle')}</h3>
+                            <p className="mt-0.5 text-xs font-bold text-slate-400">{t('competitiveArena.testCasesHint')}</p>
                           </div>
                         </div>
                         <button
@@ -934,7 +878,7 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
                           className="inline-flex items-center justify-center gap-2 rounded-2xl bg-white px-5 py-2.5 text-xs font-black text-blue-600 ring-1 ring-slate-200 transition-colors hover:bg-blue-50"
                         >
                           <Plus className="h-4 w-4" />
-                          เพิ่ม case
+                          {t('competitiveArena.addCase')}
                         </button>
                       </div>
 
@@ -943,14 +887,14 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
                           <div key={index} className="rounded-3xl border border-slate-200 bg-slate-50 p-5">
                             <div className="mb-4 flex items-center justify-between gap-3">
                               <div>
-                                <p className="text-sm font-black text-slate-900">Test case #{index + 1}</p>
-                                <p className="mt-1 text-xs font-bold text-slate-400">ข้อมูลเข้าและคำตอบที่ถูกต้อง</p>
+                                <p className="text-sm font-black text-slate-900">{t('competitiveArena.caseTitle', { n: index + 1 })}</p>
+                                <p className="mt-1 text-xs font-bold text-slate-400">{t('competitiveArena.caseHint')}</p>
                               </div>
                               <button
                                 type="button"
                                 onClick={() => removePostTestCase(index)}
                                 className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-500"
-                                title="Remove test case"
+                                title={t('competitiveArena.removeCase')}
                               >
                                 <Trash2 className="h-4 w-4" />
                               </button>
@@ -960,14 +904,14 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
                               <div className="min-h-[266px] rounded-2xl border border-slate-200 bg-white p-5">
                                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                                   <div>
-                                    <p className="text-xs font-black text-blue-600">{isThaiUi ? 'ข้อมูลที่รับเข้า' : 'Input'}</p>
+                                    <p className="text-xs font-black text-blue-600">{t('competitiveArena.input')}</p>
                                   </div>
                                   <button
                                     type="button"
                                     onClick={() => addPostInputLine(index)}
                                     className="rounded-2xl bg-blue-50 px-4 py-2 text-xs font-black text-blue-600 transition-colors hover:bg-blue-100"
                                   >
-                                    เพิ่มบรรทัด
+                                    {t('competitiveArena.addLine')}
                                   </button>
                                 </div>
 
@@ -975,19 +919,19 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
                                   {getInputLines(testCase.input).map((line, lineIndex) => (
                                     <div key={lineIndex} className="grid grid-cols-[116px_1fr_auto] items-center gap-2">
                                       <span className="flex h-11 items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 px-3 text-center text-xs font-black text-slate-500">
-                                        บรรทัด {lineIndex + 1}
+                                        {t('competitiveArena.lineN', { n: lineIndex + 1 })}
                                       </span>
                                       <input
                                         value={line}
                                         onChange={(event) => updatePostInputLine(index, lineIndex, event.target.value)}
-                                        placeholder="ค่าที่โปรแกรมอ่านจาก input()"
+                                        placeholder={t('competitiveArena.inputPlaceholder')}
                                         className="h-11 rounded-2xl border border-slate-200 bg-slate-50 px-4 text-sm font-semibold text-slate-800 outline-none placeholder:text-slate-400 focus:border-blue-500"
                                       />
                                       <button
                                         type="button"
                                         onClick={() => removePostInputLine(index, lineIndex)}
                                         className="flex h-11 w-11 items-center justify-center rounded-2xl text-slate-300 transition-colors hover:bg-rose-50 hover:text-rose-500"
-                                        title="ลบบรรทัด input"
+                                        title={t('competitiveArena.removeLine')}
                                       >
                                         <Trash2 className="h-4 w-4" />
                                       </button>
@@ -999,14 +943,14 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
                               <div className="min-h-[266px] rounded-2xl border border-emerald-200 bg-emerald-50 p-5">
                                 <label className="block">
                                   <span className="mb-4 block text-xs font-black text-emerald-700">
-                                    {isThaiUi ? 'ผลลัพธ์ที่ต้องแสดง' : 'Expected output'}
+                                    {t('competitiveArena.expectedOutput')}
                                   </span>
                                   <textarea
                                     rows={6}
                                     required
                                     value={testCase.expected}
                                     onChange={(e) => updatePostTestCase(index, 'expected', e.target.value)}
-                                    placeholder="ผลลัพธ์ที่ถูกต้อง"
+                                    placeholder={t('competitiveArena.expectedPlaceholder')}
                                     className="min-h-[182px] w-full resize-none rounded-2xl border border-emerald-200 bg-white px-4 py-4 text-sm font-semibold text-slate-800 outline-none placeholder:text-slate-400 focus:border-emerald-400"
                                   />
                                 </label>
@@ -1059,7 +1003,7 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
                         <div>
                           <span className="block text-xs font-bold text-slate-700">{c.creator_name}</span>
                           <span className="block text-label text-slate-400 font-semibold">
-                            {isThaiUi ? 'โจทย์' : 'Challenge'} #{c.challenge_id} • {c.is_test ? (isThaiUi ? 'โจทย์ทดสอบระบบ' : 'System test') : String(c.creator_role || '').toLowerCase() === 'admin' ? (isThaiUi ? 'โจทย์จากผู้ดูแล' : 'From an admin') : (isThaiUi ? 'โจทย์จากผู้เล่น' : 'From a player')}
+                            {t('competitiveArena.card.challenge')} #{c.challenge_id} • {c.is_test ? t('competitiveArena.card.sourceTest') : String(c.creator_role || '').toLowerCase() === 'admin' ? t('competitiveArena.card.sourceAdmin') : t('competitiveArena.card.sourcePlayer')}
                           </span>
                         </div>
                       </div>
@@ -1067,14 +1011,14 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
                         {scopeMeta && ScopeIcon && (
                           <span className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 ${scopeMeta.className}`}>
                             <ScopeIcon className="h-3 w-3" />
-                            {i18n.language === 'th' ? scopeMeta.th : scopeMeta.en}
+                            {t(scopeMeta.labelKey)}
                           </span>
                         )}
                         <span className="rounded-full bg-blue-50 px-3 py-1 text-blue-600">
-                          รับแล้ว {Number(c.active_count || 0)}
+                          {t('competitiveArena.card.accepted', { n: Number(c.active_count || 0) })}
                         </span>
                         <span className="rounded-full bg-emerald-50 px-3 py-1 text-emerald-600">
-                          ส่งแล้ว {Number(c.submission_count || 0)}
+                          {t('competitiveArena.card.submitted', { n: Number(c.submission_count || 0) })}
                         </span>
                       </div>
                     </div>
@@ -1087,20 +1031,20 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
                       <div className="flex items-center space-x-6 text-label text-slate-400 font-bold">
                         <span className="flex items-center space-x-1">
                           <Award className="h-3.5 w-3.5 text-yellow-500" />
-                          <span className="text-slate-600">{c.reward} {i18n.language === 'th' ? 'เหรียญ' : 'Coins'}</span>
+                          <span className="text-slate-600">{c.reward} {t('competitiveArena.card.coins')}</span>
                         </span>
                         
                         <span className="flex items-center space-x-1">
                           <Clock className="h-3.5 w-3.5 text-blue-500" />
                           <span className="text-slate-600">
-                            {c.is_test ? t('arena.unlimitedTime') : `${t('arena.timeRemaining')}: ${formatChallengeTimeLimit(c.time_limit)}`}
+                            {c.is_test ? t('arena.unlimitedTime') : `${t('arena.timeRemaining')}: ${formatChallengeTimeLimit(c.time_limit, t)}`}
                           </span>
                         </span>
                         {c.expires_at && (
                           <span className="flex items-center space-x-1">
                             <CalendarDays className="h-3.5 w-3.5 text-violet-500" />
                             <span className="text-slate-600">
-                              {i18n.language === 'th' ? 'ปิดรับ' : 'Closes'} {formatChallengeExpiresAt(c.expires_at, i18n.language)}
+                              {t('competitiveArena.card.closes')} {formatChallengeExpiresAt(c.expires_at, i18n.language)}
                             </span>
                           </span>
                         )}
@@ -1108,9 +1052,7 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
                           <span className="flex items-center space-x-1">
                             <Sparkles className="h-3.5 w-3.5 text-amber-500" />
                             <span className="text-amber-700">
-                              {i18n.language === 'th'
-                                ? `โบนัสผู้โพสต์ +${creatorBonus} เหรียญ/คนส่ง`
-                                : `Poster bonus +${creatorBonus}/submission`}
+                              {t('competitiveArena.card.posterBonus', { n: creatorBonus })}
                             </span>
                           </span>
                         )}
@@ -1119,14 +1061,14 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
                         <div className="rounded-2xl border border-blue-100 bg-blue-50/60 p-3">
                           <div className="mb-2 flex items-center gap-2 text-label font-black uppercase tracking-widest text-blue-600">
                             <ListChecks className="h-3.5 w-3.5" />
-                            {isThaiUi ? `ตัวอย่างสำหรับตรวจ ${testCases.length} ชุด` : `${testCases.length} test case${testCases.length > 1 ? 's' : ''}`}
+                            {t('competitiveArena.card.caseCount', { n: testCases.length })}
                           </div>
                           <div className="grid gap-2 md:grid-cols-2">
                             {testCases.slice(0, 2).map((testCase, index) => (
                               <div key={index} className="rounded-xl bg-white/80 p-3 text-label font-semibold text-slate-500 ring-1 ring-blue-100">
-                                <div className="mb-1 text-slate-400">{isThaiUi ? `ชุดที่ ${index + 1}` : `Case ${index + 1}`}</div>
-                                <div className="truncate">{isThaiUi ? 'รับเข้า' : 'Input'}: {testCase.input || (isThaiUi ? '(ว่าง)' : '(empty)')}</div>
-                                <div className="truncate">{isThaiUi ? 'ต้องได้' : 'Expected'}: {testCase.expected || testCase.output || (isThaiUi ? '(ว่าง)' : '(empty)')}</div>
+                                <div className="mb-1 text-slate-400">{t('competitiveArena.card.caseN', { n: index + 1 })}</div>
+                                <div className="truncate">{t('competitiveArena.card.inputShort')}: {testCase.input || t('competitiveArena.card.empty')}</div>
+                                <div className="truncate">{t('competitiveArena.card.expectedShort')}: {testCase.expected || testCase.output || t('competitiveArena.card.empty')}</div>
                               </div>
                             ))}
                           </div>
@@ -1180,7 +1122,7 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
                       {/* Solver count */}
                       <div className="flex items-center">
                         <span className="text-label text-slate-400 font-bold">
-                          #{c.challenge_id} • รับงานแล้ว {Number(c.active_count || 0)} คน • ส่งสำเร็จ {Number(c.submission_count || 0)} คน
+                          {t('competitiveArena.card.footer', { id: c.challenge_id, active: Number(c.active_count || 0), done: Number(c.submission_count || 0) })}
                         </span>
                       </div>
 
@@ -1221,10 +1163,10 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
                       >
                         <span className="max-w-[120px] truncate">{getLocalizedTitle(tab)}</span>
                         {Number(tab.is_test) === 1 ? (
-                          <span className="text-label text-amber-600 font-bold">(Test)</span>
+                          <span className="text-label text-amber-600 font-bold">{t('competitiveArena.time.tabTest')}</span>
                         ) : (
                           <span className={`text-label font-black ${tabExpired ? 'text-rose-600' : 'text-blue-600'}`}>
-                            {tabExpired ? '(Time up)' : `(${formatRemainingTime(tabRemaining)})`}
+                            {tabExpired ? t('competitiveArena.time.tabUp') : `(${formatRemainingTime(tabRemaining, t)})`}
                           </span>
                         )}
                       </button>
@@ -1234,7 +1176,7 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
 
                 {activeTabId && (
                   <div className={`mr-2 rounded-lg px-3 py-1.5 text-label font-black uppercase tracking-widest ${isActiveExpired ? 'bg-rose-50 text-rose-600' : 'bg-blue-50 text-blue-600'}`}>
-                    {isActiveExpired ? (isThaiUi ? 'หมดเวลา' : 'Time up') : `${isThaiUi ? 'เหลือ' : 'Time'} ${formatRemainingTime(remainingSeconds)}`}
+                    {isActiveExpired ? t('competitiveArena.time.up') : t('competitiveArena.time.remaining', { time: formatRemainingTime(remainingSeconds, t) })}
                   </div>
                 )}
 
@@ -1281,8 +1223,8 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
                     {isActiveExpired && (
                       <div className="absolute inset-0 z-30 flex items-center justify-center bg-white/70 backdrop-blur-[1px]">
                         <div className="rounded-2xl border border-rose-100 bg-white px-5 py-4 text-center shadow-lg">
-                          <p className="text-sm font-black text-rose-600">Time is up</p>
-                          <p className="mt-1 text-xs font-semibold text-slate-500">This challenge is lost and receives 0 score.</p>
+                          <p className="text-sm font-black text-rose-600">{t('competitiveArena.overlay.title')}</p>
+                          <p className="mt-1 text-xs font-semibold text-slate-500">{t('competitiveArena.overlay.body')}</p>
                         </div>
                       </div>
                     )}
@@ -1297,7 +1239,7 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
                     </div>
                     <textarea
                       readOnly
-                      value={consoleOutput || t('arena.codeOutputPlaceholder')}
+                      value={consoleText || t('arena.codeOutputPlaceholder')}
                       className="flex-1 bg-slate-50 text-slate-600 px-4 py-3 text-xs font-mono resize-none focus:outline-none placeholder-slate-400"
                     />
                   </div>
@@ -1309,7 +1251,7 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
                       disabled={isRunningTests || isActiveExpired}
                       className="px-6 py-2.5 bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 rounded-xl text-xs font-black transition-colors shadow-sm disabled:cursor-not-allowed disabled:opacity-60"
                     >
-                      {isRunningTests ? 'Running...' : t('arena.runTests')}
+                      {isRunningTests ? t('competitiveArena.running') : t('arena.runTests')}
                     </button>
                     
                     <button 
@@ -1324,7 +1266,7 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
                 </div>
               ) : (
                 <div className="flex-1 flex flex-col items-center justify-center text-slate-400 font-bold text-xs bg-white">
-                  {i18n.language === 'th' ? "เลือกโจทย์หรือกดรับโจทย์เพื่อเริ่มเขียนโค้ด" : "Please select a tab or accept a challenge to start coding."}
+                  {t('competitiveArena.pickTab')}
                 </div>
               )}
 
@@ -1340,7 +1282,7 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
             title={t('arena.openEditor')}
           >
             <PanelRight className="h-4.5 w-4.5" />
-            <span>{i18n.language === 'th' ? "เปิดตัวเขียนโค้ด" : "Code Editor"}</span>
+            <span>{t('competitiveArena.codeEditor')}</span>
           </button>
         )}
 
@@ -1399,14 +1341,14 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
                             {getLocalizedMailTitle(mail)}
                           </span>
                           <span className="text-label text-slate-400 font-bold">
-                            {new Date(mail.created_at).toLocaleDateString()}
+                            {new Date(mail.created_at).toLocaleDateString(i18n.language === 'th' ? 'th-TH' : 'en-US')}
                           </span>
                         </div>
                         <p className="text-xs text-slate-500 font-medium leading-relaxed mb-4">{getLocalizedMailContent(mail)}</p>
                         
                         {hasAttachment && (
                           <div className="flex justify-between items-center pt-3 border-t border-slate-100">
-                            <span className="text-xs font-bold text-yellow-600 bg-yellow-50 px-2 py-0.5 rounded border border-yellow-100">+{mail.attachment_coins} {i18n.language === 'th' ? 'เหรียญ' : 'Coins'}</span>
+                            <span className="text-xs font-bold text-yellow-600 bg-yellow-50 px-2 py-0.5 rounded border border-yellow-100">+{mail.attachment_coins} {t('competitiveArena.card.coins')}</span>
                             {isClaimed ? (
                               <span className="text-label text-emerald-600 font-black tracking-widest uppercase select-none">{t('arena.claimed')}</span>
                             ) : (

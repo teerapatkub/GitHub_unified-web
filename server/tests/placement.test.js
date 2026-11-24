@@ -74,8 +74,11 @@ test('placement questions never carry the answer key to the browser', async t =>
   assert.equal(response.status, 200);
   const questions = await response.json();
   assert.equal(questions.length, QUESTIONS.length);
-  for (const q of questions) assert.deepEqual(Object.keys(q).sort(), ['choices', 'id', 'question_text']);
-  assert.deepEqual([...questions.find(q => q.id === 1).choices].sort(), ['2', '3', '4']);
+  for (const q of questions) assert.deepEqual(Object.keys(q).sort(), ['choices', 'id', 'question_text', 'question_text_en']);
+  // A choice is an object so the English can sit beside the Thai text, which
+  // stays the value a player submits.
+  for (const q of questions) for (const c of q.choices) assert.deepEqual(Object.keys(c).sort(), ['choice_text', 'choice_text_en']);
+  assert.deepEqual(questions.find(q => q.id === 1).choices.map(c => c.choice_text).sort(), ['2', '3', '4']);
   assert.doesNotMatch(JSON.stringify(questions), /correct_answer/);
 });
 
@@ -90,13 +93,13 @@ test('choices and questions come back in a fresh order each load', async t => {
     questionOrders.add(questions.map(q => q.id).join(','));
     for (const q of questions) {
       const seeded = QUESTIONS.find(s => s.id === q.id);
-      assert.deepEqual([...q.choices].sort(), [...seeded.choices].sort());
+      assert.deepEqual(q.choices.map(c => c.choice_text).sort(), [...seeded.choices].sort());
     }
     firstPicks.push(questions);
   }
   assert.ok(questionOrders.size > 1, 'question order never changed in 20 loads');
 
-  const sheets = firstPicks.map(questions => Object.fromEntries(questions.map(q => [String(q.id), q.choices[0]])));
+  const sheets = firstPicks.map(questions => Object.fromEntries(questions.map(q => [String(q.id), q.choices[0].choice_text])));
   const allFirstAreCorrect = sheets.filter(sheet => QUESTIONS.every(q => sheet[q.id] === q.correct_answer));
   assert.ok(allFirstAreCorrect.length < sheets.length, 'the first choice was the right one on every load');
 

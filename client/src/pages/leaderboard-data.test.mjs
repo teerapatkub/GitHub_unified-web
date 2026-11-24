@@ -22,7 +22,7 @@ test('leaderboard accepts a successful empty board', async () => {
   assert.deepEqual(result.rows, []);
 });
 
-for (const [status, message] of [[401, /เข้าสู่ระบบ/], [500, /โหลดตารางอันดับไม่สำเร็จ/]]) {
+for (const [status, message] of [[401, /errors.unauthorized/], [500, /leaderboard.loadFailed/]]) {
   test(`leaderboard reports HTTP ${status} as an error`, async () => {
     await assert.rejects(loadLeaderboard('xp', {
       fetchImpl: async () => new Response(JSON.stringify({ rows: [] }), { status }),
@@ -33,8 +33,8 @@ for (const [status, message] of [[401, /เข้าสู่ระบบ/], [50
 test('leaderboard reports network errors and malformed success responses', async () => {
   await assert.rejects(loadLeaderboard('xp', {
     fetchImpl: async () => { throw new Error('offline'); },
-  }), /เครือข่าย/);
+  }), /errors.network/);
   await assert.rejects(loadLeaderboard('xp', {
     fetchImpl: async () => new Response('{}', { status: 200 }),
-  }), /ไม่ถูกต้อง/);
+  }), /errors.invalid/);
 });

@@ -39,7 +39,7 @@ export const THEME_CYBERPUNK_DARK = {
     name: 'Cyberpunk Dark',
     icon: '🌙',
     category: 'default',
-    description: 'โทนมืดแบบ Cyberpunk พร้อม neon glow',
+    description: 'โทนมืดแบบ Cyberpunk พร้อม neon glow', // i18n-ignore: theme record field, never rendered to players
     colors: {
         '--t-bg': '#050810',
         '--t-bg-soft': '#0a0e1a',
@@ -95,7 +95,7 @@ export const THEME_CYBERPUNK_LIGHT = {
     name: 'Cyberpunk Light',
     icon: '☀️',
     category: 'default',
-    description: 'โทนสว่างแบบ Soft Cyberpunk',
+    description: 'โทนสว่างแบบ Soft Cyberpunk', // i18n-ignore: theme record field, never rendered to players
     colors: {
         '--t-bg': '#f0f4f8',
         '--t-bg-soft': '#e2e8f0',

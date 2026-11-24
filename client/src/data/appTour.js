@@ -1,9 +1,12 @@
 // First-run tours led by Lumi (components/tour/GuidedTour.jsx).
 //
 // Each step points at elements marked `data-tour="..."`; a step whose element
-// is not on screen is skipped. Text is { th, en } or a function of the
-// player, so a step can say something different to a locked beginner and to
-// a player who is already allowed into the competitive modes.
+// is not on screen is skipped. Titles and bodies are translation keys (under
+// `tours` in public/locales/{th,en}/translation.json); resolveTour() runs t()
+// on them when the tour opens, so a tour shows in the language the player is
+// using. A body can also be a function of the player that picks the key, so a
+// step can say something different to a locked beginner and to a player who
+// is already allowed into the competitive modes.
 //
 // Whether a tour has been seen lives on the account (server/tutorials.js).
 import { GAME_MODE_MIN_LEVEL, canEnterGameModes } from '../utils/gameModeAccess.js';
@@ -16,46 +19,29 @@ export const appTours = {
       {
         id: 'welcome',
         lumi: 'happy',
-        title: { th: 'ยินดีต้อนรับสู่ PyArena!', en: 'Welcome to PyArena!' },
-        body: {
-          th: 'สวัสดี ฉันชื่อ Lumi เดี๋ยวพาดูว่าปุ่มแต่ละอันบนแถบด้านบนใช้ทำอะไร ใช้เวลาไม่ถึงนาที',
-          en: "Hi, I'm Lumi! Let me show you what each button on the top bar does. It takes less than a minute.",
-        },
+        title: 'tours.appOverview.welcome.title',
+        body: 'tours.appOverview.welcome.body',
       },
       {
         id: 'learn',
         target: [sel('nav-brand'), sel('nav-learn')],
         lumi: 'smile',
-        title: { th: 'บทเรียน', en: 'Lessons' },
-        body: {
-          th: 'จุดเริ่มต้นของทุกคน เรียน Python ทีละบท ทำแบบฝึกหัดเพื่อรับ XP และเหรียญ กดโลโก้เมื่อไรก็กลับมาที่นี่',
-          en: 'Where everyone starts. Learn Python one lesson at a time and earn XP and coins from exercises. The logo always brings you back here.',
-        },
+        title: 'tours.appOverview.learn.title',
+        body: 'tours.appOverview.learn.body',
       },
       {
         id: 'game-modes',
         target: [sel('nav-competitive'), sel('nav-arcade')],
         lumi: (user) => (canEnterGameModes(user) ? 'happy' : 'neutral'),
-        title: { th: 'โหมดแข่งขัน', en: 'Competitive modes' },
-        body: (user) => (canEnterGameModes(user)
-          ? {
-            th: 'Competitive และ Arcade คือโหมดแข่งกับผู้เล่นคนอื่น คุณเข้าได้แล้ว กดเข้าไปดูได้เลย แล้วฉันจะพาแนะนำตอนเข้าครั้งแรก',
-            en: "Competitive and Arcade are where you play against other people. They are open to you, so go in any time and I'll show you around on your first visit.",
-          }
-          : {
-            th: `Competitive และ Arcade คือโหมดแข่งกับผู้เล่นคนอื่น ปลดล็อกที่ LV. ${GAME_MODE_MIN_LEVEL} เรียนเก็บเลเวลไปก่อนนะ`,
-            en: `Competitive and Arcade are where you play against other people. They unlock at LV. ${GAME_MODE_MIN_LEVEL}, so keep learning for now.`,
-          }),
+        title: 'tours.appOverview.gameModes.title',
+        body: (user) => (canEnterGameModes(user) ? 'tours.appOverview.gameModes.body' : 'tours.appOverview.gameModes.bodyLocked'),
       },
       {
         id: 'coins',
         target: sel('coins'),
         lumi: 'smile',
-        title: { th: 'เหรียญ', en: 'Coins' },
-        body: {
-          th: 'เหรียญที่คุณมีอยู่ ได้จากการทำแบบฝึกหัด ความสำเร็จ และการแข่ง นำไปแลกของตกแต่งในร้านค้าได้',
-          en: 'Your coins. You earn them from exercises, achievements and matches, and spend them in the shop.',
-        },
+        title: 'tours.appOverview.coins.title',
+        body: 'tours.appOverview.coins.body',
       },
       {
         // Phones only: the header folds language, shop, leaderboard and help
@@ -63,61 +49,43 @@ export const appTours = {
         id: 'more-menu',
         target: sel('more-menu'),
         lumi: 'smile',
-        title: { th: 'เมนูเพิ่มเติม', en: 'More' },
-        body: {
-          th: 'ปุ่มนี้รวมการเปลี่ยนภาษา ร้านค้าของตกแต่ง ตารางอันดับ และวิธีใช้งานหน้านี้ไว้ด้วยกัน',
-          en: 'Language, the cosmetic shop, the leaderboard and help for this page are all in here.',
-        },
+        title: 'tours.appOverview.moreMenu.title',
+        body: 'tours.appOverview.moreMenu.body',
       },
       {
         id: 'shop',
         target: sel('shop'),
         lumi: 'happy',
-        title: { th: 'ร้านค้าของตกแต่ง', en: 'Cosmetic shop' },
-        body: {
-          th: 'ใช้เหรียญซื้อธีม กรอบโปรไฟล์ เอฟเฟกต์เมาส์ และรูปโปรไฟล์ แต่งบัญชีให้เป็นสไตล์ของคุณ',
-          en: 'Spend coins on themes, profile frames, cursor effects and profile pictures to make your account your own.',
-        },
+        title: 'tours.appOverview.shop.title',
+        body: 'tours.appOverview.shop.body',
       },
       {
         id: 'leaderboard',
         target: sel('leaderboard'),
         lumi: 'smile',
-        title: { th: 'ตารางอันดับ', en: 'Leaderboard' },
-        body: {
-          th: 'ดูว่าคุณอยู่อันดับเท่าไรเมื่อเทียบกับผู้เล่นคนอื่น',
-          en: 'See where you rank against everyone else.',
-        },
+        title: 'tours.appOverview.leaderboard.title',
+        body: 'tours.appOverview.leaderboard.body',
       },
       {
         id: 'profile',
         target: sel('profile'),
         lumi: 'neutral',
-        title: { th: 'โปรไฟล์ของคุณ', en: 'Your profile' },
-        body: {
-          th: 'กดที่รูปเพื่อเปิดเมนู ดูโปรไฟล์ ความสำเร็จที่ปลดล็อก และออกจากระบบ เลเวลของคุณดูได้ในหน้าโปรไฟล์',
-          en: 'Tap your picture to open the menu: your profile, the achievements you unlocked, and log out. Your level is on your profile page.',
-        },
+        title: 'tours.appOverview.profile.title',
+        body: 'tours.appOverview.profile.body',
       },
       {
         id: 'language',
         target: sel('language'),
         lumi: 'smile',
-        title: { th: 'เปลี่ยนภาษา', en: 'Language' },
-        body: {
-          th: 'สลับระหว่างภาษาไทยและภาษาอังกฤษ โจทย์ทุกข้อมีให้ทั้งสองภาษา',
-          en: 'Switch between Thai and English. Every problem comes in both languages.',
-        },
+        title: 'tours.appOverview.language.title',
+        body: 'tours.appOverview.language.body',
       },
       {
         id: 'help',
         target: sel('tour-help'),
         lumi: 'happy',
-        title: { th: 'ลืมก็ไม่เป็นไร', en: 'Forgot something?' },
-        body: {
-          th: 'กดปุ่มนี้เมื่อไรก็ได้ ฉันจะพาดูหน้านั้นใหม่อีกรอบ ขอให้สนุกกับการเขียนโค้ดนะ!',
-          en: 'Press this button any time and I will walk you through the page again. Have fun coding!',
-        },
+        title: 'tours.appOverview.help.title',
+        body: 'tours.appOverview.help.body',
       },
     ],
   },
@@ -127,61 +95,43 @@ export const appTours = {
       {
         id: 'welcome',
         lumi: 'happy',
-        title: { th: 'ยินดีต้อนรับสู่ Arcade!', en: 'Welcome to Arcade!' },
-        body: {
-          th: 'แข่งเขียนโค้ด 5 คน 4 รอบ ทุกรอบมีโจทย์ใหม่ คนที่คะแนนสะสมต่ำสุดจะตกรอบ ระหว่างรอบซื้อไอเทมไว้ป่วนคู่แข่งหรือป้องกันตัวได้',
-          en: 'Five players, four rounds, a new problem each round. The lowest total scores get knocked out, and between rounds you can buy items to sabotage rivals or protect yourself.',
-        },
+        title: 'tours.arcadeLobby.welcome.title',
+        body: 'tours.arcadeLobby.welcome.body',
       },
       {
         id: 'search',
         target: sel('arcade-search'),
         lumi: 'smile',
-        title: { th: 'เข้าห้องเพื่อน', en: "Join a friend's room" },
-        body: {
-          th: 'ใส่รหัสห้องแบบ ARC-xxxx ที่เพื่อนส่งให้ เพื่อเข้าห้องนั้นทันที',
-          en: 'Type the ARC-xxxx code a friend sent you to jump straight into their room.',
-        },
+        title: 'tours.arcadeLobby.search.title',
+        body: 'tours.arcadeLobby.search.body',
       },
       {
         id: 'create',
         target: sel('arcade-create'),
         lumi: 'happy',
-        title: { th: 'สร้างห้องเอง', en: 'Create a room' },
-        body: {
-          th: 'เป็นหัวห้อง เลือกความยาก ตั้งรหัสผ่าน และเพิ่มบอทให้ครบ 5 คนได้ ไม่ต้องรอเพื่อนก็เล่นได้',
-          en: 'Host your own room: pick the difficulty, set a password, and fill empty seats with bots so you never have to wait.',
-        },
+        title: 'tours.arcadeLobby.create.title',
+        body: 'tours.arcadeLobby.create.body',
       },
       {
         id: 'rooms',
         target: sel('arcade-rooms'),
         lumi: 'smile',
-        title: { th: 'ห้องที่เปิดอยู่', en: 'Open rooms' },
-        body: {
-          th: 'ห้องสาธารณะที่ยังรับคนอยู่ ห้องที่มีรูปกุญแจต้องใช้รหัสผ่าน',
-          en: 'Public rooms that still have seats. A padlock means the room needs a password.',
-        },
+        title: 'tours.arcadeLobby.rooms.title',
+        body: 'tours.arcadeLobby.rooms.body',
       },
       {
         id: 'stats',
         target: sel('arcade-stats'),
         lumi: 'neutral',
-        title: { th: 'สถิติและประวัติ', en: 'Stats and history' },
-        body: {
-          th: 'ผลงานรวมของคุณ ด้านล่างคือแมตช์ที่เคยเล่น กดดูโค้ดที่ส่งในแต่ละรอบย้อนหลังได้',
-          en: 'Your career record. Below it are your past matches; open one to review the code you sent each round.',
-        },
+        title: 'tours.arcadeLobby.stats.title',
+        body: 'tours.arcadeLobby.stats.body',
       },
       {
         id: 'glossary',
         target: sel('arcade-glossary'),
         lumi: 'shock',
-        title: { th: 'คู่มือไอเทม', en: 'Item guide' },
-        body: {
-          th: 'สงสัยว่าไอคอนไอเทมแต่ละอันทำอะไร เช่น หมอกหมึก หรือแช่แข็งเวลา เปิดดูที่นี่ได้ตลอด แม้ระหว่างแข่ง',
-          en: 'Wondering what an item icon does, like Ink Fog or Time Freeze? Look it up here any time, even mid-match.',
-        },
+        title: 'tours.arcadeLobby.glossary.title',
+        body: 'tours.arcadeLobby.glossary.body',
       },
     ],
   },
@@ -192,51 +142,36 @@ export const appTours = {
         id: 'welcome',
         target: sel('competitive-intro'),
         lumi: 'happy',
-        title: { th: 'ยินดีต้อนรับสู่ Competitive Arena!', en: 'Welcome to Competitive Arena!' },
-        body: {
-          th: 'เหมือนตลาดงานของนักพัฒนา ผู้เล่นโพสต์โจทย์พร้อมรางวัลและเวลาจำกัด ใครก็กดรับงานได้ คนที่แก้ได้ดีที่สุดก่อนหมดเวลาได้รางวัลไป',
-          en: 'Think of it as a job board for developers. Players post a problem with a reward and a deadline, anyone can take the job, and the best solution before time runs out wins.',
-        },
+        title: 'tours.competitiveFeed.welcome.title',
+        body: 'tours.competitiveFeed.welcome.body',
       },
       {
         id: 'scoring',
         target: sel('competitive-scoring'),
         lumi: 'neutral',
-        title: { th: 'ตัดสินอย่างไร', en: 'How answers are judged' },
-        body: {
-          th: 'คำตอบถูกให้คะแนนตามสัดส่วนเหล่านี้ ไม่ใช่แค่ถูกหรือผิด',
-          en: 'Answers are scored on these weighted parts, not just right or wrong.',
-        },
+        title: 'tours.competitiveFeed.scoring.title',
+        body: 'tours.competitiveFeed.scoring.body',
       },
       {
         id: 'post',
         target: sel('competitive-post'),
         lumi: 'smile',
-        title: { th: 'โพสต์โจทย์', en: 'Post a challenge' },
-        body: {
-          th: 'ตั้งโจทย์ของคุณเอง กำหนดรางวัล เวลา และเทสเคส ให้คนอื่นมาแข่งกันแก้',
-          en: 'Write your own problem with a reward, a time limit and test cases, and let others compete to solve it.',
-        },
+        title: 'tours.competitiveFeed.post.title',
+        body: 'tours.competitiveFeed.post.body',
       },
       {
         id: 'card',
         target: sel('competitive-card'),
         lumi: 'happy',
-        title: { th: 'รับงาน', en: 'Take a job' },
-        body: {
-          th: 'แต่ละโพสต์บอกรางวัลและเวลาที่เหลือ กดรับงานแล้วเปิดตัวแก้โค้ดเพื่อเขียนคำตอบ',
-          en: 'Each post shows its reward and time left. Take the job, then open the editor to write your answer.',
-        },
+        title: 'tours.competitiveFeed.card.title',
+        body: 'tours.competitiveFeed.card.body',
       },
       {
         id: 'mailbox',
         target: sel('competitive-mailbox'),
         lumi: 'smile',
-        title: { th: 'กล่องจดหมาย', en: 'Mailbox' },
-        body: {
-          th: 'ผลการแข่งและรางวัลจะส่งมาที่นี่ ตัวเลขสีแดงคือข้อความที่ยังไม่ได้อ่าน',
-          en: 'Results and rewards arrive here. The red number is how many you have not read yet.',
-        },
+        title: 'tours.competitiveFeed.mailbox.title',
+        body: 'tours.competitiveFeed.mailbox.body',
       },
     ],
   },
@@ -244,17 +179,18 @@ export const appTours = {
 
 const pick = (value, user) => (typeof value === 'function' ? value(user) : value);
 
-// The tour as this player and language should see it.
-export function resolveTour(tourId, user, isThai) {
+// The tour as this player should see it, translated with `t` (react-i18next).
+// `level` fills the "unlocks at LV." line.
+export function resolveTour(tourId, user, t) {
   const tour = appTours[tourId];
   if (!tour) return [];
-  const lang = isThai ? 'th' : 'en';
+  const values = { level: GAME_MODE_MIN_LEVEL };
   return tour.steps.map((step) => ({
     id: step.id,
     target: step.target,
     lumi: pick(step.lumi, user) || 'smile',
-    title: pick(step.title, user)[lang],
-    body: pick(step.body, user)[lang],
+    title: t(pick(step.title, user), values),
+    body: t(pick(step.body, user), values),
   }));
 }
 

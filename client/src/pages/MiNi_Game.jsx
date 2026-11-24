@@ -4,6 +4,7 @@ import { EDITOR_FONT_FAMILY } from '../utils/editorFont.js';
 import { useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { problemTitle, problemDescription } from "../utils/problemText";
+import { choiceText, dialogueText } from "../utils/contentText";
 import {
   Play,
   CheckCircle2,
@@ -24,6 +25,7 @@ import WebTutorialModal from "../components/WebTutorialModal";
 import { getWebTutorial } from "../data/webTutorials";
 import usePyodide from "../hooks/usePyodide";
 import friendlyPyError from "../utils/friendlyPyError";
+import { authMessage } from "../auth/session.js";
 import SkeletonLoading from "../components/ui/Skeleton";
 // เปลี่ยนจากการโหลดใน useEffect แบบเดิม ให้มาใช้ฟังก์ชันช่วย
 const loadConfetti = () => {
@@ -51,12 +53,12 @@ const triggerCelebration = async () => {
 
 const LUMI_AVATAR_BASE = "/data_MiNiGame/NPC_lumi";
 
-const getDefaultEndDialogues = () => [
+const getDefaultEndDialogues = (t) => [
   {
     dialogue_id: "default-end-1",
     step_index: 0,
     speaker: "lumi",
-    dialogue_text: "ยินดีด้วยค่ะ! แบบทดสอบทั้งหมดได้จบลงเป็นที่เรียบร้อยแล้ว",
+    dialogue_text: t("miniGame.endCongrats"),
     emotion: "happy",
     dialogue_phase: "pre_submit",
     branch_key: "end",
@@ -67,14 +69,16 @@ const getDefaultEndDialogues = () => [
 
 const hasBrokenThaiText = (text = "") => {
   const value = String(text || "");
-  return value.includes("เธ") && value.includes("เน");
+  // Mojibake probe (Thai text that was saved with the wrong encoding), written as
+  // code points so it is not mistaken for display text.
+  return value.includes("\u0e40\u0e18") && value.includes("\u0e40\u0e19");
 };
 
-const getEndDialogues = (rows = []) => {
+const getEndDialogues = (rows = [], t) => {
   const validRows = Array.isArray(rows)
     ? rows.filter((dialogue) => dialogue?.dialogue_text && !hasBrokenThaiText(dialogue.dialogue_text))
     : [];
-  return validRows.length > 0 ? validRows : getDefaultEndDialogues();
+  return validRows.length > 0 ? validRows : getDefaultEndDialogues(t);
 };
 
 const getNpcAvatarSrc = (dialogue) => {
@@ -150,45 +154,28 @@ const getDialogueChoices = (subtopic, dialogue) => {
     .filter((choice) => String(choice.dialogue_id) === dialogueId);
 };
 
-const getBranchMissionCopy = (subtopic, branchKey = "default") => {
+// Branch missions that replace the problem's own title and hint. Maps the
+// exercise and branch to a key under miniGame.mission in the locale files.
+const MISSION_COPY_KEYS = {
+  101: { mood_good: "moodGood", mood_confused: "moodConfused" },
+  102: { learn_example: "learnExample", learn_try: "learnTry" },
+  103: { ending_understood: "endingUnderstood", ending_review: "endingReview" },
+};
+
+const getBranchMissionCopy = (subtopic, branchKey, t) => {
   if (!subtopic) {
     return { title: "", hint: "" };
   }
 
-  const copyBySubtopic = {
-    101: {
-      mood_good: {
-        title: "PRINT: ตอบว่าเราพร้อมเรียน",
-        hint: 'เขียน print("ฉันสบายดี") แล้วกด ส่งคำตอบ ให้ Lumi',
-      },
-      mood_confused: {
-        title: "PRINT: ขอให้ Lumi ช่วยอธิบาย",
-        hint: 'เขียน print("ยังงงอยู่") แล้วกด ส่งคำตอบ เพื่อบอก Lumi ว่ายังต้องการความช่วยเหลือ',
-      },
-    },
-    102: {
-      learn_example: {
-        title: "PRINT: เรียนจากตัวอย่าง",
-        hint: 'เขียน print("ขอตัวอย่าง") แล้ว Lumi จะยกตัวอย่างให้ดู',
-      },
-      learn_try: {
-        title: "PRINT: ลองฝึกเอง",
-        hint: 'เขียน print("ขอลองเอง") เพื่อเลือกฝึกด้วยตัวเอง',
-      },
-    },
-    103: {
-      ending_understood: {
-        title: "PRINT: สรุปความเข้าใจ",
-        hint: 'เขียน print("print ใช้แสดงข้อความ") เพื่อจบบทเรียนแบบเข้าใจแล้ว',
-      },
-      ending_review: {
-        title: "PRINT: ทบทวนอีกครั้ง",
-        hint: 'เขียน print("ขอทบทวนอีกครั้ง") เพื่อให้ Lumi สรุปซ้ำก่อนจบ',
-      },
-    },
-  };
-
-  return copyBySubtopic[subtopic.exercise_id]?.[branchKey] || {
+  const key = MISSION_COPY_KEYS[subtopic.exercise_id]?.[branchKey || "default"];
+  if (key) {
+    return {
+      title: t(`miniGame.mission.${key}.title`),
+      // The hint names the submit button, so it uses the label the button shows.
+      hint: t(`miniGame.mission.${key}.hint`, { submit: t("miniGame.submit") }),
+    };
+  }
+  return {
     title: subtopic.title,
     hint: subtopic.hint,
   };
@@ -202,7 +189,7 @@ export default function MiNi_Game({ lessonId, user, onUserRefresh, onNavigate })
 
   // Which language the problem text is rendered in. Falls back to Thai for any
   // problem that has not been translated yet - see utils/problemText.js.
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const lang = i18n.language === "en" ? "en" : "th";
 
   const [moduleData, setModuleData] = useState(null);
@@ -227,7 +214,7 @@ export default function MiNi_Game({ lessonId, user, onUserRefresh, onNavigate })
   // learner's code is interrupted instead of freezing the tab.
   const { status: pyStatus, runCode, stopRun } = usePyodide();
   const pyReady = pyStatus === "ready";
-  const pyError = pyStatus === "error" ? "โหลด Python ไม่สำเร็จ" : "";
+  const pyError = pyStatus === "error";
   const [isRunning, setIsRunning] = useState(false);
   const [currentInput, setCurrentInput] = useState("");
   const [currentPrompt, setCurrentPrompt] = useState("");
@@ -236,11 +223,8 @@ export default function MiNi_Game({ lessonId, user, onUserRefresh, onNavigate })
   const [selectedBranchKey, setSelectedBranchKey] = useState("default");
   const [isAiOpen, setIsAiOpen] = useState(false);
   const [isMapOpen, setIsMapOpen] = useState(false);
-  const [chatHistory, setChatHistory] = useState([
-    {
-      role: "ai",
-      text: "สวัสดีค่ะ เราคือ Lumi ผู้ช่วยของมินิเกมนี้ ถามเรื่องโจทย์หรือโค้ด Python ได้เลยนะคะ",
-    },
+  const [chatHistory, setChatHistory] = useState(() => [
+    { role: "ai", text: t("miniGame.greeting") },
   ]);
   const [chatInput, setChatInput] = useState("");
   const lumi = useLumiChat();
@@ -275,10 +259,10 @@ export default function MiNi_Game({ lessonId, user, onUserRefresh, onNavigate })
 
     const normalizedList = list.map(localize).map((subtopic) => {
       if (String(subtopic.exercise_order ?? "") !== "end") return subtopic;
-      const endDialogues = getEndDialogues(subtopic.dialogues);
+      const endDialogues = getEndDialogues(subtopic.dialogues, t);
       return {
         ...subtopic,
-        title: subtopic.title || "จบบทเรียน",
+        title: subtopic.title || t("miniGame.endOfLesson"),
         starter_code: subtopic.starter_code || 'print("Hello")',
         dialogues: endDialogues,
       };
@@ -288,19 +272,19 @@ export default function MiNi_Game({ lessonId, user, onUserRefresh, onNavigate })
     const realSubtopics = normalizedList.filter((subtopic) => String(subtopic.exercise_order ?? "") !== "end");
     if (hasEnd) return normalizedList;
     if (!Array.isArray(moduleData.end_dialogues) || moduleData.end_dialogues.length === 0) return realSubtopics;
-    const endDialogues = getEndDialogues(moduleData.end_dialogues);
+    const endDialogues = getEndDialogues(moduleData.end_dialogues, t);
     return [
       ...realSubtopics,
       {
         exercise_id: "end",
         lesson_id: moduleData.lesson_id ?? moduleId,
         exercise_order: "end",
-        title: "จบบทเรียน",
+        title: t("miniGame.endOfLesson"),
         starter_code: 'print("Hello")',
         dialogues: endDialogues,
       },
     ];
-  }, [moduleData, lang, moduleId]);
+  }, [moduleData, lang, moduleId, t]);
 
   const currentSubtopic = subtopics[currentSubtopicIndex] ?? null;
   const getSubtopicIndexForBranch = (branchKey = "") => {
@@ -336,8 +320,8 @@ const isCurrentSubtopicCompleted = useMemo(() => {
     return getVisibleDialogues(rows, isDoneSubmitted, selectedBranchKey);
   }, [currentSubtopic, isDoneSubmitted, selectedBranchKey]);
   const currentMissionCopy = useMemo(
-    () => getBranchMissionCopy(currentSubtopic, selectedBranchKey),
-    [currentSubtopic, selectedBranchKey]
+    () => getBranchMissionCopy(currentSubtopic, selectedBranchKey, t),
+    [currentSubtopic, selectedBranchKey, t]
   );
   const terminalLogic = currentSubtopic?.terminal_logic ?? [];
   const currentDialogue = dialogues[dialogueIndex] ?? null;
@@ -350,10 +334,10 @@ const isCurrentSubtopicCompleted = useMemo(() => {
     || (subtopic.dialogues || []).some((dialogue) => getDialogueChoices(subtopic, dialogue).length > 0)
   )), [subtopics]);
   const currentDialogueText = programDialogue?.text
-    ?? currentDialogue?.dialogue_text
+    ?? (currentDialogue ? dialogueText(currentDialogue, lang) || undefined : undefined)
     ?? (String(currentSubtopic?.exercise_order ?? "") === "end"
-      ? getDefaultEndDialogues()[0].dialogue_text
-      : "ยังไม่มีบทสนทนาสำหรับบทนี้");
+      ? getDefaultEndDialogues(t)[0].dialogue_text
+      : t("miniGame.noDialogue"));
   const isProgramDialogue = Boolean(programDialogue);
   const isDialogueTyping = !isProgramDialogue && displayedDialogueText.length < currentDialogueText.length;
   const sceneBackgroundImage = currentDialogue?.bg_image_url || currentSubtopic?.scene_background_image || moduleData?.scene_background_image || "";
@@ -393,7 +377,7 @@ const isCurrentSubtopicCompleted = useMemo(() => {
         return [{
           destinationIndex,
           dialogueId: String(targetId),
-          choiceText: choice.choice_text,
+          choice, // shown with choiceText(choice, lang) at render time
         }];
       });
 
@@ -467,10 +451,11 @@ const isCurrentSubtopicCompleted = useMemo(() => {
   );
 
   const getTerminalLineClassName = (line = "") => {
-    if (line.startsWith("PASS") || line.startsWith("Correct") || line.startsWith("Output:")) {
+    if (line.startsWith("✓") || line.startsWith("PASS") || line.startsWith("Correct") || line.startsWith("Output:")) {
       return "text-emerald-400";
     }
     if (
+      line.startsWith("✗") ||
       line.startsWith("FAIL") ||
       line.startsWith("Error:") ||
       line.startsWith("System Error:") ||
@@ -685,7 +670,7 @@ const loadGameData = async () => {
 
     // 1. ดึงข้อมูลโครงสร้างหลักจากโมดูล
     const res = await fetch(`${API_BASE}/api/mini-game/modules/${moduleId}`);
-    if (!res.ok) throw new Error("ไม่สามารถโหลดโครงสร้างมินิเกมได้");
+    if (!res.ok) throw new Error("i18n:miniGame.loadStructureFailed");
     const data = await res.json();
 
     if (!active) return;
@@ -725,7 +710,7 @@ const loadGameData = async () => {
           setProgressBySubtopic(progressMap);
         }
       } catch {
-        console.warn("ไม่สามารถโหลด Progress ได้");
+        console.warn("Could not load MiNi Game progress");
       }
     }
 
@@ -748,6 +733,13 @@ const loadGameData = async () => {
     return () => { active = false; };
   }, [moduleId, userId]);
   
+  // A stage change starts a fresh chat. The greeting reads the language through
+  // a ref so switching language does not discard the code, chat or terminal.
+  const greetingRef = useRef(null);
+  greetingRef.current = currentSubtopic
+    ? t("miniGame.stageGreeting", { title: currentSubtopic.title || moduleData?.title || t("miniGame.thisMiniGame") })
+    : t("miniGame.greeting");
+
   useEffect(() => {
     if (!currentSubtopic) return;
     const progress = progressBySubtopic[currentSubtopic.exercise_id];
@@ -791,14 +783,18 @@ const loadGameData = async () => {
     inputResolverRef.current = null;
     // Reset branch key เป็น progress ที่บันทึกไว้ หรือ default
     setSelectedBranchKey(activeBranchKey);
-    setChatHistory([
-      {
-        role: "ai",
-        text: `เราพร้อมช่วยด่าน "${currentSubtopic.title || moduleData?.title || "มินิเกมนี้"}" แล้วครับ ถามได้เลยว่าต้องทำอะไรหรือโค้ดติดตรงไหน`,
-      },
-    ]);
+    setChatHistory([{ role: "ai", text: greetingRef.current }]);
     setChatInput("");
   }, [currentSubtopic?.exercise_id]);
+
+  // While the chat is still only the greeting, it follows a language switch.
+  useEffect(() => {
+    setChatHistory((prev) => (
+      prev.length === 1 && prev[0].role === "ai" && !prev[0].pending
+        ? [{ role: "ai", text: greetingRef.current }]
+        : prev
+    ));
+  }, [lang]);
 
   const requiredSyntax = useMemo(
     () => parseJsonArray(currentSubtopic?.required_syntax_json),
@@ -815,34 +811,34 @@ const loadGameData = async () => {
 
     requiredSyntax.forEach((syntaxItem) => {
       if (!code.includes(String(syntaxItem))) {
-        errors.push(`Missing syntax: ${syntaxItem}`);
+        errors.push(t("miniGame.missingSyntax", { item: syntaxItem }));
       }
     });
 
     requiredVars.forEach((varName) => {
       const regex = new RegExp(`\\b${String(varName)}\\b`);
       if (!regex.test(code)) {
-        errors.push(`Missing variable: ${varName}`);
+        errors.push(t("miniGame.missingVariable", { name: varName }));
       }
     });
 
     const openBrackets = (code.match(/\(/g) || []).length;
     const closeBrackets = (code.match(/\)/g) || []).length;
     if (openBrackets !== closeBrackets) {
-      errors.push("SyntaxError: brackets are not balanced");
+      errors.push(t("miniGame.bracketsUnbalanced"));
     }
 
     const doubleQuotes = (code.match(/"/g) || []).length;
     const singleQuotes = (code.match(/'/g) || []).length;
     if (doubleQuotes % 2 !== 0 || singleQuotes % 2 !== 0) {
-      errors.push("SyntaxError: quotes are not balanced");
+      errors.push(t("miniGame.quotesUnbalanced"));
     }
 
     return errors;
   };
 
   const resolveTerminalReply = () => {
-    const output = runOutputRef.current.trim() || "(no output)";
+    const output = runOutputRef.current.trim() || t("miniGame.noOutput");
     const matchedLogic = terminalLogic.find((item) => output.includes(item.trigger_input));
     return {
       output,
@@ -866,8 +862,8 @@ const loadGameData = async () => {
       setShowTerminal(true);
       setTerminalLines([
         pyError
-          ? `Failed to load Python: ${pyError}`
-          : "Python runtime is loading. Please try again in a moment.",
+          ? `Error: ${t("miniGame.pyLoadFailed")}`
+          : t("miniGame.pyLoading"),
       ]);
       return { ok: false, output: "", reply: null };
     }
@@ -891,11 +887,11 @@ const loadGameData = async () => {
     inputResolverRef.current = null;
 
     if (!result.success && !result.interrupted && result.error && result.error !== "Timeout") {
-      const explained = friendlyPyError(result.error);
+      const explained = friendlyPyError(result.error, i18n.resolvedLanguage);
       if (explained.message) appendTerminalLine(explained.message);
     }
     const { output, reply } = resolveTerminalReply();
-    appendTerminalLine("--- Program finished ---");
+    appendTerminalLine(`--- ${t("miniGame.programFinished")} ---`);
     return { ok: result.success, output, reply };
   };
 
@@ -906,7 +902,7 @@ const loadGameData = async () => {
 
     if (!pyReady) {
       setProgramDialogue({
-        text: pyError ? `Failed to load Python: ${pyError}` : "Python runtime is loading. Please try again in a moment.",
+        text: pyError ? t("miniGame.pyLoadFailed") : t("miniGame.pyLoading"),
       });
       return { ok: false, output: "", reply: null };
     }
@@ -931,15 +927,15 @@ const loadGameData = async () => {
     inputResolverRef.current = null;
 
     if (!result.success && !result.interrupted && result.error && result.error !== "Timeout") {
-      const explained = friendlyPyError(result.error);
+      const explained = friendlyPyError(result.error, i18n.resolvedLanguage);
       if (explained.message) setProgramDialogue({ text: explained.message });
     }
     const output = runOutputRef.current.trim();
     setProgramDialogue((prev) => {
       const existing = String(prev?.text || "").trim();
-      return { text: existing || output || "(no output)" };
+      return { text: existing || output || t("miniGame.noOutput") };
     });
-    return { ok: result.success, output: output || "(no output)", reply: null };
+    return { ok: result.success, output: output || t("miniGame.noOutput"), reply: null };
   };
 
   const handleRunOnly = async () => {
@@ -959,19 +955,19 @@ const loadGameData = async () => {
 
   const getMiniGameChatFallback = (message = "") => {
     const combined = `${message}\n${currentMissionCopy.title || ""}\n${currentMissionCopy.hint || ""}\n${code}`.toLowerCase();
-    if (combined.includes("vat") || combined.includes("ภาษี") || combined.includes("1.07") || combined.includes("vat_total")) {
+    if (combined.includes("vat") || combined.includes("ภาษี") || combined.includes("1.07") || combined.includes("vat_total")) { // i18n-ignore: "ภาษี" matches Thai problem text from the database
       return [
-        "ด่านนี้ให้คำนวณราคารวมภาษี 7% แล้วแสดงผลออกหน้าจอครับ",
-        "ถ้ามี `vat_total = price * 1.07` แล้ว ให้ใส่บรรทัดนี้:",
+        t("miniGame.vatFallbackIntro"),
+        t("miniGame.vatFallbackStep"),
         "```python",
-        'print("ราคารวมทั้งหมดคือ:", vat_total)',
+        'print("ราคารวมทั้งหมดคือ:", vat_total)', // i18n-ignore: Python code sample, not UI text
         "```",
       ].join("\n");
     }
 
     return currentMissionCopy.hint
-      ? `ตอนนี้ AI หลักตอบไม่ได้ชั่วคราวครับ ลองทำตาม Hint นี้ก่อน:\n${currentMissionCopy.hint}`
-      : "ตอนนี้ AI หลักตอบไม่ได้ชั่วคราวครับ ลองถามแบบเจาะจง เช่น “ต้องแก้บรรทัดไหน” หรือ “โค้ดนี้ผิดตรงไหน”";
+      ? t("miniGame.chatFallbackHint", { hint: currentMissionCopy.hint })
+      : t("miniGame.chatFallbackGeneric");
   };
 
   const sendAiMessage = async () => {
@@ -979,7 +975,7 @@ const loadGameData = async () => {
     if (!messageToSend || isAiResponding) return;
 
     const nextHistory = [...chatHistory, { role: "user", text: messageToSend }];
-    setChatHistory([...nextHistory, { role: "ai", text: "Lumi กำลังดูโจทย์กับโค้ดของคุณ...", pending: true }]);
+    setChatHistory([...nextHistory, { role: "ai", text: t("miniGame.lumiThinking"), pending: true }]);
     setChatInput("");
 
     // This used to send `message` and loose fields the server never read, so
@@ -997,7 +993,7 @@ const loadGameData = async () => {
     );
 
     let text = result.text;
-    if (result.stopped) text = text ? `${text} …` : "หยุดคำตอบแล้ว ถามใหม่ได้เลย";
+    if (result.stopped) text = text ? `${text} …` : t("miniGame.lumiStopped");
     else if (result.failed && !text) text = getMiniGameChatFallback(messageToSend);
     setChatHistory([...nextHistory, { role: "ai", text }]);
   };
@@ -1137,7 +1133,7 @@ const handleSubmit = async () => {
     return;
   }
 
-  const output = storyRun.output || "(no output)";
+  const output = storyRun.output || t("miniGame.noOutput");
   const currentExerciseId = currentSubtopic?.exercise_id || currentSubtopic?.id;
   const currentUserId = user?.user_id || user?.id || 1;
   setProgramDialogue({
@@ -1160,7 +1156,7 @@ const handleSubmit = async () => {
 
     const result = await response.json();
     if (!response.ok) {
-      throw new Error([result?.error || "Unable to save MiNi Game progress.", result?.hint].filter(Boolean).join(' — '));
+      throw new Error([result?.error || t("miniGame.saveFailed"), result?.hint].filter(Boolean).join(' — '));
     }
 
     const nextBranchKey = result.selected_branch_key || "default";
@@ -1189,7 +1185,7 @@ const handleSubmit = async () => {
         dialogueTypingTimerRef.current = null;
         dialogueAudioRef.current?.pause();
         if (dialogueAudioRef.current) dialogueAudioRef.current.currentTime = 0;
-        setDisplayedDialogueText(choiceDialogue.dialogue_text || "");
+        setDisplayedDialogueText(dialogueText(choiceDialogue, lang));
       }
     }
     setProgramDialogue({
@@ -1213,7 +1209,7 @@ const handleSubmit = async () => {
           : -1
         : sequentialNextSubtopicIndex;
     setSubmittedNextSubtopicIndex(nextSubtopicIndex);
-    appendTerminalLine(`PASS Branch: ${nextBranchKey}`);
+    appendTerminalLine(t("miniGame.passBranch", { branch: nextBranchKey }));
     setIsDoneSubmitted(true);
 
     if (result?.user) {
@@ -1223,8 +1219,8 @@ const handleSubmit = async () => {
 
     setTerminalLines((prev) => [
       ...prev,
-      "Correct!",
-      currentSubtopic.success_message || "Subtopic completed successfully.",
+      t("miniGame.correct"),
+      currentSubtopic.success_message || t("miniGame.subtopicDone"),
     ]);
 
     setProgressBySubtopic((prev) => ({
@@ -1260,7 +1256,7 @@ if (result?.is_module_completed) {
       type: "submission-error",
       text: submitError.message,
     });
-    setTerminalLines((prev) => [...prev, `Submit Error: ${submitError.message}`]);
+    setTerminalLines((prev) => [...prev, `Error: ${submitError.message}`]);
     // ในกรณีที่ error ก็จะหยุดอยู่ที่หน้านี้เพื่อให้ผู้เล่นแก้ไข ไม่มีการข้ามฉากอัตโนมัติเช่นกัน[cite: 1]
   } finally {
     setIsSubmitting(false);
@@ -1270,7 +1266,7 @@ if (result?.is_module_completed) {
   if (loading) {
     return (
       <div className="min-h-[70vh] px-4 py-8">
-        <SkeletonLoading variant="workspace" label="Loading MiNi Game module..." className="mx-auto max-w-6xl" />
+        <SkeletonLoading variant="workspace" label={t("miniGame.loadingLabel")} className="mx-auto max-w-6xl" />
       </div>
     );
   }
@@ -1278,8 +1274,8 @@ if (result?.is_module_completed) {
   if (error || !moduleData) {
     return (
       <div className="mx-auto max-w-3xl rounded-3xl bg-white/90 p-10 text-center shadow-sm">
-        <h2 className="text-2xl font-bold text-slate-900">Unable to load MiNi Game</h2>
-        <p className="mt-3 text-slate-600">{error || "Module data not found."}</p>
+        <h2 className="text-2xl font-bold text-slate-900">{t("miniGame.loadErrorTitle")}</h2>
+        <p className="mt-3 text-slate-600">{authMessage(t, error) || t("miniGame.moduleNotFound")}</p>
       </div>
     );
   }
@@ -1292,16 +1288,16 @@ if (result?.is_module_completed) {
             onClick={() => onNavigate?.("lesson", moduleId)}
             className="flex items-center text-sm font-bold text-slate-500 transition-colors hover:text-indigo-600"
           >
-            <ArrowLeft size={16} className="mr-2" /> {lang === "en" ? "Back" : "กลับ"}
+            <ArrowLeft size={16} className="mr-2" /> {t("miniGame.back")}
           </button>
           <button
             type="button"
             onClick={() => setIsMapOpen(true)}
             className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-600 transition-all hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-600 active:scale-95"
-            title="ดูแผนที่เส้นทางบทสนทนา"
+            title={t("miniGame.storyMapTitle")}
           >
             <MapPinned size={14} />
-            แผนที่เส้นทาง
+            {t("miniGame.storyMap")}
           </button>
           <button
             type="button"
@@ -1311,10 +1307,10 @@ if (result?.is_module_completed) {
                 ? "border-indigo-200 bg-indigo-600 text-white shadow-md shadow-indigo-100"
                 : "border-slate-200 bg-white text-indigo-600 hover:bg-indigo-50"
             }`}
-            title={lang === "en" ? "Ask Lumi for help" : "ถาม Lumi ให้ช่วย"}
+            title={t("miniGame.askLumiTitle")}
           >
             <MessageSquareCode size={14} />
-            {lang === "en" ? "Lumi Chat" : "แชทกับ Lumi"}
+            {t("miniGame.lumiChat")}
           </button>
 
           {isAiOpen ? (
@@ -1325,15 +1321,15 @@ if (result?.is_module_completed) {
                     <MessageSquareCode size={16} />
                   </div>
                   <div>
-                    <p className="text-sm font-black text-slate-900">Lumi AI Assistant</p>
-                    <p className="text-label font-bold uppercase tracking-wide text-slate-400">Mini game helper</p>
+                    <p className="text-sm font-black text-slate-900">{t("miniGame.assistantName")}</p>
+                    <p className="text-label font-bold uppercase tracking-wide text-slate-400">{t("miniGame.assistantSub")}</p>
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setIsAiOpen(false)}
                   className="rounded-lg p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
-                  title="Close chat"
+                  title={t("miniGame.closeChat")}
                 >
                   <X size={18} />
                 </button>
@@ -1375,7 +1371,7 @@ if (result?.is_module_completed) {
                   <input
                     value={chatInput}
                     onChange={(event) => setChatInput(event.target.value)}
-                    placeholder="Ask Lumi about this task..."
+                    placeholder={t("miniGame.chatPlaceholder")}
                     disabled={isAiResponding}
                     className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-3 pr-10 text-sm text-slate-900 outline-none transition-colors focus:border-indigo-500"
                   />
@@ -1383,8 +1379,8 @@ if (result?.is_module_completed) {
                     <button
                       type="button"
                       onClick={lumi.stop}
-                      aria-label="หยุดคำตอบของ Lumi"
-                      title="หยุดคำตอบ"
+                      aria-label={t("miniGame.stopAnswerAria")}
+                      title={t("miniGame.stopAnswer")}
                       className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1 text-indigo-600 transition-colors hover:bg-indigo-50"
                     >
                       <Square size={16} />
@@ -1394,8 +1390,8 @@ if (result?.is_module_completed) {
                       type="submit"
                       disabled={!chatInput.trim()}
                       className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1 text-indigo-600 transition-colors hover:bg-indigo-50 disabled:opacity-40"
-                      title="Send message"
-                      aria-label="ส่งข้อความถึง Lumi"
+                      title={t("miniGame.sendMessage")}
+                      aria-label={t("miniGame.sendMessageAria")}
                     >
                       <Send size={18} />
                     </button>
@@ -1424,16 +1420,16 @@ if (result?.is_module_completed) {
                   <MapPinned size={20} />
                 </div>
                 <div>
-                  <h2 id="conversation-map-title" className="text-lg font-black text-slate-900">แผนที่เส้นทางบทสนทนา</h2>
-                  <p className="text-xs font-medium text-slate-500">เริ่มต้น → เลือกเส้นทาง → จบบทเรียน</p>
+                  <h2 id="conversation-map-title" className="text-lg font-black text-slate-900">{t("miniGame.mapTitle")}</h2>
+                  <p className="text-xs font-medium text-slate-500">{t("miniGame.mapPath")}</p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setIsMapOpen(false)}
                 className="rounded-xl p-2 text-slate-400 transition-colors hover:bg-white hover:text-slate-700"
-                title="ปิดแผนที่"
-                aria-label="ปิดแผนที่"
+                title={t("miniGame.closeMap")}
+                aria-label={t("miniGame.closeMap")}
               >
                 <X size={20} />
               </button>
@@ -1441,9 +1437,9 @@ if (result?.is_module_completed) {
 
             <div className="min-h-0 overflow-y-auto bg-slate-50/70 p-5 sm:p-7">
               <div className="mb-5 flex flex-wrap items-center gap-3 text-label font-bold text-slate-500">
-                <span className="text-indigo-600">อยู่ที่นี่</span>
-                <span className="text-emerald-600">ผ่านแล้ว </span>
-                <span className="text-slate-400">ยังไม่ถึง</span>
+                <span className="text-indigo-600">{t("miniGame.legendHere")}</span>
+                <span className="text-emerald-600">{t("miniGame.legendDone")}</span>
+                <span className="text-slate-400">{t("miniGame.legendLocked")}</span>
               </div>
 
               <div className="overflow-x-auto pb-4">
@@ -1473,13 +1469,13 @@ if (result?.is_module_completed) {
                               <div className="flex items-start justify-between gap-2">
                                 <span className="text-label font-black tracking-widest text-slate-400">#{node.index + 1}</span>
   <div className="flex items-center gap-1">
-    {isLocked ? <Lock size={12} className="text-slate-300" aria-label="ด่านที่ยังไม่ผ่าน" /> : null}
-    {node.isCurrent ? <span className="rounded-lg bg-indigo-600 px-2 py-1 text-label font-black text-white">ที่นี่</span> : null}
-    {node.isCompleted ? <span className="rounded-lg bg-emerald-600 px-2 py-1 text-label font-black text-white">ผ่านแล้ว</span> : null}
+    {isLocked ? <Lock size={12} className="text-slate-300" aria-label={t("miniGame.lockedStage")} /> : null}
+    {node.isCurrent ? <span className="rounded-lg bg-indigo-600 px-2 py-1 text-label font-black text-white">{t("miniGame.badgeHere")}</span> : null}
+    {node.isCompleted ? <span className="rounded-lg bg-emerald-600 px-2 py-1 text-label font-black text-white">{t("miniGame.badgeDone")}</span> : null}
   </div>
 </div>
                               <div className="flex min-h-0 flex-1 items-center justify-center text-center">
-                                <h3 className="line-clamp-2 text-xs font-black leading-4 text-slate-800">{node.title || "ด่านบทสนทนา"}</h3>
+                                <h3 className="line-clamp-2 text-xs font-black leading-4 text-slate-800">{node.title || t("miniGame.stageFallback")}</h3>
                               </div>
                             </>
                           </div>
@@ -1499,19 +1495,19 @@ if (result?.is_module_completed) {
           {String(currentSubtopic?.exercise_order) !== "end" && (
             <div className="max-h-40 shrink-0 overflow-y-auto border-b border-indigo-100 bg-indigo-50/70 p-4 lg:hidden">
               <p className="text-label font-black uppercase tracking-widest text-indigo-600">
-                โจทย์ปัจจุบัน
+                {t("miniGame.currentTask")}
               </p>
               <h2 className="mt-1 text-base font-black text-slate-900">
                 {currentMissionCopy.title || moduleData.title}
               </h2>
               <p className="mt-2 whitespace-pre-line text-sm leading-5 text-slate-700">
-                {currentMissionCopy.hint || "Write code that matches this subtopic objective."}
+                {currentMissionCopy.hint || t("miniGame.defaultHint")}
               </p>
             </div>
           )}
           <aside className="hidden border-r bg-slate-50/50 p-6 lg:block">
             <span className="text-label font-black uppercase tracking-widest text-indigo-600">
-              ด่านปัจจุบัน
+              {t("miniGame.currentStage")}
             </span>
             <h1 className="mt-2 text-2xl font-black text-slate-900 italic underline decoration-indigo-200">
               {currentMissionCopy.title || moduleData.title}
@@ -1519,36 +1515,36 @@ if (result?.is_module_completed) {
 {String(currentSubtopic?.exercise_order) !== "end" && (
     <>
       <div className="mt-8 rounded-2xl border border-indigo-100 bg-white p-5 shadow-sm">
-        <p className="text-label font-bold uppercase tracking-wider text-indigo-400">{lang === "en" ? "Hint" : "คำใบ้"}</p>
+        <p className="text-label font-bold uppercase tracking-wider text-indigo-400">{t("miniGame.hint")}</p>
         <p className="mt-2 text-sm font-medium text-slate-600">
-          {currentMissionCopy.hint || "Write code that matches this subtopic objective."}
+          {currentMissionCopy.hint || t("miniGame.defaultHint")}
         </p>
       </div>
 
       {isCurrentSubtopicCompleted ? (
         <div className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3">
-          <p className="text-label font-black uppercase tracking-wider text-emerald-500">✅ ผ่านแล้ว</p>
+          <p className="text-label font-black uppercase tracking-wider text-emerald-500">{t("miniGame.passed")}</p>
           <div className="mt-3 flex gap-3">
             <div className="flex-1 rounded-xl bg-amber-50 border border-amber-100 px-3 py-2 text-center">
-              <p className="text-label font-bold uppercase text-amber-400">XP ที่ได้</p>
+              <p className="text-label font-bold uppercase text-amber-400">{t("miniGame.xpEarned")}</p>
               <p className="text-base font-black text-amber-600">+{currentProgress?.xp_reward ?? currentSubtopic?.reward_xp ?? 0}</p>
             </div>
             <div className="flex-1 rounded-xl bg-emerald-50 border border-emerald-100 px-3 py-2 text-center">
-              <p className="text-label font-bold uppercase text-emerald-400">Coins ที่ได้</p>
+              <p className="text-label font-bold uppercase text-emerald-400">{t("miniGame.coinsEarned")}</p>
               <p className="text-base font-black text-emerald-600">+{currentProgress?.currency_reward ?? currentSubtopic?.reward_coins ?? 0}</p>
             </div>
           </div>
         </div>
       ) : (
         <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
-          <p className="text-label font-black uppercase tracking-wider text-slate-400">⏳ ยังไม่ผ่าน</p>
+          <p className="text-label font-black uppercase tracking-wider text-slate-400">{t("miniGame.notPassed")}</p>
           <div className="mt-3 flex gap-3">
             <div className="flex-1 rounded-xl bg-amber-50 border border-amber-100 px-3 py-2 text-center">
               <p className="text-label font-bold uppercase text-amber-400">XP</p>
               <p className="text-base font-black text-amber-500">{currentSubtopic?.reward_xp ?? 0}</p>
             </div>
             <div className="flex-1 rounded-xl bg-slate-100 border border-slate-200 px-3 py-2 text-center">
-              <p className="text-label font-bold uppercase text-slate-400">Coins</p>
+              <p className="text-label font-bold uppercase text-slate-400">{t("miniGame.coins")}</p>
               <p className="text-base font-black text-slate-500">{currentSubtopic?.reward_coins ?? 0}</p>
             </div>
           </div>
@@ -1584,7 +1580,7 @@ if (result?.is_module_completed) {
                     className="flex items-center gap-2 rounded-xl border bg-white px-4 py-1.5 text-xs font-bold text-slate-600 transition-all hover:bg-slate-50 active:scale-95 disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     <Play size={12} className="text-emerald-500" />
-                    {lang === "en" ? "RUN" : "รันโค้ด"}
+                    {t("miniGame.run")}
                   </button>
 <button
   onClick={handleSubmit}
@@ -1598,21 +1594,19 @@ if (result?.is_module_completed) {
   }
   title={
     String(currentSubtopic.exercise_order) === "end"
-      ? "บทเรียนจบแล้ว"
+      ? t("miniGame.submitTitleEnd")
       : isCurrentSubtopicCompleted
-        ? "This subtopic is already complete."
+        ? t("miniGame.submitTitleDone")
         : isDoneSubmitted
-          ? "กด Spacebar เพื่อไปด่านถัดไป"
+          ? t("miniGame.submitTitleNext")
         : !canSubmit
-          ? "Continue the dialogue to unlock submit."
-          : "Submit this subtopic."
+          ? t("miniGame.submitTitleLocked")
+          : t("miniGame.submitTitleReady")
   }
   className="flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-1.5 text-xs font-bold text-white shadow-md transition-all hover:bg-indigo-700 active:scale-95 disabled:cursor-not-allowed disabled:opacity-60"
 >
   <CheckCircle2 size={12} />
-  {lang === "en"
-    ? (isCurrentSubtopicCompleted ? "DONE AGAIN" : "DONE")
-    : (isCurrentSubtopicCompleted ? "ส่งอีกครั้ง" : "ส่งคำตอบ")}
+  {isCurrentSubtopicCompleted ? t("miniGame.submitAgain") : t("miniGame.submit")}
 </button>
                 </div>
               </div>
@@ -1645,7 +1639,7 @@ if (result?.is_module_completed) {
                 <>
                   <img
                     src={sceneBackgroundUrl}
-                    alt="Scene background"
+                    alt={t("miniGame.sceneAlt")}
                     className="absolute inset-0 h-full w-full object-cover"
                     onError={(event) => {
                       if (!event.currentTarget.dataset.fallback) {
@@ -1668,9 +1662,7 @@ if (result?.is_module_completed) {
                   }`}
                 >
                   {showTerminal ? <MessageSquareCode size={14} /> : <TerminalIcon size={14} />}
-                  {lang === "en"
-                    ? (showTerminal ? "Story Mode" : "View Terminal")
-                    : (showTerminal ? "โหมดเนื้อเรื่อง" : "ดูเทอร์มินัล")}
+                  {showTerminal ? t("miniGame.storyMode") : t("miniGame.viewTerminal")}
                 </button>
               </div>
 
@@ -1680,14 +1672,14 @@ if (result?.is_module_completed) {
                     <div className="flex items-center gap-2 border-b border-gray-800/50 bg-gray-900/30 px-4 py-1.5">
                       <TerminalIcon size={12} className="text-gray-500" />
                       <span className="text-label font-bold uppercase tracking-widest text-gray-500">
-                        Terminal
+                        {t("miniGame.terminal")}
                       </span>
                     </div>
                     
 
                     <div ref={terminalRef} className="flex-1 overflow-y-auto p-4 font-mono text-sm">
                       {terminalLines.length === 0 ? (
-                        <p className="text-gray-500">Run your code to see output here.</p>
+                        <p className="text-gray-500">{t("miniGame.emptyTerminal")}</p>
                       ) : (
                         terminalLines.map((line, index) => (
                           <div
@@ -1720,7 +1712,7 @@ if (result?.is_module_completed) {
   <div className="flex-1 space-y-4">
     {!isProgramDialogue && (
       <div className="absolute -top-3 left-8 rounded-lg bg-pink-500 px-4 py-1 text-label font-black uppercase tracking-widest text-white shadow-md">
-        {currentDialogue?.speaker === "user" ? "You" : currentDialogue?.speaker === "system" ? "System" : "Lumi"}
+        {currentDialogue?.speaker === "user" ? t("miniGame.speakerYou") : currentDialogue?.speaker === "system" ? t("miniGame.speakerSystem") : "Lumi"}
       </div>
     )}
 
@@ -1758,7 +1750,7 @@ if (result?.is_module_completed) {
             onClick={() => handleDialogueChoice(choice)}
             className="rounded-xl border border-indigo-100 bg-indigo-50 px-6 py-2 text-left text-sm font-bold text-indigo-700 transition-all hover:bg-indigo-100 active:scale-[0.98]"
           >
-            {choice.choice_text}
+            {choiceText(choice, lang)}
           </button>
         ))}
       </div>
@@ -1768,20 +1760,18 @@ if (result?.is_module_completed) {
     <div className="flex gap-3">
       {programDialogue?.type === "grading-status" ? (
         <span className="self-center text-xs font-medium text-slate-500">
-          {lang === "en" ? "Checking output..." : "กำลังตรวจสอบผลลัพธ์"}
+          {t("miniGame.grading")}
         </span>
       ) : programDialogue?.type === "submission-result" ? (
         <span className="self-center text-xs font-medium text-slate-500">
-          {lang === "en" ? "Press Space to go to the next dialogue" : "กด Spacebar เพื่อไปบทสนทนาถัดไป"}
+          {t("miniGame.spaceNextDialogue")}
         </span>
       ) : !isProgramDialogue && currentDialogueChoices.length === 0 ? (
         <span className="self-center text-xs font-medium text-slate-500">
           {dialogueIndex < dialogues.length - 1
-            ? lang === "en"
-              ? isDialogueTyping ? "Press Space to show the full message" : "Press Space for the next dialogue"
-              : isDialogueTyping ? "กด Spacebar เพื่อแสดงข้อความทั้งหมด" : "กด Spacebar เพื่อไปบทสนทนาถัดไป"
+            ? isDialogueTyping ? t("miniGame.spaceShowFull") : t("miniGame.spaceNextDialogue")
             : isDoneSubmitted && submittedNextSubtopicIndex >= 0
-              ? lang === "en" ? "Press Space to go to the next stage" : "กด Spacebar เพื่อไปด่านถัดไป"
+              ? t("miniGame.spaceNextStage")
               : null}
         </span>
       ) : null}
@@ -1795,7 +1785,7 @@ if (result?.is_module_completed) {
       <img
         src={getNpcAvatarSrc(currentDialogue)}
         className="h-full w-full object-contain object-bottom"
-        alt="NPC Avatar"
+        alt={t("miniGame.npcAlt")}
       />
     </div>
   )}
@@ -1822,14 +1812,14 @@ if (result?.is_module_completed) {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-md">
           <div className="w-full max-w-sm scale-110 rounded-[40px] bg-white p-10 text-center shadow-2xl">
             <Trophy size={48} className="mx-auto mb-4 text-amber-500" />
-            <h2 className="text-3xl font-black italic text-slate-900">MISSION CLEAR!</h2>
+            <h2 className="text-3xl font-black italic text-slate-900">{t("miniGame.missionClear")}</h2>
             <div className="my-8 flex gap-4">
               <div className="flex-1 rounded-3xl border border-amber-100 bg-amber-50 p-5">
                 <p className="text-label font-bold uppercase text-amber-400">XP</p>
                 <p className="text-2xl font-black text-amber-600">+{rewardModal.xp}</p>
               </div>
               <div className="flex-1 rounded-3xl border border-emerald-100 bg-emerald-50 p-5">
-                <p className="text-label font-bold uppercase text-emerald-400">Coins</p>
+                <p className="text-label font-bold uppercase text-emerald-400">{t("miniGame.coins")}</p>
                 <p className="text-2xl font-black text-emerald-600">+{rewardModal.currency}</p>
               </div>
             </div>
@@ -1837,7 +1827,7 @@ if (result?.is_module_completed) {
               onClick={() => setRewardModal(null)}
               className="w-full rounded-2xl bg-indigo-600 py-4 font-bold text-white shadow-lg shadow-indigo-200"
             >
-              Continue
+              {t("miniGame.continue")}
             </button>
           </div>
         </div>

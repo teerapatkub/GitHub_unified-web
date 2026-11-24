@@ -1,11 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, CheckCircle2, Loader2, ShieldAlert, Sparkles } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { authMessage } from '../auth/session.js';
 import ProgressCelebration from '../components/learning/ProgressCelebration';
 import { requestJson } from '../config/api-client.js';
 import SkeletonLoading from '../components/ui/Skeleton.jsx';
+import { choiceText, choiceValue, questionText } from '../utils/contentText.js';
 
 
 export default function PromotionExamPage({ user, onUserRefresh, onNavigate }) {
+  const { t, i18n } = useTranslation();
   const [exam, setExam] = useState(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -30,7 +34,7 @@ export default function PromotionExamPage({ user, onUserRefresh, onNavigate }) {
         if (!data?.exam) throw new Error('Invalid promotion exam response');
         setExam(data.exam);
       } catch (err) {
-        setError(err.kind === 'unauthorized' ? 'กรุณาเข้าสู่ระบบอีกครั้ง' : err.detail || 'ไม่สามารถโหลดแบบทดสอบเลื่อนขั้นได้');
+        setError(err.kind === 'unauthorized' ? 'i18n:promotion.loginAgain' : err.detail || 'i18n:promotion.loadFailed');
       } finally {
         setLoading(false);
       }
@@ -41,9 +45,9 @@ export default function PromotionExamPage({ user, onUserRefresh, onNavigate }) {
 
   const stageLabel = useMemo(() => {
     const stage = exam?.stage || progression?.promotionStage;
-    if (stage === 'intermediate_to_advanced') return 'Intermediate → Advanced';
-    return 'Beginner → Intermediate';
-  }, [exam?.stage, progression?.promotionStage]);
+    if (stage === 'intermediate_to_advanced') return t('learning.stageIntermediate');
+    return t('learning.stageBeginner');
+  }, [exam?.stage, progression?.promotionStage, t]);
 
   const handleSubmit = async () => {
     if (!exam?.examId || !isReadyToSubmit) return;
@@ -67,8 +71,8 @@ export default function PromotionExamPage({ user, onUserRefresh, onNavigate }) {
         setCelebration({
           id: `promotion-pass-${Date.now()}`,
           type: 'levelup',
-          title: `Promotion Cleared · LV ${data?.user?.level || user?.level || 1}`,
-          subtitle: `คุณผ่านแบบทดสอบเลื่อนขั้นแล้ว และตอนนี้อยู่ในระดับ ${data?.user?.skill_tier || 'ขั้นถัดไป'}`,
+          title: { key: 'promotion.clearedTitle', params: { n: data?.user?.level || user?.level || 1 } },
+          subtitle: { key: 'promotion.clearedSubtitle', params: { tier: data?.user?.skill_tier || 'i18n:promotion.nextTier' } },
           previousLevel: Number(data?.celebration?.previousLevel || Math.max(1, (data?.user?.level || 1) - 1)),
           newLevel: Number(data?.celebration?.newLevel || data?.user?.level || 1),
           tierLabel: data?.celebration?.newTier
@@ -78,7 +82,7 @@ export default function PromotionExamPage({ user, onUserRefresh, onNavigate }) {
         });
       }
     } catch (err) {
-      setError(err.kind === 'unauthorized' ? 'กรุณาเข้าสู่ระบบอีกครั้ง' : err.detail || 'ส่งคำตอบไม่สำเร็จ');
+      setError(err.kind === 'unauthorized' ? 'i18n:promotion.loginAgain' : err.detail || 'i18n:promotion.submitFailed');
     } finally {
       setSubmitting(false);
     }
@@ -87,7 +91,7 @@ export default function PromotionExamPage({ user, onUserRefresh, onNavigate }) {
   if (loading) {
     return (
       <div className="min-h-[70vh] px-4 py-8">
-        <SkeletonLoading variant="quiz" label="กำลังเตรียมแบบทดสอบเลื่อนขั้น..." className="mx-auto max-w-6xl" />
+        <SkeletonLoading variant="quiz" label={t('promotion.preparing')} className="mx-auto max-w-6xl" />
       </div>
     );
   }
@@ -100,12 +104,12 @@ export default function PromotionExamPage({ user, onUserRefresh, onNavigate }) {
             <div>
               <div className="flex items-center gap-2 text-xs font-black uppercase tracking-[0.26em] text-violet-600">
                 <Sparkles size={14} />
-                Promotion Exam
+                {t('promotion.badge')}
               </div>
-              <h1 className="mt-2 text-3xl font-black tracking-tight text-slate-950">{exam?.title || 'Level Promotion Exam'}</h1>
+              <h1 className="mt-2 text-3xl font-black tracking-tight text-slate-950">{exam?.title || t('promotion.defaultTitle')}</h1>
               {exam ? (
                 <p className="mt-2 text-sm font-medium text-slate-500">
-                  ด่านเลื่อนขั้น {stageLabel} · ต้องผ่านอย่างน้อย {exam.passScore} / {exam.totalQuestions} ข้อ
+                  {t('promotion.stageLine', { stage: stageLabel, pass: exam.passScore, total: exam.totalQuestions })}
                 </p>
               ) : null}
             </div>
@@ -115,7 +119,7 @@ export default function PromotionExamPage({ user, onUserRefresh, onNavigate }) {
               className="inline-flex items-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-slate-700"
             >
               <ArrowLeft size={16} />
-              กลับหน้าเรียน
+              {t('promotion.backToLearn')}
             </button>
           </div>
         </div>
@@ -123,7 +127,7 @@ export default function PromotionExamPage({ user, onUserRefresh, onNavigate }) {
         <div className="grid gap-8 px-6 py-6 lg:grid-cols-[320px_minmax(0,1fr)] lg:px-8">
           <aside className="space-y-4">
             <div className="rounded-3xl border border-violet-100 bg-violet-50 p-5">
-              <p className="text-xs font-black uppercase tracking-[0.24em] text-violet-600">Exam Progress</p>
+              <p className="text-xs font-black uppercase tracking-[0.24em] text-violet-600">{t('promotion.progress')}</p>
               <p className="mt-3 text-3xl font-black tracking-tight text-slate-950">{answeredCount} / {questionCount}</p>
               <div className="mt-4 h-3 overflow-hidden rounded-full bg-violet-100">
                 <div
@@ -132,13 +136,13 @@ export default function PromotionExamPage({ user, onUserRefresh, onNavigate }) {
                 />
               </div>
               <p className="mt-3 text-sm font-medium leading-6 text-slate-600">
-                ตอบให้ครบก่อน จากนั้นระบบจะตรวจและตัดสินว่าคุณพร้อมเลื่อนขั้นหรือยัง
+                {t('promotion.progressHint')}
               </p>
             </div>
 
             {result ? (
               <div className={`rounded-3xl border p-5 ${result.passed ? 'border-emerald-200 bg-emerald-50' : 'border-rose-200 bg-rose-50'}`}>
-                <p className={`text-xs font-black uppercase tracking-[0.24em] ${result.passed ? 'text-emerald-700' : 'text-rose-700'}`}>Exam Result</p>
+                <p className={`text-xs font-black uppercase tracking-[0.24em] ${result.passed ? 'text-emerald-700' : 'text-rose-700'}`}>{t('promotion.result')}</p>
                 <p className="mt-3 text-2xl font-black tracking-tight text-slate-950">{result.score} / {result.totalQuestions}</p>
                 <p className="mt-2 text-sm font-medium text-slate-600">{result.message}</p>
               </div>
@@ -148,7 +152,7 @@ export default function PromotionExamPage({ user, onUserRefresh, onNavigate }) {
               <div className="rounded-3xl border border-rose-200 bg-rose-50 p-5 text-sm font-medium text-rose-700">
                 <div className="flex items-start gap-3">
                   <ShieldAlert size={18} className="mt-0.5 shrink-0" />
-                  <p>{error}</p>
+                  <p>{authMessage(t, error)}</p>
                 </div>
               </div>
             ) : null}
@@ -166,9 +170,12 @@ export default function PromotionExamPage({ user, onUserRefresh, onNavigate }) {
                       {index + 1}
                     </div>
                     <div className="flex-1">
-                      <h2 className="text-base font-bold leading-7 text-slate-900">{question.prompt}</h2>
+                      <h2 className="text-base font-bold leading-7 text-slate-900">{questionText(question, i18n.language)}</h2>
                       <div className="mt-4 grid gap-3">
-                        {(question.choices || []).map((choice) => {
+                        {(question.choices || []).map((item, choiceIndex) => {
+                          // Shown in the chosen language, submitted as the original
+                          // (Thai) text the server grades against.
+                          const choice = choiceValue(item);
                           const active = selected === choice;
                           return (
                             <button
@@ -181,7 +188,7 @@ export default function PromotionExamPage({ user, onUserRefresh, onNavigate }) {
                                   : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
                               }`}
                             >
-                              {choice}
+                              {choiceText(item, i18n.language, question.choices_en?.[choiceIndex])}
                             </button>
                           );
                         })}
@@ -194,7 +201,7 @@ export default function PromotionExamPage({ user, onUserRefresh, onNavigate }) {
 
             <div className="flex items-center justify-between gap-4 rounded-3xl border border-slate-200 bg-white p-5">
               <div className="text-sm font-medium text-slate-500">
-                ตอบครบแล้วจึงจะส่งตรวจได้ · ด่านนี้เป็นตัวตัดสินการเลื่อนจาก {stageLabel}
+                {t('promotion.footerNote', { stage: stageLabel })}
               </div>
               <button
                 type="button"
@@ -203,7 +210,7 @@ export default function PromotionExamPage({ user, onUserRefresh, onNavigate }) {
                 className="inline-flex items-center gap-2 rounded-2xl bg-[linear-gradient(135deg,#4f46e5,#9333ea)] px-5 py-3 text-sm font-black text-white shadow-[0_14px_30px_rgba(99,102,241,0.22)] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {submitting ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}
-                ส่งตรวจแบบทดสอบ
+                {t('promotion.submit')}
               </button>
             </div>
           </section>

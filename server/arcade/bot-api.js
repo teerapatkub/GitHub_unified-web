@@ -1,3 +1,4 @@
+const { msg } = require('../i18n/messages');
 const { randomInt, randomUUID } = require('node:crypto');
 const profiles = require('../../shared/arcadeBotProfiles.json');
 const { publicParticipants } = require('./room-api');
@@ -9,7 +10,7 @@ function installArcadeBots(app, db) {
     if (!/^\d+$/.test(req.params.id)) return next();
     try {
       const [[actor]] = await db.query('SELECT participant_kind FROM arcade_participants WHERE room_id = ? AND user_name = ?', [req.params.id, req.player.username]);
-      if (actor?.participant_kind === 'bot') return res.status(403).json({ error: 'Only human members can send player commands' });
+      if (actor?.participant_kind === 'bot') return res.status(403).json({ error: msg(req, 'arcade.humansOnly') });
       next();
     } catch (error) { next(error); }
   });
@@ -23,15 +24,15 @@ function installArcadeBots(app, db) {
         return res.status(status).json({ error });
       };
       const [[room]] = await connection.query('SELECT * FROM arcade_rooms WHERE room_id = ? FOR UPDATE', [req.params.id]);
-      if (!room) return await reject(404, 'ไม่พบห้อง');
+      if (!room) return await reject(404, msg(req, 'arcade.roomNotFound'));
       const [participants] = await connection.query('SELECT * FROM arcade_participants WHERE room_id = ?', [room.room_id]);
-      if (room.status !== 'WAITING' || room.phase !== 'LOBBY') return await reject(409, 'เพิ่มบอทได้ก่อนเริ่มการแข่งขันเท่านั้น');
+      if (room.status !== 'WAITING' || room.phase !== 'LOBBY') return await reject(409, msg(req, 'arcade.addBotBeforeStart'));
       const [[previousMatch]] = room.current_match_id
         ? await connection.query('SELECT ended_at FROM arcade_matches WHERE match_id = ?', [room.current_match_id])
         : [[null]];
       const active = rematchRoster(room, previousMatch, participants);
-      if (room.host_name !== req.player.username || !active.some(p => p.user_name === req.player.username && p.participant_kind === 'human')) return await reject(403, 'สิทธิ์เฉพาะหัวห้องเท่านั้น');
-      if (active.length >= room.max_players) return await reject(409, 'ห้องเต็มแล้ว');
+      if (room.host_name !== req.player.username || !active.some(p => p.user_name === req.player.username && p.participant_kind === 'human')) return await reject(403, msg(req, 'arcade.hostOnly'));
+      if (active.length >= room.max_players) return await reject(409, msg(req, 'arcade.roomFull'));
       // Prefer a persona nobody in the room has yet, so a full room shows
       // the different play styles instead of three copies of one.
       const used = new Set(active.map(p => p.bot_profile).filter(Boolean));
@@ -51,7 +52,7 @@ function installArcadeBots(app, db) {
     } catch (error) {
       if (connection) await connection.rollback();
       console.error('Arcade add bot failed:', error.message);
-      res.status(500).json({ error: 'เพิ่มบอทไม่สำเร็จ กรุณาลองอีกครั้ง' });
+      res.status(500).json({ error: msg(req, 'arcade.addBotFailed') });
     } finally {
       if (connection) connection.release();
     }

@@ -21,7 +21,7 @@ export default function Achievements({ user }) {
     const userId = Number(user?.user_id || 0);
 
     const load = useCallback(async () => {
-        if (!userId) { setError(t('achievements.signInToView', 'กรุณาเข้าสู่ระบบเพื่อดูความสำเร็จ')); setLoading(false); return; }
+        if (!userId) { setError(t('achievements.signInToView')); setLoading(false); return; }
         setLoading(true);
         setError('');
         try {
@@ -29,7 +29,7 @@ export default function Achievements({ user }) {
             if (!Array.isArray(data)) throw new Error('Invalid achievements response');
             setRows(data);
         } catch (err) {
-            setError(err.kind === 'unauthorized' ? t('achievements.signInAgain', 'กรุณาเข้าสู่ระบบอีกครั้ง') : t('achievements.loadFailed', 'โหลดความสำเร็จไม่สำเร็จ กรุณาลองใหม่'));
+            setError(err.kind === 'unauthorized' ? t('achievements.signInAgain') : t('achievements.loadFailed'));
         } finally {
             setLoading(false);
         }
@@ -53,13 +53,13 @@ export default function Achievements({ user }) {
                         <div className="w-10 h-10 python-gradient rounded-lg flex items-center justify-center">
                             <Trophy size={20} className="text-white" />
                         </div>
-                        <h1 className="text-4xl font-black text-pysim-on-surface tracking-tight">{t('achievements.title', 'ความสำเร็จ')}</h1>
+                        <h1 className="text-4xl font-black text-pysim-on-surface tracking-tight">{t('achievements.title')}</h1>
                     </div>
-                    <p className="text-pysim-on-surface-variant ml-[52px]">{t('achievements.subtitle', 'เส้นทางความสำเร็จของคุณ')}</p>
+                    <p className="text-pysim-on-surface-variant ml-[52px]">{t('achievements.subtitle')}</p>
                 </div>
 
                 {loading ? (
-                    <SkeletonLoading variant="dashboard" label={t('achievements.loading', 'กำลังโหลดความสำเร็จ...')} />
+                    <SkeletonLoading variant="dashboard" label={t('achievements.loading')} />
                 ) : error ? (
                     <div className="mx-auto max-w-md rounded-xl bg-white p-8 text-center whisper-shadow">
                         <p className="text-sm font-bold text-red-600">{error}</p>
@@ -69,15 +69,15 @@ export default function Achievements({ user }) {
                         <div className={`grid grid-cols-3 gap-4 mb-8 transition-all duration-700 delay-100 ${mounted ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`}>
                             <div className="bg-white rounded-xl whisper-shadow p-5 text-center">
                                 <p className="text-3xl font-black text-pysim-primary">{unlockedCount}</p>
-                                <p className="text-xs font-bold text-pysim-outline uppercase tracking-wider mt-1">{t('achievements.unlocked', 'ปลดล็อกแล้ว')}</p>
+                                <p className="text-xs font-bold text-pysim-outline uppercase tracking-wider mt-1">{t('achievements.unlocked')}</p>
                             </div>
                             <div className="bg-white rounded-xl whisper-shadow p-5 text-center">
                                 <p className="text-3xl font-black text-pysim-on-surface">{rows.length}</p>
-                                <p className="text-xs font-bold text-pysim-outline uppercase tracking-wider mt-1">{t('achievements.total', 'ทั้งหมด')}</p>
+                                <p className="text-xs font-bold text-pysim-outline uppercase tracking-wider mt-1">{t('achievements.total')}</p>
                             </div>
                             <div className="bg-white rounded-xl whisper-shadow p-5 text-center">
                                 <p className="text-3xl font-black text-pysim-secondary">{percent}%</p>
-                                <p className="text-xs font-bold text-pysim-outline uppercase tracking-wider mt-1">{t('achievements.progress', 'ความคืบหน้า')}</p>
+                                <p className="text-xs font-bold text-pysim-outline uppercase tracking-wider mt-1">{t('achievements.progress')}</p>
                             </div>
                         </div>
 
@@ -118,15 +118,15 @@ export default function Achievements({ user }) {
                                                     <span key={item.url} className="inline-flex items-center gap-1.5 rounded-full bg-violet-50 px-2 py-1 text-label font-bold text-violet-700">
                                                         <img src={assetUrl(item.url)} alt="" className={`h-5 w-5 ${item.type === 'PROFILE_PICTURE' ? 'rounded-full object-cover' : 'object-contain'}`} />
                                                         {item.type === 'PROFILE_PICTURE'
-                                                            ? t('achievements.specialPicture', 'รูปพิเศษ')
-                                                            : t('achievements.specialFrame', 'กรอบพิเศษ')}: {contentName(i18n.language, item)}
+                                                            ? t('achievements.specialPicture')
+                                                            : t('achievements.specialFrame')}: {contentName(i18n.language, item)}
                                                     </span>
                                                 ))}
                                             </div>
                                         </div>
 
                                         <span className={`text-sm font-bold flex-shrink-0 ${unlocked ? 'text-emerald-600' : 'text-pysim-outline'}`}>
-                                            {unlocked ? t('achievements.done', 'สำเร็จ') : t('achievements.locked', 'ยังไม่ปลดล็อก')}
+                                            {unlocked ? t('achievements.done') : t('achievements.locked')}
                                         </span>
                                     </div>
                                 );
@@ -137,7 +137,7 @@ export default function Achievements({ user }) {
 
                 <button onClick={() => navigate('/learn')}
                     className={`mt-10 text-pysim-outline hover:text-pysim-primary text-sm font-bold transition-colors uppercase tracking-widest ${mounted ? 'opacity-100' : 'opacity-0'}`}>
-                    ← {t('achievements.back', 'กลับหน้าหลัก')}
+                    ← {t('achievements.back')}
                 </button>
             </div>
         </div>

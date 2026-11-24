@@ -24,6 +24,7 @@ const { runPythonScript, runPythonCase, normalizeOutput } = require('./pythonRun
 // server/pythonErrorMessages.js - the audience for this whole project is
 // people who have never written code, and a raw traceback tells them nothing.
 const { explainPythonError } = require('./pythonErrorMessages.mjs');
+const { msg, MESSAGES } = require('./i18n/messages');
 
 const MARKER = '__PYSIM_JUDGE__';
 
@@ -91,18 +92,18 @@ const buildFunctionHarness = (code, functionName, cases, marker = MARKER) => {
     ].join('\n');
 };
 
-async function gradeFunctionProblem({ problem, code, timeoutMs }) {
+async function gradeFunctionProblem({ problem, code, timeoutMs, lang = 'th' }) {
     const cases = asCases(problem.test_cases);
     const functionName = targetFunctionName(problem.solution_code || problem.starter_code || '');
 
     if (!functionName) {
         return {
             passed: 0, total: cases.length, allPassed: false, results: [],
-            error: 'ไม่พบชื่อฟังก์ชันของโจทย์ข้อนี้ (โจทย์แบบเรียกฟังก์ชันต้องมี def ในเฉลย)',
+            error: msg(lang, 'grader.noFunctionName'),
         };
     }
     if (cases.length === 0) {
-        return { passed: 0, total: 0, allPassed: false, results: [], error: 'โจทย์ข้อนี้ยังไม่มี test case' };
+        return { passed: 0, total: 0, allPassed: false, results: [], error: msg(lang, 'grader.noTestCases') };
     }
 
     // One process for all the cases, not one per case: the whole point of the
@@ -122,7 +123,7 @@ async function gradeFunctionProblem({ problem, code, timeoutMs }) {
         return {
             passed: 0, total: cases.length, allPassed: false,
             results: cases.map((c) => ({ args: c.args, expected: c.expected, actual: '', passed: false, error: '' })),
-            error: run.error || 'โค้ดรันไม่จบ',
+            error: run.error || msg(lang, 'grader.didNotFinish'),
         };
     }
 
@@ -131,7 +132,7 @@ async function gradeFunctionProblem({ problem, code, timeoutMs }) {
 
     const results = cases.map((c, i) => {
         const error = parsed[i]?.error || '';
-        const explained = explainPythonError(error);
+        const explained = explainPythonError(error, lang);
         return {
             args: c.args,
             expected: c.expected,
@@ -196,10 +197,10 @@ const trimLauncherFrames = (text) => {
     return head + '  ' + raw.slice(own).trimStart();
 };
 
-async function gradeStdioProblem({ problem, code, timeoutMs, files = {} }) {
+async function gradeStdioProblem({ problem, code, timeoutMs, files = {}, lang = 'th' }) {
     const cases = asCases(problem.test_cases);
     if (cases.length === 0) {
-        return { passed: 0, total: 0, allPassed: false, results: [], error: 'โจทย์ข้อนี้ยังไม่มี test case' };
+        return { passed: 0, total: 0, allPassed: false, results: [], error: msg(lang, 'grader.noTestCases') };
     }
 
     const results = [];
@@ -233,7 +234,7 @@ async function gradeStdioProblem({ problem, code, timeoutMs, files = {} }) {
             if (!best) best = candidate;
         }
         const error = trimLauncherFrames(best.error || '');
-        const explained = explainPythonError(error);
+        const explained = explainPythonError(error, lang);
         results.push({
             input: c.input ?? '',
             expected: accepted.length > 1 ? accepted : accepted[0],
@@ -252,13 +253,14 @@ async function gradeStdioProblem({ problem, code, timeoutMs, files = {} }) {
     const verdict = { passed, total: results.length, allPassed: passed === results.length, results, error: '', runtimeMs: totalMs(results) };
     if (verdict.allPassed && casesCannotTellPrintingFromComputing(cases)
         && await printsAnswerWithoutComputing({ problem, code, input: cases[0].input ?? '', actual: results[0].actual, files, timeoutMs })) {
+        const hardcodedMessage = msg(lang, 'grader.hardcoded');
         return {
             ...verdict,
             passed: 0,
             allPassed: false,
             hardcoded: true,
-            results: results.map((r) => ({ ...r, passed: false, hint: HARDCODED_MESSAGE })),
-            error: HARDCODED_MESSAGE,
+            results: results.map((r) => ({ ...r, passed: false, hint: hardcodedMessage })),
+            error: hardcodedMessage,
         };
     }
     return verdict;
@@ -285,7 +287,9 @@ async function gradeStdioProblem({ problem, code, timeoutMs, files = {} }) {
 // whose reference solution is known can be checked; without one, nothing
 // changes.
 // ---------------------------------------------------------------------------
-const HARDCODED_MESSAGE = 'ผลลัพธ์ตรงกับคำตอบ แต่โค้ดไม่ได้คำนวณจากข้อมูลของโจทย์ (เหมือนพิมพ์คำตอบไว้ตรงๆ) ลองเขียนโค้ดที่ทำตามโจทย์ดูนะ';
+// Kept as an export for callers that compare against the Thai text; the grader
+// itself says it through msg(lang, 'grader.hardcoded').
+const HARDCODED_MESSAGE = MESSAGES['grader.hardcoded'].th;
 const HARDCODE_PROBE_SOURCE = require('fs').readFileSync(require('path').join(__dirname, 'hardcode-probe.py'), 'utf8');
 const MAX_HARDCODE_RUNS = 32;
 
@@ -415,15 +419,15 @@ async function printsAnswerWithoutComputing({ problem, code, input, actual, file
  * compiles. Without that, moving to a host without Flask would start rejecting
  * correct Flask answers - worse than the hole this closes.
  */
-async function screenUnverifiedSubmission({ problem, code, timeoutMs = 6000 }) {
+async function screenUnverifiedSubmission({ problem, code, timeoutMs = 6000, lang = 'th' }) {
     const submitted = String(code || '').trim();
     if (!submitted) {
-        return { accepted: false, reason: 'ยังไม่ได้เขียนโค้ด' };
+        return { accepted: false, reason: msg(lang, 'grader.noCode') };
     }
 
     const starter = String(problem?.starter_code || '').trim();
     if (starter && normalizeOutput(submitted) === normalizeOutput(starter)) {
-        return { accepted: false, reason: 'ยังไม่ได้แก้โค้ดตั้งต้นเลย ลองเขียนคำตอบของตัวเองดู' };
+        return { accepted: false, reason: msg(lang, 'grader.starterUnchanged') };
     }
 
     const run = await runPythonScript({ code: submitted, timeoutMs });
@@ -442,14 +446,14 @@ compile(base64.b64decode("${b64}").decode("utf-8"), "solution.py", "exec")
 `;
         const syntax = await runPythonScript({ code: compileOnly, timeoutMs });
         return syntax.exitCode === 0
-            ? { accepted: true, reason: 'รับคำตอบไว้โดยไม่ได้รัน เพราะเครื่องนี้ยังไม่มีไลบรารีที่โจทย์ใช้' }
-            : { accepted: false, reason: 'โค้ดมีข้อผิดพลาดทางไวยากรณ์' };
+            ? { accepted: true, reason: msg(lang, 'grader.acceptedWithoutRun') }
+            : { accepted: false, reason: msg(lang, 'grader.syntaxError') };
     }
 
     if (run.timedOut) {
-        return { accepted: false, reason: 'โค้ดรันไม่จบภายในเวลาที่กำหนด' };
+        return { accepted: false, reason: msg(lang, 'grader.timedOut') };
     }
-    return { accepted: false, reason: run.error || 'โค้ดรันแล้วเกิดข้อผิดพลาด' };
+    return { accepted: false, reason: run.error || msg(lang, 'grader.runError') };
 }
 
 /**
@@ -460,20 +464,20 @@ compile(base64.b64decode("${b64}").decode("utf-8"), "solution.py", "exec")
  * @param {string} code     what the learner wrote
  * @returns {{passed:number,total:number,allPassed:boolean,results:Array,error:string}}
  */
-async function gradeSubmission({ problem, code, timeoutMs = 6000, files = {} }) {
+async function gradeSubmission({ problem, code, timeoutMs = 6000, files = {}, lang = 'th' }) {
     if (!problem) {
-        return { passed: 0, total: 0, allPassed: false, results: [], error: 'ไม่พบโจทย์' };
+        return { passed: 0, total: 0, allPassed: false, results: [], error: msg(lang, 'grader.problemNotFound') };
     }
     // An empty submission is a failure, not an error - and checking here means
     // no Python process is started for it.
     if (!String(code || '').trim()) {
         const total = asCases(problem.test_cases).length;
-        return { passed: 0, total, allPassed: false, results: [], error: 'ยังไม่ได้เขียนโค้ด' };
+        return { passed: 0, total, allPassed: false, results: [], error: msg(lang, 'grader.noCode') };
     }
 
     return problem.test_kind === 'function'
-        ? gradeFunctionProblem({ problem, code, timeoutMs })
-        : gradeStdioProblem({ problem, code, timeoutMs, files });
+        ? gradeFunctionProblem({ problem, code, timeoutMs, lang })
+        : gradeStdioProblem({ problem, code, timeoutMs, files, lang });
 }
 
 module.exports = {

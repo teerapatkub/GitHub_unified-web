@@ -1,0 +1,10 @@
+{
+  "locations": [
+    { "location_key": "python_lab", "name": "Classroom", "description": "An ordinary classroom with nothing special in it." },
+    { "location_key": "classroom", "name": "Python Classroom", "description": "A warm classroom for story mini games" }
+  ],
+  "npcs": [
+    { "npc_key": "lumi", "name": "Lumi", "description": "AI tutor for story mini games" },
+    { "npc_key": "system", "name": "System", "description": "Manages the situations in the game" }
+  ]
+}

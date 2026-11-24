@@ -1,4 +1,4 @@
-// One place the browser turns a raw Python error into a Thai sentence a beginner
+// One place the browser turns a raw Python error into a sentence (Thai or English) a beginner
 // can act on - the SAME sentence the server grader shows, because both import
 // the one translator (server/pythonErrorMessages.mjs, reached here through the
 // `@shared` Vite alias). Before this, every client-side Pyodide surface printed
@@ -15,9 +15,11 @@
 import { explainPythonError } from '@shared/pythonErrorMessages.mjs';
 import { sanitizePyErrorText } from './sanitizePyErrorText.js';
 
-export function friendlyPyError(raw) {
+// `lang` is what callers have to hand: i18n.resolvedLanguage ('en', 'en-US',
+// 'th') or undefined. The shared module maps anything non-English to Thai.
+export function friendlyPyError(raw, lang = 'th') {
   const cleaned = sanitizePyErrorText(raw);
-  return explainPythonError(cleaned || String(raw ?? ''));
+  return explainPythonError(cleaned || String(raw ?? ''), lang);
 }
 
 export default friendlyPyError;

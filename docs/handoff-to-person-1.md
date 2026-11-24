@@ -1154,3 +1154,91 @@ Arcade ย้ายครบแล้ว (ticket 18) ตอนนี้สวม
 - **`MiNi_Game.jsx`:** ปุ่ม Back, Lumi Chat, RUN, DONE, View Terminal / Story Mode และหัว Hint เป็นไทยตอน UI ภาษาไทย
   - คำใบ้ภารกิจ 101 และทัวร์ใน `data/webTutorials.js` ที่เขียนว่า "กด RUN/DONE" เปลี่ยนเป็น "กด รันโค้ด/ส่งคำตอบ" ให้ตรงปุ่ม
 - **ยังไม่ได้ทำ:** หน้าแอดมินเพิ่มบทเรียนยังไม่มีช่องกรอกชื่ออังกฤษ บทที่เพิ่มใหม่จึงแสดงไทยในโหมด EN
+
+## 2026-11-24 — i18n รอบ 1: ข้อความหน้าจอผ่าน `t()` ทั้งหมด (Task 1–9, `git log a2c500a..HEAD`)
+เป้าหมาย: เลือกภาษาไหนเห็นภาษานั้นล้วน ข้อความเปลี่ยนทันทีโดยไม่ reload ไม่ได้แก้ logic และไม่ได้แตะ server
+เปลี่ยนเฉพาะข้อความที่แสดง ตรวจด้วย guard `client/src/i18n/hardcodedText.test.mjs` (รันใน `npm test`)
+ข้อความใหม่ต้องใส่ทั้ง `public/locales/th/translation.json` และ `en`
+
+- **Person 1 (บทเรียน แบบฝึกหัด Pyodide มินิเกม พื้นที่เขียนโค้ด AI task):**
+  - `pages/LearningPage.jsx`, `pages/LessonPage.jsx`, `pages/ExercisePage.jsx`, `pages/PromotionExamPage.jsx`
+  - `pages/MiNi_Game.jsx`
+  - `components/learning/AiTaskPage.jsx`, `components/learning/CodingWorkspace.jsx`
+  - `components/learning/ProgressCelebration.jsx`: `title`/`subtitle` รับ `{ key, params }` ได้ ผู้เรียก 3 ไฟล์
+    (`AiTaskPage`, `ExercisePage`, `PromotionExamPage`) ส่งคีย์แทนข้อความที่แปลไว้แล้ว เพื่อให้ popup ที่เปิดอยู่ตามภาษาที่สลับ
+  - `components/workbench/*` (`CodeWorkbench`, `LumiPanel`, `OutputPanel`, `WorkbenchFooter`, `WorkbenchMenu`)
+  - `hooks/usePyodide.js`, `utils/codeSlide.js`, `utils/lumiChat.js`
+- **Person 2 (Competitive):**
+  - `pages/CompetitiveArena.jsx`
+  - `components/CompetitiveGenerator.jsx`
+- **ข้อควรรู้ตอน merge:**
+  - ห้ามเขียนข้อความไทย/อังกฤษตรงๆ ใน JSX หรือ string ที่แสดงผล ให้ใช้ `t('...')` ถ้าจำเป็นต้องมี ให้ติด `// i18n-ignore: เหตุผล`
+  - state/error เก็บคีย์ขึ้นต้น `i18n:` แล้วแปลตอน render ด้วย `authMessage(t, msg)` (`auth/session.js`)
+  - ห้ามใส่ `lang` หรือ `t` ใน effect ที่รีเซ็ต state มิฉะนั้นสลับภาษาแล้วสถานะหาย
+  - หน้า `admin/*` ยังเป็นภาษาไทยตามเดิม ไม่อยู่ในขอบเขต
+
+## 2026-11-24 — i18n รอบ 2: ข้อความจาก server ตามภาษา (Task 10–14, `git log --stat 292d7e0..HEAD`)
+เป้าหมาย: เลือกภาษาไหนเห็นภาษานั้นล้วนจาก server ด้วย ไม่แตะคะแนน รางวัล หรือผลตัดสิน (ไม่มี header = ไทยเหมือนเดิม)
+
+**สัญญาที่เปลี่ยน (อ่านก่อน merge):**
+- **Header `X-PyArena-Lang`** (`th`/`en`) ส่งมากับทุกคำขอจาก `auth/session.js`; server อ่านด้วย `requestLang(req)` (`server/i18n/lang.js`)
+- **คีย์ข้อความ server** — `msg(req, 'area.key', vars)` ใน `server/i18n/messages.js`, ข้อความอยู่ `server/i18n/areas/*.js` (ราว 300 คีย์ ไทย+อังกฤษ)
+  ห้ามเขียนข้อความตรงใน route ใหม่ และ response 500 ที่ผู้เรียนเห็นเป็นข้อความกลาง ไม่ส่ง `err.message` ดิบอีกแล้ว
+- **โจทย์ฝึก AI (Hard Challenge / Debug Lab):** `learning_ai_tasks.lang`; ขออีกภาษาได้โจทย์ข้อเดียวกัน (เทส/รางวัลเท่าเดิม)
+  จ่ายรางวัลครั้งเดียวต่อโจทย์ และแก้ race ตอน submit
+- **Mailbox `_en`:** `user_mailbox.title_en`/`content_en` (`GET /api/mailbox/:userId` ส่งมาเอง); จดหมายระบบเก็บสองภาษา
+  จดหมายแอดมินเก็บแค่ที่เขียน; client เลือกด้วย `pickLocalized`. Arcade: `arcade_round_history.quality_feedback_en`
+  (migration `202611240001`, `202611240002`)
+
+**ไฟล์ของ Person 1 ที่แตะ:** `server/problemGrader.js`, `server/miniGameGrader.js`, `server/lessonContentRoutes.js`,
+`server/placementRoutes.js`, `server/promotionExamRoutes.js`, `server/tutorials.js`, `server/pythonErrorMessages.mjs`,
+`server/ai/lumi-rules.js`, `server/scripts/grader-test.js`, `server/scripts/error-messages-test.js`,
+`server/migrate-ai-task-lang.js`, `client/src/components/learning/AiTaskPage.jsx`, `client/src/utils/friendlyPyError.js`,
+`client/src/utils/lumiChat.js`, `client/src/utils/lumiPrompt.js`, `client/src/App.jsx`
+**ไฟล์ของ Person 2 ที่แตะ:** `server/competitiveAi.js`, `server/auth/index.js`, `client/src/pages/CompetitiveArena.jsx`
+(เลือกภาษาจดหมายด้วย `pickLocalized`) และใน `server/server.js` ส่วน Competitive/mailbox
+(`createCompetitiveMailbox`, `sendCompetitiveResultMail`, จดหมายอันดับตอนปิดโจทย์)
+- **ข้อควรรู้ CompetitiveArena:** จดหมายอันดับตอนปิดโจทย์เดิมเก็บอังกฤษใน `title`/`content` ตอนนี้เก็บไทยใน `title`/`content` และอังกฤษใน `_en`
+  โดยไทย **ห้ามมีวลี** `ผลการประลองโจทย์:` / `ขอแสดงความยินดี!` (ตัวจับคู่ใน `getLocalizedMail*` จะแทนด้วยเทมเพลต "100/100"); สร้างจาก `server/competitiveMail.js`
+- **หน้าแอดมินยังเป็นไทย แต่ route ที่ใช้ร่วมกัน (auth, 403) ตอบเป็นอังกฤษ** เมื่อภาษาหน้าจอของแอดมินเป็น EN เพราะ header ภาษาไปกับทุกคำขอ
+
+## 2026-11-24 — i18n รอบ 3: เนื้อหาบทเรียนสองภาษา (Task 15–17, `git log --stat 9bc4b46..HEAD`)
+เป้าหมาย: เลือก EN แล้วบทเรียน แบบทดสอบ แบบวัดระดับ แบบสำรวจ และมินิเกมเป็นอังกฤษล้วน โดยไม่แตะเฉลย คะแนน หรือรางวัล
+(ไทยเป็นค่าเริ่มต้นเหมือนเดิม; ไม่มีคำแปล = แสดงไทย ไม่ใช่ช่องว่าง)
+
+**สัญญาที่เปลี่ยน (อ่านก่อน merge):**
+- **คอลัมน์ `_en` (nullable)** ข้างคอลัมน์ไทย: `lessons.content_en`, `lesson_slides.slide_title_en/slide_content_en`,
+  `quiz_questions.question_text_en`, `question_choices.choice_text_en`, `advanced_validation.question_text_en`,
+  `advanced_validation_choices.choice_text_en`, `survey_questions.title_en/description_en`,
+  `survey_options.option_text_en/option_description_en`, `mini_game_dialogues.dialogue_text_en`,
+  `mini_game_choices.choice_text_en`, `mini_game_locations` / `mini_game_npcs` `name_en/description_en`
+  (รายการเต็มคือ `COLUMNS` ใน `server/migrate-content-en.js`) API เดิมส่งฟิลด์ `_en` เพิ่มข้างฟิลด์ไทย (ไทยชื่อเดิมทุกตัว)
+  `server/contentEnColumns.js` ข้ามคอลัมน์ที่ยังไม่มีบนฐานที่ยังไม่ migrate
+- **ตัวเลือกของแบบวัดระดับ (placement) เป็น object แล้ว:** `GET /api/advanced-validation` ส่ง `choices: [{ choice_text, choice_text_en }]`
+  ไม่ใช่ array ของสตริง; คำตอบที่ส่งกลับไปยังเป็น **ข้อความไทย** (`choice_text`) เหมือนเดิม
+- **ตอบเป็นไทยเสมอ:** แบบทดสอบท้ายบท แบบวัดระดับ และข้อสอบเลื่อนขั้นส่งคำตอบเป็นข้อความไทยแม้หน้าจอเป็น EN (grader เทียบสตริงไทย)
+  ข้อสอบเลื่อนขั้นส่ง `prompt_en` กับ `choices_en` ที่เรียงตรงกับ `choices` (ห้ามสลับลำดับ)
+- **สไลด์โค้ด:** `client/src/utils/codeSlide.js` แยกสไลด์เป็น intro/code/output ได้ทั้งฉบับ EN (ป้ายและคำอธิบายอังกฤษ) โค้ดไม่ถูกแปล
+  แปลเฉพาะคอมเมนต์ท้ายบรรทัด (R10)
+- **Migration `202611240003`** (`createContentEnMigration`) เติม `_en` จาก `server/content-en/*.json` ตอนบูต **เติมเฉพาะช่องที่ว่าง**
+  ไม่ทับสิ่งที่แอดมินเขียนหรือรอบก่อนเติมไว้ checksum ครอบเฉพาะตัว loader ไม่ครอบไฟล์ JSON
+  (แก้ JSON แล้วบูตไม่พัง แต่การแก้ไม่ถึงฐานที่ migrate ไปแล้ว)
+- **ประตูตรวจ:** `npm run test:content-en` (`scripts/content-en-check.js --all`) ล้มเมื่อมีแถว seed ไม่มีคำแปล, โค้ดในสไลด์ (ตัดคอมเมนต์แล้ว)
+  ไม่ตรงไทยทุกไบต์, โครงสร้างสไลด์ EN แยกได้ไม่เหมือนไทย, คำถาม `fill` ที่เฉลยเป็นไทยแต่ EN ไม่มีสตริงนั้น, ตัวไทยใน EN, key ตัวเลือกไม่ตรงไทย
+  `npm run dump:content-en` สร้างโครงไฟล์แปลจากฐาน
+
+**วิธีเพิ่มภาษาอังกฤษให้เนื้อหาใหม่ที่แอดมินสร้าง (บทเรียน/คำถาม/แบบสำรวจ/มินิเกม):**
+1. แอดมินเขียนไทยตามเดิม ฟอร์มแอดมินยังไม่มีช่อง EN (นอกขอบเขตรอบนี้) แถวที่ไม่มี `_en` จะแสดงไทยในโหมด EN
+2. เพิ่มคำแปลลงไฟล์ใน `server/content-en/` (รูปแบบอยู่ใน `server/content-en/README.md` แมตช์ด้วยชื่อบทไทยและลำดับ ไม่ใช่ id)
+3. **ลงทะเบียน migration ใหม่** (`versions.js`, `definitions.js`, `applicationMigrations` ใน `server.js` ตามแบบ `202611240003`) ที่เรียก `migrateContentEn(db)` ซ้ำ
+   ห้ามแก้ migration เดิมที่รันไปแล้ว ถ้าจะแก้คำแปลที่เติมไปแล้วให้ migration ใหม่ตั้งช่องนั้นเป็น `NULL` ก่อน
+4. รัน `npm run test:content-en` ก่อน commit
+
+**ไฟล์ของ Person 1 ที่แตะ:** `client/src/pages/LessonPage.jsx`, `client/src/pages/MiNi_Game.jsx`, `client/src/pages/PromotionExamPage.jsx`,
+`client/src/pages/FriendLogin.jsx` (แบบสำรวจตอนสมัคร), `client/src/utils/codeSlide.js`, `client/src/utils/contentText.js`,
+`server/lessonContentRoutes.js`, `server/placementRoutes.js`, `server/promotionExamRoutes.js`, `server/contentEnColumns.js`,
+`server/migrate-content-en.js`, `server/content-en/*`
+**ไฟล์ของ Person 2 ที่แตะ:** ไม่มีไฟล์ใน `admin/` หรือ Competitive แตะเฉพาะไฟล์ที่ใช้ร่วมกัน `server/server.js`
+(ลงทะเบียน migration และเส้นทาง lessons/survey/mini-game ที่ส่ง `_en`) กับ `server/migrations/{versions,definitions}.js`
+- **ข้อควรรู้ตอน merge:** migration ใหม่ของ branch อื่นต้องใช้ version มากกว่า `202611240003`
+  (ชุด arcane ที่ยังไม่ merge ใช้ `202611230001–0003` ซึ่งน้อยกว่า ลำดับยังถูกต้อง)

@@ -598,16 +598,16 @@ function arcaneScene({ preview = false } = {}) {
 // hand-uploaded file with a numeric name, so its Thai item name is what
 // identifies it.
 const SCENES = [
-  [['arcane', 'เวทมนต์'], arcaneScene],
+  [['arcane', 'เวทมนต์'], arcaneScene], // i18n-ignore: theme keyword matched against the Thai item name, not shown
   [['monster'], monsterScene],
   [['forest'], forestScene],
   [['winter'], winterScene],
   [['ocean'], oceanScene],
   [['lantern'], lanternScene],
-  [['space', 'อวกาศ'], spaceScene],
-  [['sakura', 'ซากุระ', '474510254'], sakuraScene],
-  [['pixel', 'พิกเซล'], pixelScene],
-  [['cyber', 'ไซเบอร์'], cyberScene],
+  [['space', 'อวกาศ'], spaceScene], // i18n-ignore: theme keyword matched against the Thai item name, not shown
+  [['sakura', 'ซากุระ', '474510254'], sakuraScene], // i18n-ignore: theme keyword matched against the Thai item name, not shown
+  [['pixel', 'พิกเซล'], pixelScene], // i18n-ignore: theme keyword matched against the Thai item name, not shown
+  [['cyber', 'ไซเบอร์'], cyberScene], // i18n-ignore: theme keyword matched against the Thai item name, not shown
 ];
 
 /** The scene factory for a theme, or null when the theme has none. */

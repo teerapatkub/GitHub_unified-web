@@ -1,37 +1,42 @@
 import { useState, useEffect } from "react";
+import { useTranslation } from "react-i18next";
 import { Eye, EyeOff, Check, X, AlertCircle, Code, Hexagon, Mail, KeyRound, ArrowLeft } from "lucide-react";
 import { Typewriter } from "../components/ui/typewriter-text";
 import SkeletonLoading from "../components/ui/Skeleton.jsx";
 import { API_BASE } from '../config/api.js';
 import { getSupabaseClient } from '../supabaseClient';
-import { authRequest, acceptEmailSession, completeOAuthSignIn, currentPlayer, initializeAuth, isOAuthReturn, isRecovery, signOut, startGoogleSignIn } from '../auth/session';
+import { authMessage, authRequest, acceptEmailSession, completeOAuthSignIn, currentPlayer, initializeAuth, isOAuthReturn, isRecovery, signOut, startGoogleSignIn } from '../auth/session';
 import { toast } from '../components/ui/toast.js';
 import { fetchWhenServerReady } from '../config/startupRetry.js';
+import { choiceText, questionText, surveyText } from '../utils/contentText.js';
 
 
 // ======================================================
 // Password Validation Rules (หลักสากล)
 // ======================================================
 const PASSWORD_RULES = [
-  { label: "อย่างน้อย 8 ตัวอักษร", test: (p) => p.length >= 8 },
-  { label: "มีตัวอักษรพิมพ์ใหญ่ (A-Z)", test: (p) => /[A-Z]/.test(p) },
-  { label: "มีตัวอักษรพิมพ์เล็ก (a-z)", test: (p) => /[a-z]/.test(p) },
-  { label: "มีตัวเลข (0-9)", test: (p) => /[0-9]/.test(p) },
-  { label: "มีอักขระพิเศษ (!@#$%^&*)", test: (p) => /[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/.test(p) },
+  { labelKey: "login.rule8", test: (p) => p.length >= 8 },
+  { labelKey: "login.ruleUpper", test: (p) => /[A-Z]/.test(p) },
+  { labelKey: "login.ruleLower", test: (p) => /[a-z]/.test(p) },
+  { labelKey: "login.ruleDigit", test: (p) => /[0-9]/.test(p) },
+  { labelKey: "login.ruleSpecial", test: (p) => /[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/.test(p) },
 ];
 
 const getPasswordStrength = (password) => {
   const passed = PASSWORD_RULES.filter((r) => r.test(password)).length;
-  if (passed <= 2) return { level: "weak", color: "bg-red-500", text: "อ่อนมาก", percent: 20 };
-  if (passed <= 3) return { level: "fair", color: "bg-orange-500", text: "พอใช้", percent: 50 };
-  if (passed <= 4) return { level: "good", color: "bg-yellow-500", text: "ดี", percent: 75 };
-  return { level: "strong", color: "bg-green-500", text: "แข็งแรงมาก", percent: 100 };
+  if (passed <= 2) return { level: "weak", color: "bg-red-500", textKey: "login.strengthWeak", percent: 20 };
+  if (passed <= 3) return { level: "fair", color: "bg-orange-500", textKey: "login.strengthFair", percent: 50 };
+  if (passed <= 4) return { level: "good", color: "bg-yellow-500", textKey: "login.strengthGood", percent: 75 };
+  return { level: "strong", color: "bg-green-500", textKey: "login.strengthStrong", percent: 100 };
 };
 
 // ======================================================
 // MAIN COMPONENT
 // ======================================================
 export default function LoginPage({ onLoginSuccess, sessionUser }) {
+  const { t, i18n } = useTranslation();
+  // error/success hold a key ("i18n:...") or server text; translate at render.
+  const tr = (message) => authMessage(t, message);
   const [step, setStep] = useState("login");
   const [surveySteps, setSurveySteps] = useState([]);
   const [surveyStep, setSurveyStep] = useState(0);
@@ -74,7 +79,7 @@ export default function LoginPage({ onLoginSuccess, sessionUser }) {
       fetch(`${API_BASE}/api/survey`)
         .then((res) => res.json())
         .then((data) => setSurveySteps(data.sort((a, b) => a.id - b.id)))
-        .catch(() => setError("โหลดข้อมูลล้มเหลว"));
+        .catch(() => setError("i18n:login.err.surveyLoad"));
     }
   }, [step]);
 
@@ -89,8 +94,8 @@ export default function LoginPage({ onLoginSuccess, sessionUser }) {
     const hash = new URLSearchParams(window.location.hash.slice(1));
     if (hash.has('error') || new URLSearchParams(window.location.search).has('error')) {
       setError(isOAuthReturn()
-        ? 'เข้าสู่ระบบด้วย Google ไม่สำเร็จหรือถูกยกเลิก กรุณาลองอีกครั้ง'
-        : 'ลิงก์ยืนยันหมดอายุหรือใช้ไปแล้ว กรุณาขออีเมลใหม่');
+        ? 'i18n:login.err.googleFailed'
+        : 'i18n:login.err.linkExpired');
       window.history.replaceState({}, '', '/login');
     }
     if (!isRecovery()) return;
@@ -102,8 +107,8 @@ export default function LoginPage({ onLoginSuccess, sessionUser }) {
       if (!active) return;
       setResetTokenValid(Boolean(data.session));
       setResetEmailHint(data.session?.user?.email || '');
-      if (!data.session) setError('ลิงก์เปลี่ยนรหัสผ่านไม่ถูกต้องหรือหมดอายุแล้ว กรุณาขอใหม่');
-    }).catch(() => { if (active) setError('เปิดลิงก์ไม่ได้ กรุณาขออีเมลใหม่'); })
+      if (!data.session) setError('i18n:login.err.resetLinkInvalid');
+    }).catch(() => { if (active) setError('i18n:login.err.linkOpen'); })
       .finally(() => { if (active) setTokenChecking(false); });
     return () => { active = false; };
   }, []);
@@ -120,11 +125,11 @@ export default function LoginPage({ onLoginSuccess, sessionUser }) {
     if (isRegister) {
       const allPassed = PASSWORD_RULES.every((r) => r.test(password));
       if (!allPassed) {
-        setError("รหัสผ่านไม่ผ่านเกณฑ์ความปลอดภัย กรุณาตรวจสอบอีกครั้ง");
+        setError("i18n:login.err.passwordWeak");
         return;
       }
       if (!email || !email.includes("@")) {
-        setError("กรุณากรอกอีเมลให้ถูกต้อง");
+        setError("i18n:login.err.emailInvalid");
         return;
       }
     }
@@ -143,13 +148,13 @@ export default function LoginPage({ onLoginSuccess, sessionUser }) {
       }
       await acceptEmailSession(data.session);
       const player = await currentPlayer();
-      if (!player) throw new Error('ตรวจสอบบัญชีไม่ได้ กรุณาลองใหม่');
+      if (!player) throw new Error('i18n:login.err.accountCheck');
       setLoggedInUser(player);
       if (player.level === 0) setStep('survey');
       else await onLoginSuccess(player);
     } catch (err) {
       if (err.code === 'EMAIL_DELIVERY') { setNeedsConfirmation(true); setConfirmationEmail(email || (username.includes('@') ? username : '')); }
-      setError(err.code === 'EMAIL_REQUIRED' ? "บัญชีนี้ยังไม่มีอีเมลที่ใช้งานได้ กรุณาติดต่อผู้ดูแล" : err.message || "เกิดข้อผิดพลาด");
+      setError(err.code === 'EMAIL_REQUIRED' ? "i18n:login.err.emailRequired" : err.message || "i18n:login.err.generic");
     } finally {
       setLoading(false);
     }
@@ -175,7 +180,7 @@ export default function LoginPage({ onLoginSuccess, sessionUser }) {
     setSuccess("");
 
     if (!resetEmail || !resetEmail.includes("@")) {
-      setError("กรุณากรอกอีเมลให้ถูกต้อง");
+      setError("i18n:login.err.emailInvalid");
       return;
     }
 
@@ -184,7 +189,7 @@ export default function LoginPage({ onLoginSuccess, sessionUser }) {
       const data = await authRequest('forgot-password', { email: resetEmail });
       setSuccess(data.message);
     } catch (err) {
-      setError(err.message || "ส่งอีเมลไม่สำเร็จ");
+      setError(err.message || "i18n:login.err.sendFailed");
     } finally {
       setLoading(false);
     }
@@ -197,26 +202,26 @@ export default function LoginPage({ onLoginSuccess, sessionUser }) {
 
     const allPassed = PASSWORD_RULES.every((r) => r.test(password));
     if (!allPassed) {
-      setError("รหัสผ่านใหม่ยังไม่ผ่านเกณฑ์ความปลอดภัย");
+      setError("i18n:login.err.newPasswordWeak");
       return;
     }
     if (password !== confirmPassword) {
-      setError("รหัสผ่านทั้งสองช่องไม่ตรงกัน");
+      setError("i18n:login.err.mismatch");
       return;
     }
 
     setLoading(true);
     try {
       const { error: resetError } = await getSupabaseClient().auth.updateUser({ password });
-      if (resetError) throw new Error('เปลี่ยนรหัสผ่านไม่ได้ ลิงก์อาจหมดอายุหรือรหัสผ่านไม่ผ่านเงื่อนไข');
+      if (resetError) throw new Error('i18n:login.err.resetLinkFailed');
       await signOut();
-      setSuccess('เปลี่ยนรหัสผ่านสำเร็จ สามารถเข้าสู่ระบบด้วยรหัสผ่านใหม่ได้');
+      setSuccess('i18n:login.resetOk');
       setResetTokenValid(false);
       setPassword("");
       setConfirmPassword("");
       window.history.replaceState({}, "", window.location.pathname);
     } catch (err) {
-      setError(err.message || "เปลี่ยนรหัสผ่านไม่สำเร็จ");
+      setError(err.message || "i18n:login.err.resetFailed");
     } finally {
       setLoading(false);
     }
@@ -256,7 +261,7 @@ export default function LoginPage({ onLoginSuccess, sessionUser }) {
         if (player.level === 0) setStep('survey');
         else await onLoginSuccess(player);
       })
-      .catch((err) => { if (active) setError(err.message || 'เข้าสู่ระบบด้วย Google ไม่สำเร็จ'); })
+      .catch((err) => { if (active) setError(err.message || 'i18n:login.err.googleSignIn'); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [onLoginSuccess]);
@@ -264,14 +269,14 @@ export default function LoginPage({ onLoginSuccess, sessionUser }) {
   const handleGoogleLogin = async () => {
     setError("");
     if (!googleEnabled) {
-      setError("ตอนนี้เข้าสู่ระบบด้วย Google ยังใช้ไม่ได้ กรุณาเข้าสู่ระบบด้วยอีเมลและรหัสผ่าน");
+      setError("i18n:login.err.googleOff");
       return;
     }
     setLoading(true);
     try {
       await startGoogleSignIn();
     } catch (err) {
-      setError(err.message || "ไม่สามารถเชื่อมต่อ Google ได้");
+      setError(err.message || "i18n:login.err.googleConnect");
       setLoading(false);
     }
   };
@@ -337,10 +342,10 @@ export default function LoginPage({ onLoginSuccess, sessionUser }) {
         setAssessmentQuestions(data);
         setStep("assessment");
       } else {
-        toast("ยังไม่มีแบบวัดระดับในระบบ กรุณาลองใหม่ภายหลัง");
+        toast(t("login.err.noAssessment"));
       }
     } catch {
-      setError("เชื่อมต่อ Server ไม่ได้");
+      setError("i18n:login.err.server");
     } finally {
       setLoading(false);
     }
@@ -355,7 +360,7 @@ export default function LoginPage({ onLoginSuccess, sessionUser }) {
       body: JSON.stringify(body),
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || "บันทึกระดับไม่สำเร็จ");
+    if (!res.ok) throw new Error(data.error || "i18n:login.err.saveLevel");
     return data;
   };
 
@@ -368,7 +373,7 @@ export default function LoginPage({ onLoginSuccess, sessionUser }) {
       const data = await postPlacement("beginner", {});
       onLoginSuccess({ ...loggedInUser, level: data.user?.level ?? level });
     } catch (err) {
-      toast(err.message || "บันทึกระดับไม่สำเร็จ ลองอีกครั้ง");
+      toast(tr(err.message) || t("login.err.saveLevelRetry"));
     }
   };
 
@@ -382,7 +387,7 @@ export default function LoginPage({ onLoginSuccess, sessionUser }) {
       if (data.passed) onLoginSuccess({ ...loggedInUser, level: data.user.level });
       else setAssessmentResult("failed");
     } catch (err) {
-      toast(err.message || "บันทึกระดับไม่สำเร็จ ลองอีกครั้ง");
+      toast(tr(err.message) || t("login.err.saveLevelRetry"));
     } finally {
       setLoading(false);
     }
@@ -408,19 +413,19 @@ export default function LoginPage({ onLoginSuccess, sessionUser }) {
             <div className="w-16 h-16 mx-auto bg-pysim-error-container rounded-full flex items-center justify-center">
               <X className="w-8 h-8 text-pysim-error" />
             </div>
-            <h2 className="text-2xl font-bold text-pysim-error">ไม่ผ่านการทดสอบ</h2>
-            <p className="text-pysim-on-surface-variant">ลองทำใหม่อีกครั้ง หรือเลือกระดับอื่น</p>
+            <h2 className="text-2xl font-bold text-pysim-error">{t("login.failedTitle")}</h2>
+            <p className="text-pysim-on-surface-variant">{t("login.failedHint")}</p>
             <button
               onClick={() => { setAssessmentResult(null); setAssessmentStep(0); setAssessmentAnswers({}); }}
               className={`w-full py-3 rounded-xl font-bold transition-all ${primaryGradientClass}`}
             >
-              ทำอีกครั้ง
+              {t("login.retry")}
             </button>
             <button
               onClick={() => { setAssessmentResult(null); setAssessmentStep(0); setAssessmentAnswers({}); goBackToExperience(); }}
               className="w-full py-3 bg-pysim-surface-low text-pysim-on-surface-variant rounded-xl font-bold hover:bg-pysim-surface-high transition-colors"
             >
-              ย้อนกลับเลือกระดับใหม่
+              {t("login.chooseLevel")}
             </button>
           </div>
         </div>
@@ -430,7 +435,7 @@ export default function LoginPage({ onLoginSuccess, sessionUser }) {
     if (!currentQ)
       return (
         <div className="min-h-screen bg-pysim-surface px-4 py-16">
-          <SkeletonLoading variant="quiz" label="กำลังโหลดคำถามประเมินระดับ..." className="mx-auto max-w-4xl" />
+          <SkeletonLoading variant="quiz" label={t("login.loadingQuiz")} className="mx-auto max-w-4xl" />
         </div>
       );
 
@@ -439,15 +444,20 @@ export default function LoginPage({ onLoginSuccess, sessionUser }) {
         <div className="w-full max-w-4xl bg-white rounded-3xl p-8 md:p-12 h-fit relative whisper-shadow">
           <div className="flex justify-between mb-8">
             <button onClick={goBackToExperience} className="text-pysim-outline hover:text-pysim-on-surface-variant transition-colors">
-              ✕ ออกจากการทดสอบ
+              {t("login.exitTest")}
             </button>
             <span className="text-pysim-primary font-bold">
-              ข้อที่ {assessmentStep + 1} / {assessmentQuestions.length}
+              {t("login.questionOf", { n: assessmentStep + 1, total: assessmentQuestions.length })}
             </span>
           </div>
-          <h2 className="text-2xl font-bold mb-8 text-pysim-on-surface">{currentQ.question_text}</h2>
+          <h2 className="text-2xl font-bold mb-8 text-pysim-on-surface">{questionText(currentQ, i18n.language)}</h2>
           <div className="grid gap-4">
-            {currentQ.choices?.map((c) => (
+            {currentQ.choices?.map((choice) => {
+              // Shown in the chosen language, submitted as the Thai text the
+              // server grades against. A choice is a plain string until the
+              // API sends `choice_text_en` beside it.
+              const c = typeof choice === "string" ? choice : choice.choice_text;
+              return (
               <button
                 key={c}
                 onClick={() => setAssessmentAnswers({ ...assessmentAnswers, [assessmentStep]: c })}
@@ -457,9 +467,10 @@ export default function LoginPage({ onLoginSuccess, sessionUser }) {
                     : "border-pysim-outline-variant hover:border-pysim-primary/50 text-pysim-on-surface-variant"
                 }`}
               >
-                {c}
+                {choiceText(choice, i18n.language)}
               </button>
-            ))}
+              );
+            })}
           </div>
           <div className="mt-10 flex justify-between items-center border-t pt-8">
             <button
@@ -469,7 +480,7 @@ export default function LoginPage({ onLoginSuccess, sessionUser }) {
                 assessmentStep === 0 ? "text-pysim-outline-variant cursor-not-allowed" : "text-pysim-on-surface-variant hover:bg-pysim-surface-low"
               }`}
             >
-              ย้อนกลับ
+              {t("login.back")}
             </button>
             <div>
               {assessmentStep < assessmentQuestions.length - 1 ? (
@@ -482,7 +493,7 @@ export default function LoginPage({ onLoginSuccess, sessionUser }) {
                       : primaryGradientClass
                   }`}
                 >
-                  ถัดไป
+                  {t("login.next")}
                 </button>
               ) : (
                 <button
@@ -494,7 +505,7 @@ export default function LoginPage({ onLoginSuccess, sessionUser }) {
                       : "bg-emerald-500 text-white hover:bg-emerald-600 shadow-lg"
                   }`}
                 >
-                  ส่งแบบทดสอบ
+                  {t("login.submitTest")}
                 </button>
               )}
             </div>
@@ -512,11 +523,11 @@ export default function LoginPage({ onLoginSuccess, sessionUser }) {
     return (
       <div className="min-h-screen bg-pysim-surface flex justify-center pt-20 p-4 text-pysim-on-surface font-sans">
         <div className="w-full max-w-6xl bg-white rounded-3xl p-12 whisper-shadow">
-          <h1 className="text-3xl font-bold text-center mb-10 text-pysim-on-surface">ออกแบบเส้นทางของคุณ</h1>
+          <h1 className="text-3xl font-bold text-center mb-10 text-pysim-on-surface">{t("login.surveyTitle")}</h1>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-10">
             <div>
               <p className="text-sm font-bold text-pysim-outline mb-2">
-                คำถามที่ {surveyStep + 1} จาก {surveySteps.length}
+                {t("login.surveyQuestion", { n: surveyStep + 1, total: surveySteps.length })}
               </p>
               <div className="h-1.5 w-full rounded-full bg-pysim-surface-low mb-6">
                 <div
@@ -524,7 +535,7 @@ export default function LoginPage({ onLoginSuccess, sessionUser }) {
                   style={{ width: `${((surveyStep + 1) / surveySteps.length) * 100}%` }}
                 />
               </div>
-              <h2 className="text-xl font-bold mb-6">{currentSurvey.title}</h2>
+              <h2 className="text-xl font-bold mb-6">{surveyText(currentSurvey, i18n.language, "title")}</h2>
               <div className="space-y-4">
                 {currentSurvey.options.map((opt) => (
                   <button
@@ -536,14 +547,14 @@ export default function LoginPage({ onLoginSuccess, sessionUser }) {
                         : "border-pysim-outline-variant"
                     }`}
                   >
-                    <div className="font-bold text-pysim-on-surface">{opt.label}</div>
-                    <div className="text-sm text-pysim-on-surface-variant">{opt.description}</div>
+                    <div className="font-bold text-pysim-on-surface">{surveyText(opt, i18n.language, "option_text")}</div>
+                    <div className="text-sm text-pysim-on-surface-variant">{surveyText(opt, i18n.language, "option_description")}</div>
                   </button>
                 ))}
               </div>
               {surveyStep > 0 && (
                 <button onClick={() => setSurveyStep(surveyStep - 1)} className="mt-8 text-pysim-outline hover:text-pysim-on-surface-variant">
-                  ← ย้อนกลับ
+                  {t("login.backArrow")}
                 </button>
               )}
             </div>
@@ -551,7 +562,7 @@ export default function LoginPage({ onLoginSuccess, sessionUser }) {
               {currentSurvey.img && (
                 <img src={`/${currentSurvey.img}`} className="w-48 mb-6" alt="" />
               )}
-              <p className="text-pysim-on-surface-variant text-center">{currentSurvey.text}</p>
+              <p className="text-pysim-on-surface-variant text-center">{surveyText(currentSurvey, i18n.language, "description")}</p>
             </div>
           </div>
         </div>
@@ -577,18 +588,18 @@ export default function LoginPage({ onLoginSuccess, sessionUser }) {
                 <Mail className="w-6 h-6 text-white transition-transform duration-500 group-hover:scale-110" />
               </div>
               <Typewriter
-                text="ลืมรหัสผ่าน"
+                text={t("login.forgotTitle")}
                 speed={50}
                 className="text-2xl font-bold text-pysim-on-surface"
               />
               <p className="text-pysim-on-surface-variant text-sm mt-2">
-                กรอกอีเมลของบัญชี แล้วเราจะส่งลิงก์สำหรับตั้งรหัสผ่านใหม่ให้
+                {t("login.forgotHint")}
               </p>
             </div>
 
             <form onSubmit={handleForgotPassword} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-pysim-primary mb-1.5 uppercase tracking-wider ml-1">อีเมล</label>
+                <label className="block text-xs font-semibold text-pysim-primary mb-1.5 uppercase tracking-wider ml-1">{t("login.email")}</label>
                 <input
                   type="email"
                   placeholder="your@email.com"
@@ -602,14 +613,14 @@ export default function LoginPage({ onLoginSuccess, sessionUser }) {
               {error && (
                 <div className="flex items-center gap-2 p-3 bg-pysim-error-container border border-pysim-error/20 rounded-xl text-pysim-error text-sm">
                   <AlertCircle className="w-4 h-4 flex-shrink-0" />
-                  {error}
+                  {tr(error)}
                 </div>
               )}
 
               {success && (
                 <div className="flex items-center gap-2 p-3 bg-green-50 border border-green-200 rounded-xl text-green-700 text-sm break-words">
                   <Check className="w-4 h-4 flex-shrink-0" />
-                  {success}
+                  {tr(success)}
                 </div>
               )}
 
@@ -618,7 +629,7 @@ export default function LoginPage({ onLoginSuccess, sessionUser }) {
                 disabled={loading}
                 className={`w-full py-4 mt-6 rounded-2xl font-bold hover:-translate-y-0.5 active:translate-y-0 transition-all duration-300 tracking-wide disabled:opacity-50 disabled:transform-none ${primaryGradientClass}`}
               >
-                {loading ? "กำลังส่งอีเมล..." : "ส่งลิงก์เปลี่ยนรหัสผ่าน"}
+                {loading ? t("login.sending") : t("login.sendLink")}
               </button>
             </form>
 
@@ -628,7 +639,7 @@ export default function LoginPage({ onLoginSuccess, sessionUser }) {
               className="w-full flex items-center justify-center gap-2 text-sm font-bold text-pysim-primary hover:text-pysim-primary-container transition-colors"
             >
               <ArrowLeft className="w-4 h-4" />
-              กลับไปเข้าสู่ระบบ
+              {t("login.backToLogin")}
             </button>
           </div>
         </div>
@@ -649,21 +660,21 @@ export default function LoginPage({ onLoginSuccess, sessionUser }) {
                 <KeyRound className="w-6 h-6 text-white transition-transform duration-500 group-hover:scale-110" />
               </div>
               <Typewriter
-                text="ตั้งรหัสผ่านใหม่"
+                text={t("login.resetTitle")}
                 speed={50}
                 className="text-2xl font-bold text-pysim-on-surface"
               />
               <p className="text-pysim-on-surface-variant text-sm mt-2">
-                {resetEmailHint ? `บัญชี ${resetEmailHint}` : "ตั้งรหัสผ่านใหม่สำหรับบัญชีของคุณ"}
+                {resetEmailHint ? t("login.resetAccount", { email: resetEmailHint }) : t("login.resetFor")}
               </p>
             </div>
 
             {tokenChecking ? (
-              <SkeletonLoading variant="form" label="กำลังตรวจสอบลิงก์เปลี่ยนรหัสผ่าน..." className="py-4" />
+              <SkeletonLoading variant="form" label={t("login.checkingLink")} className="py-4" />
             ) : resetTokenValid ? (
               <form onSubmit={handleResetPassword} className="space-y-4">
                 <div>
-                  <label className="block text-xs font-semibold text-pysim-primary mb-1.5 uppercase tracking-wider ml-1">รหัสผ่านใหม่</label>
+                  <label className="block text-xs font-semibold text-pysim-primary mb-1.5 uppercase tracking-wider ml-1">{t("login.newPassword")}</label>
                   <div className="relative">
                     <input
                       type={showPassword ? "text" : "password"}
@@ -693,7 +704,7 @@ export default function LoginPage({ onLoginSuccess, sessionUser }) {
                           ></div>
                         </div>
                         <span className={`text-xs font-bold ${strength.color.replace('bg-', 'text-')}`}>
-                          {strength.text}
+                          {t(strength.textKey)}
                         </span>
                       </div>
 
@@ -709,7 +720,7 @@ export default function LoginPage({ onLoginSuccess, sessionUser }) {
                                   <X className="w-3.5 h-3.5 text-slate-300 flex-shrink-0" />
                                 )}
                                 <span className={passed ? "text-green-600" : "text-slate-400"}>
-                                  {rule.label}
+                                  {t(rule.labelKey)}
                                 </span>
                               </div>
                             );
@@ -721,7 +732,7 @@ export default function LoginPage({ onLoginSuccess, sessionUser }) {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-pysim-primary mb-1.5 uppercase tracking-wider ml-1">ยืนยันรหัสผ่านใหม่</label>
+                  <label className="block text-xs font-semibold text-pysim-primary mb-1.5 uppercase tracking-wider ml-1">{t("login.confirmNew")}</label>
                   <input
                     type={showPassword ? "text" : "password"}
                     placeholder="••••••••"
@@ -735,14 +746,14 @@ export default function LoginPage({ onLoginSuccess, sessionUser }) {
                 {error && (
                   <div className="flex items-center gap-2 p-3 bg-pysim-error-container border border-pysim-error/20 rounded-xl text-pysim-error text-sm">
                     <AlertCircle className="w-4 h-4 flex-shrink-0" />
-                    {error}
+                    {tr(error)}
                   </div>
                 )}
 
                 {success && (
                   <div className="flex items-center gap-2 p-3 bg-green-50 border border-green-200 rounded-xl text-green-700 text-sm">
                     <Check className="w-4 h-4 flex-shrink-0" />
-                    {success}
+                    {tr(success)}
                   </div>
                 )}
 
@@ -751,7 +762,7 @@ export default function LoginPage({ onLoginSuccess, sessionUser }) {
                   disabled={loading}
                   className={`w-full py-4 mt-6 rounded-2xl font-bold hover:-translate-y-0.5 active:translate-y-0 transition-all duration-300 tracking-wide disabled:opacity-50 disabled:transform-none ${primaryGradientClass}`}
                 >
-                  {loading ? "กำลังเปลี่ยนรหัสผ่าน..." : "บันทึกรหัสผ่านใหม่"}
+                  {loading ? t("login.changing") : t("login.saveNew")}
                 </button>
               </form>
             ) : (
@@ -759,14 +770,14 @@ export default function LoginPage({ onLoginSuccess, sessionUser }) {
                 {success && (
                   <div className="flex items-center gap-2 p-3 bg-green-50 border border-green-200 rounded-xl text-green-700 text-sm">
                     <Check className="w-4 h-4 flex-shrink-0" />
-                    {success}
+                    {tr(success)}
                   </div>
                 )}
 
                 {error && (
                   <div className="flex items-center gap-2 p-3 bg-pysim-error-container border border-pysim-error/20 rounded-xl text-pysim-error text-sm">
                     <AlertCircle className="w-4 h-4 flex-shrink-0" />
-                    {error}
+                    {tr(error)}
                   </div>
                 )}
 
@@ -781,7 +792,7 @@ export default function LoginPage({ onLoginSuccess, sessionUser }) {
                     }}
                     className={`w-full py-4 rounded-2xl font-bold transition-all duration-300 ${primaryGradientClass}`}
                   >
-                    ขอส่งลิงก์ใหม่
+                    {t("login.requestNew")}
                   </button>
                 )}
               </div>
@@ -793,7 +804,7 @@ export default function LoginPage({ onLoginSuccess, sessionUser }) {
               className="w-full flex items-center justify-center gap-2 text-sm font-bold text-pysim-primary hover:text-pysim-primary-container transition-colors"
             >
               <ArrowLeft className="w-4 h-4" />
-              กลับไปเข้าสู่ระบบ
+              {t("login.backToLogin")}
             </button>
           </div>
         </div>
@@ -822,13 +833,13 @@ export default function LoginPage({ onLoginSuccess, sessionUser }) {
             
             <Typewriter
               key={isRegister ? "register-heading" : "login-heading"}
-              text={isRegister ? "สร้างบัญชีใหม่" : "เข้าสู่ระบบ"}
+              text={isRegister ? t("login.createAccount") : t("login.signIn")}
               speed={50}
               className="text-2xl font-bold text-pysim-on-surface"
             />
             
             <p className="text-pysim-on-surface-variant text-sm mt-2">
-              {isRegister ? "เริ่มต้นเส้นทางนักพัฒนาของคุณ" : "ยินดีต้อนรับกลับมา!"}
+              {isRegister ? t("login.welcomeRegister") : t("login.welcomeBack")}
             </p>
           </div>
 
@@ -839,7 +850,7 @@ export default function LoginPage({ onLoginSuccess, sessionUser }) {
             disabled={!googleConfigLoaded || !googleEnabled || loading}
             title={
               googleConfigLoaded && !googleEnabled
-                ? "ระบบยังไม่ได้เปิดการเข้าสู่ระบบด้วย Google"
+                ? t("login.googleOffTitle")
                 : undefined
             }
             className="w-full flex items-center justify-center gap-3 py-3 px-4 bg-white border border-pysim-outline-variant rounded-2xl hover:bg-pysim-surface-low hover:border-pysim-outline hover:shadow-md transition-all font-medium text-pysim-on-surface disabled:opacity-50 disabled:cursor-wait active:scale-[0.98]"
@@ -851,29 +862,29 @@ export default function LoginPage({ onLoginSuccess, sessionUser }) {
               <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
             </svg>
             {!googleConfigLoaded
-              ? "กำลังโหลด..."
+              ? t("login.loading")
               : googleEnabled
-                ? "เข้าสู่ระบบด้วย Google"
-                : "ยังไม่เปิดให้เข้าสู่ระบบด้วย Google"}
+                ? t("login.googleBtn")
+                : t("login.googleBtnOff")}
           </button>
 
           {/* Divider */}
           <div className="flex items-center gap-4 relative">
             <div className="flex-1 h-[1px] bg-gradient-to-r from-transparent via-pysim-outline-variant to-transparent"></div>
-            <span className="text-xs font-semibold text-pysim-outline uppercase tracking-widest bg-white/50 px-2 rounded-full backdrop-blur-sm">หรือเข้าสู่ระบบด้วยอีเมล</span>
+            <span className="text-xs font-semibold text-pysim-outline uppercase tracking-widest bg-white/50 px-2 rounded-full backdrop-blur-sm">{t("login.orEmail")}</span>
             <div className="flex-1 h-[1px] bg-gradient-to-r from-transparent via-pysim-outline-variant to-transparent"></div>
           </div>
 
           {needsConfirmation && (
             <div className="mb-4 rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm">
-              <p>ตรวจอีเมลยืนยันก่อนเข้าสู่ระบบ หากไม่พบให้ตรวจสแปมหรือขอส่งใหม่</p>
-              <input type="email" aria-label="อีเมลสำหรับส่งยืนยันอีกครั้ง" placeholder="อีเมลสำหรับส่งยืนยันอีกครั้ง" value={confirmationEmail} onChange={event => setConfirmationEmail(event.target.value)} className="mt-3 w-full rounded-lg border p-2" />
+              <p>{t("login.confirmHint")}</p>
+              <input type="email" aria-label={t("login.resendEmailLabel")} placeholder={t("login.resendEmailLabel")} value={confirmationEmail} onChange={event => setConfirmationEmail(event.target.value)} className="mt-3 w-full rounded-lg border p-2" />
               <button type="button" disabled={loading || !confirmationEmail} className="mt-2 font-bold text-blue-700 disabled:opacity-50" onClick={async () => {
                 setLoading(true); setError('');
                 try { const result = await authRequest('resend', { email: confirmationEmail }); setSuccess(result.message); }
                 catch (err) { setError(err.message); }
                 finally { setLoading(false); }
-              }}>ส่งอีเมลยืนยันอีกครั้ง</button>
+              }}>{t("login.resendBtn")}</button>
             </div>
           )}
 
@@ -881,7 +892,7 @@ export default function LoginPage({ onLoginSuccess, sessionUser }) {
           <form onSubmit={handleSubmit} className="space-y-4">
             {isRegister && (
               <div>
-                <label className="block text-xs font-semibold text-pysim-primary mb-1.5 uppercase tracking-wider ml-1">อีเมล</label>
+                <label className="block text-xs font-semibold text-pysim-primary mb-1.5 uppercase tracking-wider ml-1">{t("login.email")}</label>
                 <input
                   type="email"
                   placeholder="your@email.com"
@@ -894,10 +905,10 @@ export default function LoginPage({ onLoginSuccess, sessionUser }) {
             )}
 
             <div>
-              <label className="block text-xs font-semibold text-pysim-primary mb-1.5 uppercase tracking-wider ml-1">{isRegister ? 'ชื่อผู้ใช้' : 'อีเมลหรือชื่อผู้ใช้'}</label>
+              <label className="block text-xs font-semibold text-pysim-primary mb-1.5 uppercase tracking-wider ml-1">{isRegister ? t('login.username') : t('login.emailOrUsername')}</label>
               <input
                 type="text"
-                placeholder={isRegister ? "Username" : "อีเมลหรือชื่อผู้ใช้"}
+                placeholder={isRegister ? t("login.username") : t("login.emailOrUsername")}
                 className="w-full p-3.5 bg-pysim-surface-low/50 border border-pysim-outline-variant/30 rounded-2xl outline-none focus:ring-2 focus:ring-pysim-primary/30 focus:border-pysim-primary text-pysim-on-surface transition-all placeholder:text-pysim-outline"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
@@ -906,7 +917,7 @@ export default function LoginPage({ onLoginSuccess, sessionUser }) {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-pysim-primary mb-1.5 uppercase tracking-wider ml-1">รหัสผ่าน</label>
+              <label className="block text-xs font-semibold text-pysim-primary mb-1.5 uppercase tracking-wider ml-1">{t("login.password")}</label>
               <div className="relative">
                 <input
                   type={showPassword ? "text" : "password"}
@@ -938,7 +949,7 @@ export default function LoginPage({ onLoginSuccess, sessionUser }) {
                     }}
                     className="text-xs font-bold text-pysim-primary hover:text-pysim-primary-container transition-colors"
                   >
-                    ลืมรหัสผ่าน?
+                    {t("login.forgotLink")}
                   </button>
                 </div>
               )}
@@ -954,7 +965,7 @@ export default function LoginPage({ onLoginSuccess, sessionUser }) {
                       ></div>
                     </div>
                     <span className={`text-xs font-bold ${strength.color.replace('bg-', 'text-')}`}>
-                      {strength.text}
+                      {t(strength.textKey)}
                     </span>
                   </div>
 
@@ -971,7 +982,7 @@ export default function LoginPage({ onLoginSuccess, sessionUser }) {
                               <X className="w-3.5 h-3.5 text-slate-300 flex-shrink-0" />
                             )}
                             <span className={passed ? "text-green-600" : "text-slate-400"}>
-                              {rule.label}
+                              {t(rule.labelKey)}
                             </span>
                           </div>
                         );
@@ -986,14 +997,14 @@ export default function LoginPage({ onLoginSuccess, sessionUser }) {
             {error && (
               <div className="flex items-center gap-2 p-3 bg-pysim-error-container border border-pysim-error/20 rounded-xl text-pysim-error text-sm">
                 <AlertCircle className="w-4 h-4 flex-shrink-0" />
-                {error}
+                {tr(error)}
               </div>
             )}
 
             {success && (
               <div className="flex items-center gap-2 p-3 bg-green-50 border border-green-200 rounded-xl text-green-700 text-sm">
                 <Check className="w-4 h-4 flex-shrink-0" />
-                {success}
+                {tr(success)}
               </div>
             )}
 
@@ -1006,19 +1017,19 @@ export default function LoginPage({ onLoginSuccess, sessionUser }) {
               {loading ? (
                 <span className="flex items-center justify-center gap-2">
                   <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
-                  กำลังดำเนินการ...
+                  {t("login.working")}
                 </span>
               ) : isRegister ? (
-                "เริ่มการเดินทาง"
+                t("login.startJourney")
               ) : (
-                "เข้าสู่ระบบ"
+                t("login.signIn")
               )}
             </button>
           </form>
 
           {/* Switch Login/Register */}
           <p className="text-center text-sm font-medium text-pysim-on-surface-variant pt-2">
-            {isRegister ? "มีบัญชีอยู่แล้ว? " : "ผู้ใช้ใหม่? "}
+            {isRegister ? t("login.haveAccount") : t("login.newUser")}
             <button
               type="button"
               onClick={() => {
@@ -1029,7 +1040,7 @@ export default function LoginPage({ onLoginSuccess, sessionUser }) {
               }}
               className="text-pysim-primary font-bold hover:text-pysim-primary-container transition-colors border-b border-transparent hover:border-pysim-primary pb-0.5"
             >
-              {isRegister ? "เข้าสู่ระบบที่นี่" : "สร้างบัญชีฟรี"}
+              {isRegister ? t("login.signInHere") : t("login.createFree")}
             </button>
           </p>
         </div>

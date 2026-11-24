@@ -2,6 +2,7 @@ const { SELF_ITEM_IDS, activeSelfEffects } = require('./self-effects');
 const { applyArcadeAttack } = require('./attacks');
 const config = require('../../shared/arcadeConfig.json');
 const { roundKindOf, isChoiceKind } = require('./round-kinds');
+const { rejection } = require('../i18n/messages');
 
 // Attacks on typing (Backspace Lock, Key Scrambler...) do nothing in a round
 // answered by tapping an option (ADR 0010), so they are refused there rather
@@ -15,18 +16,18 @@ function typingAttackWasted(room, itemId) {
 // inventory, effects and money together. This is the shared item rule boundary.
 async function useOwnedItem({ db, room, player, state, instanceId, targetName, now, phaseDeadlineMs }) {
   const index = state.inventory.findIndex(item => item.instance_id === instanceId);
-  if (index < 0) throw Object.assign(new Error('คุณไม่มีไอเทมชิ้นนี้'), { status: 409 });
+  if (index < 0) throw rejection(409, 'arcade.itemNotOwned');
   const item = state.inventory[index];
   if (typingAttackWasted(room, item.id)) {
-    throw Object.assign(new Error('ไอเทมนี้ใช้ได้เฉพาะรอบที่ต้องพิมพ์โค้ด รอบนี้ตอบด้วยการเลือก'), { status: 409 });
+    throw rejection(409, 'arcade.itemTypingOnly');
   }
   let result = null;
   if (SELF_ITEM_IDS.includes(item.id)) {
     // Callers pass the database clock; expiry checks compare against it.
     const effectNow = now;
-    if (targetName != null) throw Object.assign(new Error('ไอเทมนี้ใช้กับตนเองเท่านั้น'), { status: 409 });
+    if (targetName != null) throw rejection(409, 'arcade.itemSelfOnly');
     state.self_effects = activeSelfEffects(state.self_effects, room.phase, effectNow);
-    if (state.self_effects.some(effect => effect.type === item.id)) throw Object.assign(new Error('เอฟเฟกต์นี้กำลังทำงานอยู่'), { status: 409 });
+    if (state.self_effects.some(effect => effect.type === item.id)) throw rejection(409, 'arcade.effectActive');
     state.self_effects.push({ type: item.id, instance_id: item.instance_id, phase: room.phase,
       expiresAt: item.id === 'shield' ? effectNow + 99999999 : phaseDeadlineMs });
   } else {

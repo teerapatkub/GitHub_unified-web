@@ -1,0 +1,257 @@
+{
+  "lesson_title_th": "ไวยากรณ์พื้นฐาน และคำสั่งแสดงผล print()",
+  "slides": [
+    {
+      "order": 1,
+      "title": "Python Syntax Basics",
+      "content": "Syntax is the set of rules for writing code so that the computer can understand it.\n\nKey things to remember about Python:\n1. You do not need to put a ; (Semicolon) at the end of a line, like in C/Java\n2. Uppercase and lowercase letters are different (Case-sensitive)\n3. Use indentation to group code into blocks"
+    },
+    {
+      "order": 2,
+      "title": "Getting to Know the print() Output Command",
+      "content": "The `print()` function is the basic command for showing text, variables or the results of a calculation on the screen.\n\nCommand format:\nprint(what you want to show)"
+    },
+    {
+      "order": 3,
+      "title": "Showing Text (String Quotation)",
+      "content": "To show text, you must wrap it in quotation marks. You can use either Single Quote ('') or Double Quote (\"\").\n\n```python\nprint(\"Hello, World!\")\nprint('ยินดีต้อนรับสู่การเขียนโปรแกรม')\n```"
+    },
+    {
+      "order": 4,
+      "title": "Printing Several Values on One Line",
+      "content": "You can show several values at once by separating them with commas ( , ). Python adds a space between them automatically.\n\nExample code:\nprint(\"คะแนนของคุณคือ:\", 100, \"คะแนน\")\n\nOutput:\nคะแนนของคุณคือ: 100 คะแนน"
+    },
+    {
+      "order": 5,
+      "title": "Special Characters for Layout (Escape Characters)",
+      "content": "We use a Backslash ( \\ ) together with a letter to create special text layouts:\n\n- `\\n` : starts a new line (New Line)\n- `\\t` : adds a tab space (Tab)\n\n```python\nprint(\"บรรทัดที่ 1\\nบรรทัดที่ 2\")\nprint(\"ชื่อ:\\tสมชาย\")\n```"
+    },
+    {
+      "order": 6,
+      "title": "Changing the Separator with sep",
+      "content": "Normally `print()` separates the items with a space, but you can change it to another character with the `sep` parameter (Separator).\n\n```python\nprint(\"25\", \"12\", \"2026\", sep=\"/\")\nprint(\"python\", \"gmail.com\", sep=\"@\")\n```\n\nOutput:\n25/12/2026\npython@gmail.com"
+    },
+    {
+      "order": 7,
+      "title": "Staying on the Same Line with end",
+      "content": "Normally `print()` always starts a new line when it finishes, but you can use `end` to choose what it puts at the end, so it does not start a new line.\n\n```python\nprint(\"Loading...\", end=\"\")\nprint(\"Done!\")\n```\n\nOutput:\nLoading...Done!"
+    },
+    {
+      "order": 8,
+      "title": "Showing the Result of a Calculation",
+      "content": "You can put a number equation inside `print()` and Python will calculate it and show the result right away.\n\n```python\nprint(10 + 20)\nprint(\"5 x 4 =\", 5 * 4)\n```\n\nOutput:\n30\n5 x 4 = 20"
+    },
+    {
+      "order": 9,
+      "title": "Common Errors",
+      "content": "1. `NameError`: you forgot the quotation marks around text, for example print(Hello)\n2. `SyntaxError`: you forgot the closing parenthesis, or forgot the comma ( , ) between items\n3. `IndentationError`: you put spaces in front of a print() command for no reason"
+    },
+    {
+      "order": 10,
+      "title": "Summary: The print() Command",
+      "content": "1. `print()` shows data on the screen\n2. Text must be wrapped in ' ' or \" \"\n3. Use `,` to separate several items\n4. You can customize the output further with `sep` and `end`"
+    }
+  ],
+  "questions": [
+    {
+      "order": 1,
+      "quiz_type": "post",
+      "text": "What does the special character \\n do in the print() command?",
+      "choices": {
+        "ขึ้นบรรทัดใหม่ (New Line)": "Starts a new line (New Line)",
+        "เว้นระยะแท็บ (Tab)": "Adds a tab space (Tab)",
+        "ลบตัวอักษรด้านหน้า (Backspace)": "Deletes the character in front (Backspace)",
+        "แสดงเครื่องหมายอัญประกาศ": "Shows a quotation mark"
+      }
+    },
+    {
+      "order": 2,
+      "quiz_type": "post",
+      "text": "To change the separator between items in print() from a space to the / symbol, which parameter do you use?"
+    },
+    {
+      "order": 3,
+      "quiz_type": "post",
+      "text": "To stop print() from starting a new line when it finishes, which parameter do you use?"
+    },
+    {
+      "order": 4,
+      "quiz_type": "post",
+      "text": "What does the command print(\"A\", \"B\", sep=\"-\") show?"
+    },
+    {
+      "order": 5,
+      "quiz_type": "post",
+      "text": "What is the main cause of a SyntaxError when using the print() command?",
+      "choices": {
+        "ลืมใส่เครื่องหมายอัญประกาศครอบข้อความ เช่น print(Hello)": "You forgot the quotation marks around text, for example print(Hello)",
+        "ใส่ตัวเลขลงในคำสั่ง print(100)": "You put a number in the command, print(100)",
+        "ใช้เครื่องหมาย Double Quote แทน Single Quote": "You used Double Quote instead of Single Quote",
+        "ใส่เครื่องหมายจุลภาคคั่นระหว่างข้อมูล": "You put a comma between the items"
+      }
+    },
+    {
+      "order": 1,
+      "quiz_type": "pre",
+      "text": "Which Python function is used to show data on the screen?"
+    },
+    {
+      "order": 2,
+      "quiz_type": "pre",
+      "text": "To show the text Hello on the screen, which command do you write?"
+    },
+    {
+      "order": 3,
+      "quiz_type": "pre",
+      "text": "What result does the command print(10 + 20) show?"
+    },
+    {
+      "order": 4,
+      "quiz_type": "pre",
+      "text": "Which symbol separates several items in print() so they show on the same line?",
+      "choices": {
+        "เครื่องหมายจุลภาค ( , )": "Comma ( , )",
+        "เครื่องหมายอัฒภาค ( ; )": "Semicolon ( ; )",
+        "เครื่องหมายมหัพภาค ( . )": "Period ( . )",
+        "เครื่องหมายไปยาลใหญ่ ( ... )": "Ellipsis ( ... )"
+      }
+    },
+    {
+      "order": 5,
+      "quiz_type": "pre",
+      "text": "What is the output of the command print(\"Python\", \"3\")?"
+    }
+  ],
+  "dialogues": [
+    {
+      "story": true,
+      "exercise_order": "1",
+      "order": 0,
+      "branch_key": "default",
+      "phase": "pre_submit",
+      "text": "Lumi has opened the mission for the lesson Basic Syntax and Output with print()!"
+    },
+    {
+      "exercise_order": "1",
+      "order": 0,
+      "branch_key": "default",
+      "phase": "pre_submit",
+      "text": "Exercise 1: Mini 1: Explain code with comments. Read the Hint, then complete the code to pass."
+    },
+    {
+      "story": true,
+      "exercise_order": "1",
+      "order": 1,
+      "branch_key": "default",
+      "phase": "pre_submit",
+      "text": "Show the message \"เริ่มภารกิจ\" (it means \"Start the mission\")"
+    },
+    {
+      "exercise_order": "1",
+      "order": 1,
+      "branch_key": "default",
+      "phase": "pre_submit",
+      "text": "Add 1 comment line, then show the message \\\"อ่านโค้ดง่ายขึ้น\\\" (it means \"The code is easier to read\")"
+    },
+    {
+      "story": true,
+      "exercise_order": "1",
+      "order": 2,
+      "branch_key": "default",
+      "phase": "post_submit",
+      "text": "The first exercise is passed!"
+    },
+    {
+      "story": true,
+      "exercise_order": "2",
+      "order": 0,
+      "branch_key": "default",
+      "phase": "pre_submit",
+      "text": "Next, let's practice taking input from the user!"
+    },
+    {
+      "exercise_order": "2",
+      "order": 0,
+      "branch_key": "default",
+      "phase": "pre_submit",
+      "text": "Exercise 2: Mini 2: Turn off test code with a comment. Read the Hint, then complete the code to pass."
+    },
+    {
+      "story": true,
+      "exercise_order": "2",
+      "order": 1,
+      "branch_key": "default",
+      "phase": "pre_submit",
+      "text": "Read a message from the user, then print that message out"
+    },
+    {
+      "exercise_order": "2",
+      "order": 1,
+      "branch_key": "default",
+      "phase": "pre_submit",
+      "text": "Use # to comment out the line print(\\\"debug\\\"), so that the program shows only \\\"พร้อมส่งงาน\\\" (it means \"Ready to hand in\")"
+    },
+    {
+      "story": true,
+      "exercise_order": "2",
+      "order": 2,
+      "branch_key": "default",
+      "phase": "post_submit",
+      "text": "The second exercise is passed!"
+    },
+    {
+      "story": true,
+      "exercise_order": "3",
+      "order": 0,
+      "branch_key": "default",
+      "phase": "pre_submit",
+      "text": "This is the last stage of this lesson!"
+    },
+    {
+      "exercise_order": "3",
+      "order": 0,
+      "branch_key": "default",
+      "phase": "pre_submit",
+      "text": "Exercise 3: Mini 3: Notes on the steps before running. Read the Hint, then complete the code to pass."
+    },
+    {
+      "story": true,
+      "exercise_order": "3",
+      "order": 1,
+      "branch_key": "default",
+      "phase": "pre_submit",
+      "text": "Show the message \"ผ่านมินิเกมแล้ว\" (it means \"Passed the mini-game\")"
+    },
+    {
+      "exercise_order": "3",
+      "order": 1,
+      "branch_key": "default",
+      "phase": "pre_submit",
+      "text": "Write a short comment that describes the steps, then show the message \\\"โค้ดนี้มีคำอธิบาย\\\" (it means \"This code has an explanation\")"
+    },
+    {
+      "story": true,
+      "exercise_order": "3",
+      "order": 2,
+      "branch_key": "default",
+      "phase": "post_submit",
+      "text": "You have passed this lesson's mini-game!"
+    },
+    {
+      "story": true,
+      "exercise_order": "end",
+      "order": 0,
+      "branch_key": "end",
+      "phase": "pre_submit",
+      "text": "Excellent! You passed the mini-game for the lesson \"Basic Syntax and Output with print()\"."
+    },
+    {
+      "story": true,
+      "exercise_order": "end",
+      "order": 1,
+      "branch_key": "end",
+      "phase": "pre_submit",
+      "text": "Lumi will save your progress, and then we will move on to the next lesson!"
+    }
+  ]
+}

@@ -3,6 +3,7 @@ import { API_BASE } from '../config/api.js';
 import { getSupabaseClient } from '../supabaseClient.js';
 import { returnPath } from './return-path.js';
 import { fetchWhenServerReady } from '../config/startupRetry.js';
+import i18n from '../i18n.js';
 
 const originalFetch = window.fetch.bind(window);
 const apiOrigin = new URL(API_BASE || window.location.origin, window.location.origin).origin;
@@ -10,6 +11,16 @@ const SIGN_OUT_PENDING = 'pyarena_sign_out_pending';
 const SIGN_OUT_PROVIDERS = ['api', 'supabase'];
 const OAUTH_RETURN = 'pyarena_oauth_return';
 let session = null;
+
+// A message that starts with this is a translation key, not text. Errors are
+// thrown and stored before they are shown, so they carry a key and the screen
+// translates it at render; the text then follows a language switch.
+export const I18N_KEY_PREFIX = 'i18n:';
+export function authMessage(t, message) {
+  return typeof message === 'string' && message.startsWith(I18N_KEY_PREFIX)
+    ? t(message.slice(I18N_KEY_PREFIX.length))
+    : message;
+}
 let ready;
 let installed = false;
 let initialized = false;
@@ -19,6 +30,10 @@ const isApi = (value) => {
   const url = new URL(value, window.location.origin);
   return url.origin === apiOrigin && /^\/(api(?:\/|$)|rooms(?:\/|$)|shop(?:\/|$)|user\/|achievements\/|music\/)/.test(url.pathname);
 };
+
+// The server answers in the language the player chose. Read on every request,
+// not at install time, so a language switch applies without a reload.
+const requestLanguage = () => (String(i18n.resolvedLanguage || '').startsWith('en') ? 'en' : 'th');
 
 export function initializeAuth() {
   if (ready) return ready;
@@ -59,6 +74,7 @@ export function installAuthTransport() {
     const headers = new Headers(input instanceof Request ? input.headers : undefined);
     new Headers(init.headers).forEach((value, key) => headers.set(key, value));
     headers.set('X-PyArena-Request', '1');
+    headers.set('X-PyArena-Lang', requestLanguage());
     if (session?.access_token && !headers.has('Authorization')) headers.set('Authorization', `Bearer ${session.access_token}`);
     return originalFetch(input, { ...init, headers, credentials: 'include' });
   };
@@ -67,6 +83,7 @@ export function installAuthTransport() {
       await initializeAuth();
       config.withCredentials = true;
       config.headers.set('X-PyArena-Request', '1');
+      config.headers.set('X-PyArena-Lang', requestLanguage());
       if (session?.access_token) config.headers.set('Authorization', `Bearer ${session.access_token}`);
     }
     return config;
@@ -81,13 +98,13 @@ export async function authRequest(path, body) {
   try {
     data = await response.json();
   } catch {
-    throw new Error('เชื่อมต่อระบบบัญชีไม่ได้ กรุณาลองอีกครั้งหรือติดต่อผู้ดูแล');
+    throw new Error('i18n:auth.unreachable');
   }
   if (!data || typeof data !== 'object') {
-    throw new Error('ระบบบัญชีตอบกลับไม่ถูกต้อง กรุณาลองอีกครั้ง');
+    throw new Error('i18n:auth.badResponse');
   }
   if (!response.ok) {
-    const error = new Error(data.message || 'ดำเนินการไม่ได้ กรุณาลองอีกครั้ง');
+    const error = new Error(data.message || 'i18n:auth.failed');
     error.code = data.code;
     throw error;
   }
@@ -121,7 +138,7 @@ async function revokeSessions(providers) {
       // Independent of the API call: one failure must not leave the Supabase
       // session active on this device.
       const { error } = await getSupabaseClient().auth.signOut({ scope: 'local' });
-      if (error) throw new Error('ออกจากระบบไม่สำเร็จ กรุณาลองอีกครั้ง');
+      if (error) throw new Error('i18n:auth.signOutFailed');
     } catch (error) {
       signOutError ||= error;
       failedProviders.push('supabase');
@@ -141,12 +158,12 @@ export async function currentPlayer() {
   }
   const response = await fetchWhenServerReady(`${API_BASE}/api/auth/me`);
   if (response.status === 401) return null;
-  if (!response.ok) throw new Error('ตรวจสอบการเข้าสู่ระบบไม่ได้ กรุณาลองอีกครั้ง');
+  if (!response.ok) throw new Error('i18n:auth.checkFailed');
   return response.json();
 }
 export async function acceptEmailSession(next) {
   const { error } = await getSupabaseClient().auth.setSession({ access_token: next.access_token, refresh_token: next.refresh_token });
-  if (error) throw new Error('เริ่มการเข้าสู่ระบบไม่ได้ กรุณาลองใหม่');
+  if (error) throw new Error('i18n:auth.startFailed');
   session = next;
   localStorage.removeItem(SIGN_OUT_PENDING);
 }
@@ -176,7 +193,7 @@ export async function startGoogleSignIn() {
     provider: 'google',
     options: { redirectTo: `${window.location.origin}/login?auth=google` },
   });
-  if (error) throw new Error('เริ่มเข้าสู่ระบบด้วย Google ไม่ได้ กรุณาลองอีกครั้ง');
+  if (error) throw new Error('i18n:auth.googleStartFailed');
 }
 
 // Call before the router reads the address bar.
@@ -198,7 +215,7 @@ export function restoreOAuthReturn() {
 // the Supabase session out, so the device is not left half signed in.
 export async function completeOAuthSignIn() {
   await initializeAuth();
-  if (!session) throw new Error('เข้าสู่ระบบด้วย Google ไม่สำเร็จ กรุณาลองอีกครั้ง');
+  if (!session) throw new Error('i18n:auth.googleFailed');
   const response = await fetch(`${API_BASE}/api/auth/oauth/complete`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
   });
@@ -206,7 +223,7 @@ export async function completeOAuthSignIn() {
   if (!response.ok || !data || typeof data !== 'object') {
     try { await getSupabaseClient().auth.signOut({ scope: 'local' }); } catch { /* best effort */ }
     session = null;
-    throw new Error(data?.message || 'เข้าสู่ระบบด้วย Google ไม่สำเร็จ กรุณาลองอีกครั้ง');
+    throw new Error(data?.message || 'i18n:auth.googleFailed');
   }
   localStorage.removeItem(SIGN_OUT_PENDING);
   return data;

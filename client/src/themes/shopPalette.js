@@ -27,7 +27,7 @@ export const getShopThemePalette = (source) => {
     // branch below). Each accent is dark enough for white button text.
     // The legendary Arcane Realm set (2026-11-23): dusk lavender with a deep
     // violet accent (white text on it is 8:1) and gold reserved for the art.
-    if (themeText.includes('arcane') || themeText.includes('เวทมนต์')) {
+    if (themeText.includes('arcane') || themeText.includes('เวทมนต์')) { // i18n-ignore: theme keyword, not shown
         return {
             bg: '#f8f4ff',
             bgSoft: '#efe6ff',

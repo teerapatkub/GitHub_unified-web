@@ -73,6 +73,19 @@ test('an unknown filter value is ignored rather than passed to SQL', async t => 
   assert.equal(res.body.total_matches, 2);
 });
 
+test('history rows carry the raw findings and both advice languages for the client to choose from', async t => {
+  const { call, db } = await withMatches(t, 1);
+  await db.query(
+    `UPDATE arcade_round_history SET quality_feedback = 'ไทย', quality_feedback_en = 'English',
+       quality_rubric = ? WHERE user_name = 'alice' AND round_num = 1`,
+    [JSON.stringify({ time: 100, efficiency: 100, standard: 70, findings: [{ criterion: 'standard', line: 2, th: 'ไทย', en: 'English' }] })]);
+  const res = await page(call);
+  const round = res.body.matches[0].rounds.find(r => r.round_num === 1);
+  assert.equal(round.quality_feedback, 'ไทย');
+  assert.equal(round.quality_feedback_en, 'English');
+  assert.deepEqual(round.quality_rubric.findings[0], { criterion: 'standard', line: 2, th: 'ไทย', en: 'English' });
+});
+
 test('the old call without paging still answers the newest ten, and others stay private', async t => {
   const { call } = await withMatches(t, 12);
   const res = await page(call);

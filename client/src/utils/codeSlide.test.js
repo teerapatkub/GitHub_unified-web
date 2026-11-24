@@ -82,6 +82,77 @@ test('Thai text inside a string literal is still code', () => {
   assert.equal(splitCodeSlide(content).intro, '');
 });
 
+// English slides use the labels `Example code:` and `Output...:` (see codeSlide.js).
+test('English explanation, example label and expected output are split apart', () => {
+  const content = [
+    "Let's look at the first command most people write: it shows a message on the screen.",
+    '',
+    'Example code:',
+    'print("Hello, Python!")',
+    '',
+    'Output:',
+    'Hello, Python!',
+  ].join('\r\n');
+  assert.deepEqual(splitCodeSlide(content), {
+    intro: "Let's look at the first command most people write: it shows a message on the screen.",
+    code: 'print("Hello, Python!")',
+    output: 'Hello, Python!',
+  });
+});
+
+test('English output label may carry a few words before the colon', () => {
+  const content = 'Add two numbers.\nExample code:\nprint(1 + 2)\nOutput shown:\n3';
+  assert.deepEqual(splitCodeSlide(content), { intro: 'Add two numbers.', code: 'print(1 + 2)', output: '3' });
+});
+
+test('an English explanation line before unlabelled code is moved out of the code', () => {
+  const content = [
+    'Python has many built-in methods for working with strings:',
+    '',
+    'text = "  python  "',
+    'print(text.upper())       # convert to upper case',
+  ].join('\n');
+  assert.deepEqual(splitCodeSlide(content), {
+    intro: 'Python has many built-in methods for working with strings:',
+    code: 'text = "  python  "\nprint(text.upper())       # convert to upper case',
+    output: '',
+  });
+});
+
+test('an English label between two code parts becomes a comment', () => {
+  const content = ['Correct example:', 'my_score = 100', '', 'Wrong example (raises an Error):', '2total = 50  # invalid'].join('\n');
+  assert.deepEqual(splitCodeSlide(content), {
+    intro: 'Correct example:',
+    code: 'my_score = 100\n\n# Wrong example (raises an Error):\n2total = 50  # invalid',
+    output: '',
+  });
+});
+
+test('English prose detection does not swallow real Python lines', () => {
+  const content = ['for item in items:', '    print(item)', 'if x in y:', '    pass', 'True and False', 'Dog = "a b c"'].join('\n');
+  assert.equal(splitCodeSlide(content).intro, '');
+  assert.equal(splitCodeSlide(content).code, content);
+});
+
+test('capitalised calls stay code; parenthetical and colon lines stay prose', () => {
+  for (const line of ['Student("A", 20, "B")', 'Point(1, 2, 3)', 'Counter(a, b, c)', 'print("Hello, world")']) {
+    assert.deepEqual(splitCodeSlide(line), { intro: '', code: line, output: '' }, line);
+  }
+  const prose = splitCodeSlide('Wrong example (raises an Error):\nx = 1');
+  assert.equal(prose.intro, 'Wrong example (raises an Error):');
+  assert.equal(prose.code, 'x = 1');
+  assert.equal(splitCodeSlide('Result:\nx = 1').intro, 'Result:');
+});
+
+test('English fenced blocks split like Thai ones', () => {
+  const content = ['Use a conditional expression:', '```python', 'age = 20', 'print("Adult" if age >= 18 else "Minor")', '```', 'Output:', 'Adult'].join('\n');
+  assert.deepEqual(splitCodeSlide(content), {
+    intro: 'Use a conditional expression:',
+    code: 'age = 20\nprint("Adult" if age >= 18 else "Minor")',
+    output: 'Adult',
+  });
+});
+
 test('empty content gives empty parts', () => {
   assert.deepEqual(splitCodeSlide(null), { intro: '', code: '', output: '' });
 });

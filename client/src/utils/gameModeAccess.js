@@ -14,7 +14,7 @@ export const GAME_MODE_MIN_LEVEL = 10;
 // The rank a player reaches at that level. The request phrased the rule as
 // "ผู้เชี่ยวชาญ or level 10", and these are the same milestone - there is no
 // separate expert flag anywhere in the data, so the level IS the rank.
-export const GAME_MODE_RANK_TH = 'ผู้เชี่ยวชาญ';
+export const GAME_MODE_RANK_TH = 'ผู้เชี่ยวชาญ'; // i18n-ignore: one of two language tables chosen by the caller
 export const GAME_MODE_RANK_EN = 'Expert';
 
 export const levelOf = (user) => {
@@ -33,12 +33,11 @@ export const canEnterGameModes = (user) => {
 // How many more levels this player needs. 0 once they are in.
 export const levelsRemaining = (user) => Math.max(0, GAME_MODE_MIN_LEVEL - levelOf(user));
 
-export const gameModeLockMessage = (user, lang = 'th') => {
-  const remaining = levelsRemaining(user);
-  if (lang === 'en') {
-    return `Game modes unlock at ${GAME_MODE_RANK_EN} rank (level ${GAME_MODE_MIN_LEVEL}). `
-      + `You are level ${levelOf(user)} — ${remaining} to go. Keep going in the lessons.`;
-  }
-  return `โหมดเกมจะปลดล็อกเมื่อถึงระดับ${GAME_MODE_RANK_TH} (เลเวล ${GAME_MODE_MIN_LEVEL}) `
-    + `ตอนนี้คุณอยู่เลเวล ${levelOf(user)} เหลืออีก ${remaining} เลเวล เรียนบทเรียนต่อได้เลย`;
-};
+// `t` is the react-i18next translate function; the text lives in
+// gameLocked.lockMessage in both locale files.
+export const gameModeLockMessage = (user, t, lang = 'th') => t('gameLocked.lockMessage', {
+  rank: lang === 'en' ? GAME_MODE_RANK_EN : GAME_MODE_RANK_TH,
+  level: GAME_MODE_MIN_LEVEL,
+  current: levelOf(user),
+  remaining: levelsRemaining(user),
+});

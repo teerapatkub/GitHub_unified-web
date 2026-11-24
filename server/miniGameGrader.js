@@ -1,3 +1,4 @@
+const { msg } = require('./i18n/messages');
 const crypto = require('node:crypto');
 const { gradeSubmission } = require('./problemGrader');
 const { runPythonScript } = require('./pythonRunner');
@@ -73,7 +74,7 @@ print("${marker}" + json.dumps(result))
 // Accept both the legacy bare correctness array and the current JSONB object:
 // { correctness, code_checks, isinstance }. Array input represents consecutive
 // calls to input(); array expected represents consecutive print() lines.
-async function gradeMiniGameSubmission(code, payload, files = {}, { solutionCode = '' } = {}) {
+async function gradeMiniGameSubmission(code, payload, files = {}, { solutionCode = '', lang = 'th' } = {}) {
   const config = Array.isArray(payload) ? { correctness: payload } : (payload || {});
   const correctness = asList(config.correctness).map((testCase) => ({
     ...testCase,
@@ -86,7 +87,7 @@ async function gradeMiniGameSubmission(code, payload, files = {}, { solutionCode
   const checkVerdict = snippets.every((snippet) => String(code || '').includes(snippet));
 
   const correctnessResult = correctness.length
-    ? await gradeSubmission({ problem: { test_kind: 'stdio', test_cases: correctness, solution_code: solutionCode }, code, files })
+    ? await gradeSubmission({ problem: { test_kind: 'stdio', test_cases: correctness, solution_code: solutionCode }, code, files, lang })
     : { allPassed: true, passed: 0, total: 0, results: [] };
 
   let typesPassed = 0;
@@ -105,8 +106,8 @@ async function gradeMiniGameSubmission(code, payload, files = {}, { solutionCode
   const total = correctness.length + snippets.length + typeChecks.length;
   const failedCorrectness = correctnessResult.results?.find((item) => !item.passed);
   const hint = failedCorrectness?.hint
-    || (!checkVerdict ? 'ตรวจดูว่ามีคำสั่งหรือชื่อตัวแปรตามที่โจทย์กำหนดครบหรือไม่' : '')
-    || (typesPassed < typeChecks.length ? 'ตรวจชนิดข้อมูลของตัวแปรตามที่โจทย์กำหนด' : '');
+    || (!checkVerdict ? msg(lang, 'minigame.checkCommands') : '')
+    || (typesPassed < typeChecks.length ? msg(lang, 'minigame.checkTypes') : '');
 
   return {
     accepted: total > 0 && passed === total,

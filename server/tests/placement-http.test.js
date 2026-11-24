@@ -41,7 +41,7 @@ test('signup placement behind real Auth grades on the server and only moves a le
   assert.equal(loaded.status, 200);
   // Order is shuffled per load (Spec 0005 ticket 03), so compare as sets.
   const normalised = loaded.body
-    .map(q => ({ ...q, choices: [...q.choices].sort() }))
+    .map(q => ({ id: q.id, question_text: q.question_text, choices: q.choices.map(c => c.choice_text).sort() }))
     .sort((a, b) => a.id - b.id);
   assert.deepEqual(normalised, [
     { id: 1, question_text: 'len("abc")', choices: ['2', '3'] },

@@ -7,18 +7,40 @@
 // The slide used to hand the whole text to Pyodide, so 106 of the 125 code
 // slides stopped at a SyntaxError on the first Thai line.
 
-const THAI = /[฀-๿]/;
+const THAI = /[฀-๿]/; // i18n-ignore: matches Thai in lesson content, never displayed
 const FENCE = /```[a-zA-Z]*\n([\s\S]*?)```/g;
-const OUTPUT_LABEL = /^ผลลัพธ์[^:]{0,30}:\s*$/;
-const EXAMPLE_LABEL = /^ตัวอย่างโค้ด\s*:?\s*$/;
+
+// Thai and English slides share one format. Labels match in both languages and
+// the English ones are fixed, so translators must use them exactly:
+//   `Example code:`  (Thai `ตัวอย่างโค้ด:`)  introduces the runnable code
+//   `Output:` or `Output shown:` (Thai `ผลลัพธ์…:`)  introduces the printed output
+// A label stands alone on its line. Any other sentence is explanation, not code.
+const OUTPUT_LABEL = /^(?:ผลลัพธ์|Output)[^:]{0,30}:\s*$/i; // i18n-ignore: label found in the lesson content
+const EXAMPLE_LABEL = /^(?:ตัวอย่างโค้ด|Example code)\s*:?\s*$/i; // i18n-ignore: label found in the lesson content
+
+// English prose: starts with a capital (Python keywords and builtins are
+// lowercase), has no operator or bracket characters, and is either a sentence
+// of 3+ words or a short label ending in a colon. `True and False` is code.
+const ENGLISH_PROSE = /^[A-Z][A-Za-z0-9'’",.:;!?()\- ]*$/;
+const PYTHON_CONSTANT = /^(?:True|False|None)\b/;
+const isEnglishProse = (text) => {
+  if (!ENGLISH_PROSE.test(text) || PYTHON_CONSTANT.test(text)) return false;
+  // A call such as `Student("A", 20, "B")` or `Point(1, 2, 3)`: an identifier
+  // directly followed by `(`, or a quote that is not an apostrophe, is code.
+  // Prose writes a parenthetical with a space: `Wrong example (raises an Error):`.
+  if (/\w\(/.test(text) || /(?:^|[\s(,])["']/.test(text)) return false;
+  return text.split(/\s+/).length >= 3 || text.endsWith(':');
+};
 
 // Drops blank lines at both ends but keeps the first line's indentation.
 const trimBlankLines = (text) => text.replace(/^(?:[ \t]*\n)+/, '').replace(/(?:\n[ \t]*)+$/, '').replace(/^[ \t]+$/, '');
 
-// A line is prose when it has Thai outside string literals and comments.
+// A line is prose when it has Thai outside string literals and comments, or
+// reads as an English sentence. Neither depends on the slide's language.
 const isProse = (line) => {
   const trimmed = line.trim();
   if (!trimmed || trimmed.startsWith('#')) return false;
+  if (isEnglishProse(trimmed)) return true;
   const withoutStrings = trimmed
     .replace(/"(?:[^"\\]|\\.)*"/g, '""')
     .replace(/'(?:[^'\\]|\\.)*'/g, "''")

@@ -1,0 +1,169 @@
+{
+  "lesson_title_th": "การส่งผ่านอาร์กิวเมนต์ประเภทต่าง ๆ และ Anonymous/Lambda Function",
+  "slides": [
+    {
+      "order": 1,
+      "title": "Meet List and Tuple",
+      "content": "**List** and **Tuple** are both sequence types in Python. They keep many values together in one variable.\n\n**The key difference:**\n- **List `[...]`**: **Mutable** (you can change, add or remove items later)\n- **Tuple `(...)`**: **Immutable** (once created, you cannot change, add or remove items at all)\n\n*A tuple uses less memory and is faster than a list, so it suits data that does not change*"
+    },
+    {
+      "order": 2,
+      "title": "Creating and Reaching Data (Indexing)",
+      "content": "The items in a sequence are numbered from index **0**. Negative indexes also work, to pick items from the end.\n\n```python\nfruits_list = [\"apple\", \"banana\", \"cherry\"]\nfruits_tuple = (\"apple\", \"banana\", \"cherry\")\n\nprint(fruits_list[0])   # prints: apple\nprint(fruits_tuple[-1])  # prints: cherry (the last one)\n```"
+    },
+    {
+      "order": 3,
+      "title": "Picking a Range of Items (Slicing)",
+      "content": "You can take just the part you want with the syntax `[start:stop:step]`.\n- `start`: the first index (included)\n- `stop`: the last index (not included)\n- `step`: how far to move each time\n\n```python\nnumbers = [0, 10, 20, 30, 40, 50]\nprint(numbers[1:4])   # prints: [10, 20, 30]\nprint(numbers[::2])    # prints: [0, 20, 40] (skips by 2)\nprint(numbers[::-1])   # prints: [50, 40, 30, 20, 10, 0] (reversed)\n```"
+    },
+    {
+      "order": 4,
+      "title": "Adding Items to a List",
+      "content": "A list has these main methods for adding items:\n\n- **`append(item)`**: adds an item at the end of the list\n- **`insert(index, item)`**: puts an item at the given index\n- **`extend(iterable)`**: adds the items of another list or tuple to the end\n\n```python\nitems = [\"A\", \"B\"]\nitems.append(\"C\")       # [\"A\", \"B\", \"C\"]\nitems.insert(1, \"X\")    # [\"A\", \"X\", \"B\", \"C\"]\nitems.extend([\"Y\", \"Z\"]) # [\"A\", \"X\", \"B\", \"C\", \"Y\", \"Z\"]\n```"
+    },
+    {
+      "order": 5,
+      "title": "Removing Items from a List",
+      "content": "There are several ways to remove items from a list, depending on what you need:\n\n- **`remove(value)`**: removes the first item equal to the value\n- **`pop(index)`**: takes out the item at the index (without an index, it takes out the last one) and gives that item back\n- **`clear()`**: removes all the items from the list\n- **`del`**: deletes a variable, or an item by its position\n\n```python\ncolors = [\"red\", \"green\", \"blue\", \"green\"]\ncolors.remove(\"green\")  # remove the first green\nremoved = colors.pop()  # remove the last item and get it back\n```"
+    },
+    {
+      "order": 6,
+      "title": "Useful List Methods",
+      "content": "Managing and searching the data in a list:\n\n- **`sort()`**: sorts the list (smallest to largest, or alphabetical order)\n- **`reverse()`**: flips the order of the items, from front to back\n- **`count(value)`**: counts how many times the value appears in the list\n- **`index(value)`**: gives the first index where the value is found\n- **`len(list)`**: counts all the items"
+    },
+    {
+      "order": 7,
+      "title": "Special Features and Uses of a Tuple",
+      "content": "A tuple cannot be changed, but it is often used in these situations:\n\n1. **Unpacking**: spreading the values of a tuple into several variables\n2. **Return Multiple Values**: sending back more than one value from a function\n\n```python\n# Tuple Unpacking\npoint = (10, 20)\nx, y = point\nprint(f\"X: {x}, Y: {y}\")  # X: 10, Y: 20\n\n# A tuple with only 1 item must always end with a comma!\nsingle_tuple = (5,)  # its type is tuple (without the comma it would be an int)\n```"
+    },
+    {
+      "order": 8,
+      "title": "Building a List the Short Way (List Comprehension)",
+      "content": "A list comprehension builds a new list from an existing sequence in a single line. The format is: `[expression for item in iterable if condition]`\n\n```python\n# the normal way\nevens = []\nfor i in range(10):\n    if i % 2 == 0:\n        evens.append(i)\n\n# the list comprehension way (shorter)\nevens = [i for i in range(10) if i % 2 == 0]\n# result: [0, 2, 4, 6, 8]\n```"
+    },
+    {
+      "order": 9,
+      "title": "Converting Between List and Tuple",
+      "content": "You can easily turn a list into a tuple, or a tuple back into a list, with the constructors `list()` and `tuple()`.\n\n```python\n# use this when you need to change the data in a tuple\nmy_tuple = (1, 2, 3)\ntemp_list = list(my_tuple)  # convert to a list so you can change it\ntemp_list.append(4)\nmy_tuple = tuple(temp_list)  # convert back to a tuple\nprint(my_tuple)  # prints: (1, 2, 3, 4)\n```"
+    },
+    {
+      "order": 10,
+      "title": "Summary: List and Tuple",
+      "content": "1. **List `[...]`**: can be changed (mutable), good for data that changes often\n2. **Tuple `(...)`**: cannot be changed (immutable), good for fixed data, fast and safe\n3. You reach items with an **index** (starting at 0) and cut ranges with **slicing `[start:stop:step]`**\n4. Add items to a list with `append()`, `insert()`, `extend()` and remove them with `remove()`, `pop()`\n5. **List comprehension** builds a new list in a short and efficient way"
+    }
+  ],
+  "questions": [
+    {
+      "order": 1,
+      "quiz_type": "post",
+      "text": "Given the list nums = [10, 20, 30, 40, 50], what is the result of nums[1:4]?"
+    },
+    {
+      "order": 2,
+      "quiz_type": "post",
+      "text": "Which list method removes the last item and gives that item back?"
+    },
+    {
+      "order": 3,
+      "quiz_type": "post",
+      "text": "How do you reverse the order of a list, from back to front, using slicing?"
+    },
+    {
+      "order": 4,
+      "quiz_type": "post",
+      "text": "What is the result of this list comprehension: [x**2 for x in range(4)]?"
+    },
+    {
+      "order": 5,
+      "quiz_type": "post",
+      "text": "From this code: t = (1, 2) and then t[0] = 5, what happens?",
+      "choices": {
+        "เกิด TypeError เนื่องจาก Tuple ไม่ยอมให้แก้ไขค่า": "A TypeError happens, because a tuple does not allow its values to be changed",
+        "ค่าใน t จะเปลี่ยนเป็น (5, 2)": "The value of t becomes (5, 2)",
+        "ค่าใน t จะเปลี่ยนเป็น (5, 1, 2)": "The value of t becomes (5, 1, 2)",
+        "โปรแกรมทำงานผ่านโดยไม่เกิดอะไรขึ้น": "The program runs and nothing happens"
+      }
+    },
+    {
+      "order": 1,
+      "quiz_type": "pre",
+      "text": "What is the main difference between a list and a tuple in Python?",
+      "choices": {
+        "List สามารถแก้ไขข้อมูลได้ (Mutable) แต่ Tuple แก้ไขไม่ได้ (Immutable)": "A list can be changed (mutable), but a tuple cannot (immutable)",
+        "Tuple เก็บข้อมูลได้เฉพาะตัวเลข ส่วน List เก็บได้ทุกชนิด": "A tuple can keep only numbers, while a list can keep any type",
+        "List ใช้เวลาในการเข้าถึงข้อมูลเร็วกว่า Tuple เสมอ": "A list is always faster to reach data in than a tuple",
+        "ไม่มีข้อแตกต่างกัน สามารถใช้แทนกันได้ทุกกรณี": "There is no difference, and you can use either one in every case"
+      }
+    },
+    {
+      "order": 2,
+      "quiz_type": "pre",
+      "text": "Which kind of brackets do you use to create a list?"
+    },
+    {
+      "order": 3,
+      "quiz_type": "pre",
+      "text": "Which method do you use to add a new item to the end of a list?"
+    },
+    {
+      "order": 4,
+      "quiz_type": "pre",
+      "text": "What number does the index of the first item in a list or tuple start with?"
+    },
+    {
+      "order": 5,
+      "quiz_type": "pre",
+      "text": "When you create a tuple with only one item, which symbol must you always put after the item?",
+      "choices": {
+        "เครื่องหมายจุลภาค (,)": "A comma (,)",
+        "เครื่องหมายอัฒภาค (;)": "A semicolon (;)",
+        "เครื่องหมายมหพภาค (.)": "A period (.)",
+        "เครื่องหมายคัดแย้ม (:)": "A colon (:)"
+      }
+    }
+  ],
+  "dialogues": [
+    {
+      "exercise_order": "1",
+      "order": 0,
+      "branch_key": "default",
+      "phase": "pre_submit",
+      "text": "Exercise 1: Mini 1: Start the Try-Except exercise. Read the Hint, then complete the code to pass."
+    },
+    {
+      "exercise_order": "1",
+      "order": 1,
+      "branch_key": "default",
+      "phase": "pre_submit",
+      "text": "Write a Python program that shows the message \\\"พร้อมเรียน Try-Except\\\" (it means \"Ready to learn Try-Except\")"
+    },
+    {
+      "exercise_order": "2",
+      "order": 0,
+      "branch_key": "default",
+      "phase": "pre_submit",
+      "text": "Exercise 2: Mini 2: Review Try-Except. Read the Hint, then complete the code to pass."
+    },
+    {
+      "exercise_order": "2",
+      "order": 1,
+      "branch_key": "default",
+      "phase": "pre_submit",
+      "text": "Create a variable status that stores the word \\\"เข้าใจแล้ว\\\" (it means \"Understood\"), then show it"
+    },
+    {
+      "exercise_order": "3",
+      "order": 0,
+      "branch_key": "default",
+      "phase": "pre_submit",
+      "text": "Exercise 3: Mini 3: Finish Try-Except. Read the Hint, then complete the code to pass."
+    },
+    {
+      "exercise_order": "3",
+      "order": 1,
+      "branch_key": "default",
+      "phase": "pre_submit",
+      "text": "Show the message \\\"ผ่านมินิเกมแล้ว\\\" (it means \"Passed the mini-game\") to finish this lesson"
+    }
+  ]
+}

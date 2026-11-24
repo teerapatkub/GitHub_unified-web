@@ -44,8 +44,7 @@ async function rememberOnAccount(tourId, user) {
 }
 
 export default function TourHost({ tourId, user, autoStart, fallback = false }) {
-  const { i18n } = useTranslation();
-  const isThai = i18n.language.startsWith('th');
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const started = useRef(false);
   const level = user?.level;
@@ -53,8 +52,8 @@ export default function TourHost({ tourId, user, autoStart, fallback = false }) 
   const isGuest = user?.isGuest;
   // Rebuilt only when what the player sees changes, so the spotlight does not
   // re-measure on every render.
-  const steps = useMemo(() => resolveTour(tourId, { level, role, isGuest }, isThai),
-    [tourId, level, role, isGuest, isThai]);
+  const steps = useMemo(() => resolveTour(tourId, { level, role, isGuest }, t),
+    [tourId, level, role, isGuest, t]);
 
   const forced = typeof window !== 'undefined'
     && new URLSearchParams(window.location.search).get('tour') === tourId;
@@ -99,5 +98,5 @@ export default function TourHost({ tourId, user, autoStart, fallback = false }) 
     if (!user?.tutorials_seen?.includes(tourId)) rememberOnAccount(tourId, user);
   }, [tourId, user]);
 
-  return open ? <GuidedTour steps={steps} onClose={close} isThai={isThai} /> : null;
+  return open ? <GuidedTour steps={steps} onClose={close} /> : null;
 }

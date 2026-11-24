@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { API_BASE } from '../../../config/api.js';
 import { roundKindLabelKey } from '../roundKinds.js';
+import { pickLocalized } from '../../../utils/problemText.js';
 
 // Phase 8.3 — "review your code" panel on the RESULT screen. Shows what this
 // player submitted each round, with the same three-part breakdown the round
@@ -131,7 +132,7 @@ function QualityReview({ row, t }) {
       )}
 
       {row.history_id ? <Advice row={row} t={t} /> : row.quality_feedback && (
-        <AdviceBox label={t('feedbackLabel')} text={row.quality_feedback} />
+        <AdviceBox label={t('feedbackLabel')} text={pickLocalized(lang, row.quality_feedback_en, row.quality_feedback)} />
       )}
 
       {note && <p className="mt-3 inline-block rounded-lg bg-pysim-warning-container px-2.5 py-1 font-bold text-pysim-warning-strong">{t(note)}</p>}
@@ -155,32 +156,40 @@ function AdviceBox({ label, text }) {
 // written after the match (server: POST /api/arcade/history/:id/advice) and
 // kept, so each round costs the model at most one call. The model can take
 // 10-15 seconds; one request per round is shared by every panel that asks.
+// The advice is written once per language, so a request is shared per round
+// and language: switching language asks again (the server answers from what it
+// kept, or writes the other language once).
 const adviceRequests = new Map();
-const requestAdvice = (historyId) => {
-  if (!adviceRequests.has(historyId)) {
-    adviceRequests.set(historyId, fetch(`${API_BASE}/api/arcade/history/${historyId}/advice`, { method: 'POST' })
+const requestAdvice = (historyId, lang) => {
+  const key = `${historyId}:${lang}`;
+  if (!adviceRequests.has(key)) {
+    adviceRequests.set(key, fetch(`${API_BASE}/api/arcade/history/${historyId}/advice`, { method: 'POST' })
       .then((response) => (response.ok ? response.json() : null))
       .then((body) => {
-        if (!body) adviceRequests.delete(historyId); // e.g. the match is still on: ask again later
+        if (!body) adviceRequests.delete(key); // e.g. the match is still on: ask again later
         return { text: body?.advice || '', source: body?.source || 'metrics' };
       })
-      .catch(() => { adviceRequests.delete(historyId); return { text: '', source: 'metrics' }; }));
+      .catch(() => { adviceRequests.delete(key); return { text: '', source: 'metrics' }; }));
   }
-  return adviceRequests.get(historyId);
+  return adviceRequests.get(key);
 };
 
 // The server decides whether stored text came from the model; asking it is
 // quick once the advice exists, so the panel never guesses from the row.
 function Advice({ row, t }) {
-  const [advice, setAdvice] = useState(null);
+  const lang = t('findingLang') === 'en' ? 'en' : 'th';
+  // The answer is kept with the language it was asked in, so a language
+  // switch shows the loading line again instead of the other language's text.
+  const [state, setState] = useState({ lang, advice: null });
+  const advice = state.lang === lang ? state.advice : null;
 
   useEffect(() => {
     if (advice) return undefined;
     let cancelled = false;
     // Nothing to say, or not available yet: stop waiting rather than spin.
-    requestAdvice(row.history_id).then((next) => { if (!cancelled) setAdvice(next); });
+    requestAdvice(row.history_id, lang).then((next) => { if (!cancelled) setState({ lang, advice: next }); });
     return () => { cancelled = true; };
-  }, [advice, row.history_id]);
+  }, [advice, row.history_id, lang]);
 
   if (!advice) {
     return <p className="mt-3 motion-safe:animate-pulse text-label font-bold text-pysim-info">{t('adviceLoading')}</p>;

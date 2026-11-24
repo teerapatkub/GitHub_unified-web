@@ -292,7 +292,7 @@ export default function ProfilePage({ user: propUser }) {
                                         onClick={() => navigate('/profile/appearance')}
                                         className="inline-flex items-center gap-1.5 rounded-lg python-gradient px-4 py-2 text-xs font-black text-white shadow-sm hover:opacity-90"
                                     >
-                                        <Palette size={14} /> {p('customize', { defaultValue: 'แต่งโปรไฟล์' })}
+                                        <Palette size={14} /> {p('customize')}
                                     </button>
                                 </div>
                             )}
@@ -319,7 +319,7 @@ export default function ProfilePage({ user: propUser }) {
                                     </span>
                                     <span className="text-xs font-bold text-pysim-outline">
                                         {progression.max_level
-                                            ? p('maxLevel', { defaultValue: 'MAX' })
+                                            ? p('maxLevel')
                                             : `${progression.xp_into_level.toLocaleString()} / ${progression.xp_needed_this_level.toLocaleString()} XP`}
                                     </span>
                                 </div>
@@ -347,7 +347,7 @@ export default function ProfilePage({ user: propUser }) {
                         {isOwner && (
                             <button type="button" onClick={() => navigate('/profile/appearance')}
                                 className="inline-flex min-h-target items-center rounded-lg px-2 text-xs font-bold text-pysim-primary hover:bg-pysim-primary/10 hover:underline">
-                                {p('change', { defaultValue: 'เปลี่ยน' })}
+                                {p('change')}
                             </button>
                         )}
                     </div>

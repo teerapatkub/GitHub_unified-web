@@ -20,7 +20,7 @@ const POLL_MS = 60_000;
 export default function AchievementUnlockPopup({ user, pathname, onUserRefresh }) {
   const navigate = useNavigate();
   const { t, i18n } = useTranslation();
-  const a = (key, fallback, options) => t(`achievementPopup.${key}`, { defaultValue: fallback, ...options });
+  const a = (key, options) => t(`achievementPopup.${key}`, options);
   const [queue, setQueue] = useState([]);
   const busy = useRef(false);
   const signedIn = Boolean(user?.user_id) && !user?.isGuest && Number(user?.level) > 0;
@@ -93,12 +93,12 @@ export default function AchievementUnlockPopup({ user, pathname, onUserRefresh }
     <div className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="achievement-popup-title">
       <div className="relative w-full max-w-md overflow-hidden rounded-3xl bg-white text-center shadow-2xl">
         <div className="python-gradient px-6 pb-10 pt-8 text-white">
-          <button type="button" onClick={() => dismiss()} aria-label={a('close', 'ปิด')}
+          <button type="button" onClick={() => dismiss()} aria-label={a('close')}
             className="absolute right-3 top-3 rounded-full p-1.5 text-white/80 hover:bg-white/15 hover:text-white">
             <X size={18} />
           </button>
           <p className="text-xs font-black uppercase tracking-[0.2em] text-white/80">
-            {isLevel ? a('levelUp', 'ถึงเลเวล {{level}} แล้ว!', { level: current.threshold }) : a('unlocked', 'ปลดล็อกความสำเร็จ!')}
+            {isLevel ? a('levelUp', { level: current.threshold }) : a('unlocked')}
           </p>
           <div className="mx-auto mt-4 flex h-20 w-20 items-center justify-center rounded-full bg-white/20 text-5xl ring-4 ring-white/40">
             <span aria-hidden="true">{current.icon || '🏆'}</span>
@@ -112,7 +112,7 @@ export default function AchievementUnlockPopup({ user, pathname, onUserRefresh }
         <div className="-mt-6 space-y-3 px-6 pb-6">
           {coins > 0 && (
             <div className="mx-auto inline-flex items-center gap-2 rounded-2xl bg-amber-50 px-5 py-3 text-lg font-black text-amber-700 shadow ring-1 ring-amber-200">
-              <Coins size={20} /> +{coins.toLocaleString()} {a('coins', 'เหรียญ')}
+              <Coins size={20} /> +{coins.toLocaleString()} {a('coins')}
             </div>
           )}
           {items.length > 0 && (
@@ -122,24 +122,24 @@ export default function AchievementUnlockPopup({ user, pathname, onUserRefresh }
                   <img src={assetUrl(item.url)} alt="" className={`mx-auto h-24 w-24 ${item.type === 'PROFILE_PICTURE' ? 'rounded-full object-cover' : 'object-contain'}`} />
                   <p className="mt-2 text-sm font-black text-slate-800">{contentName(i18n.language, item)}</p>
                   <p className="text-label font-bold text-pysim-primary">
-                    {item.type === 'PROFILE_PICTURE' ? a('newPicture', 'รูปโปรไฟล์ใหม่') : a('newFrame', 'กรอบโปรไฟล์ใหม่')}
+                    {item.type === 'PROFILE_PICTURE' ? a('newPicture') : a('newFrame')}
                   </p>
                 </div>
               ))}
             </div>
           )}
-          {items.length > 0 && <p className="text-xs text-slate-500">{a('exclusive', 'ของพิเศษที่ซื้อในร้านไม่ได้')}</p>}
+          {items.length > 0 && <p className="text-xs text-slate-500">{a('exclusive')}</p>}
 
           <div className="flex flex-col gap-2 pt-1 sm:flex-row">
             {items.length > 0 && (
               <button type="button" onClick={() => dismiss(() => navigate('/profile/appearance'))}
                 className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl python-gradient px-4 py-3 text-sm font-black text-white hover:opacity-90">
-                <Palette size={16} /> {a('wearNow', 'ไปใส่เลย')}
+                <Palette size={16} /> {a('wearNow')}
               </button>
             )}
             <button type="button" onClick={() => dismiss()}
               className={`flex-1 rounded-xl px-4 py-3 text-sm font-black ${items.length > 0 ? 'border border-slate-300 text-slate-700 hover:bg-slate-50' : 'python-gradient text-white hover:opacity-90'}`}>
-              {queue.length > 1 ? a('next', 'ถัดไป ({{left}})', { left: queue.length - 1 }) : a('great', 'เยี่ยม!')}
+              {queue.length > 1 ? a('next', { left: queue.length - 1 }) : a('great')}
             </button>
           </div>
         </div>

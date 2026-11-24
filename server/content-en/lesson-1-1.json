@@ -1,0 +1,247 @@
+{
+  "lesson_title_th": "ทำความรู้จักและโครงสร้างการเขียนโปรแกรมภาษาไพธอน",
+  "slides": [
+    {
+      "order": 1,
+      "title": "Getting to Know Python",
+      "content": "Python is a high-level programming language, created by Guido van Rossum in 1991.\n\nIts strengths are that it is easy to read and easy to write, and its syntax is close to English. That makes it a great fit for anyone who is just starting to learn programming!"
+    },
+    {
+      "order": 2,
+      "title": "Why Learn Python?",
+      "content": "1. Easy to Learn: the syntax is simple and easy to understand\n2. Versatile: you can use it for many things, such as Web, Data Science, AI and Automation\n3. Large Community: there are many libraries (Libraries) and helpful tools to choose from\n4. Cross-Platform: it runs on every operating system (Windows, macOS, Linux)"
+    },
+    {
+      "order": 3,
+      "title": "The Basic Structure of a Python Program",
+      "content": "A Python file (.py) has 4 main parts:\n1. Comments (notes that explain the code)\n2. Imports (bringing in outside modules)\n3. Variables & Data (creating variables and storing data)\n4. Logic & Statements (commands that process data and show results)"
+    },
+    {
+      "order": 4,
+      "title": "Comments",
+      "content": "A Comment is a note that explains your code so it is easier to read. Python skips every line that is a Comment when it runs the program.\n\n- Use the # symbol for a single-line Comment\n- Use \"\"\" ... \"\"\" for a multi-line Comment (a Docstring)"
+    },
+    {
+      "order": 5,
+      "title": "Writing Comments",
+      "content": "# This is a single-line comment\nx = 10  # assign 10 to the variable x\n\n\"\"\"\nThis is a comment\nWritten over several lines\nUsed to explain long programs\n\"\"\""
+    },
+    {
+      "order": 6,
+      "title": "Indentation: The Most Important Rule!",
+      "content": "Python is different from other languages: it **uses indentation** to group code into code blocks instead of curly braces {}.\n\n- The standard is to use 4 spaces (Spaces), or press Tab\n- If the indentation is wrong, the program raises an IndentationError right away"
+    },
+    {
+      "order": 7,
+      "title": "Indentation Example in Python",
+      "content": "# The correct way to write it\nif True:\n    print(\"บล็อกนี้ทำงานเมื่อเงื่อนไขเป็นจริง\")  # indented by 4 spaces\n    print(\"บรรทัดนี้ก็อยู่ในบล็อกเดียวกัน\")\n\nprint(\"บรรทัดนี้อยู่นอกบล็อกแล้ว\")"
+    },
+    {
+      "order": 8,
+      "title": "Order of Execution",
+      "content": "A Python program reads and runs its commands **from top to bottom, and from left to right**, one line at a time.\n\nIf an error (Error) happens on a line, the program stops right there."
+    },
+    {
+      "order": 9,
+      "title": "Your First Program: Hello, World!",
+      "content": "Let's look at the first command people usually write: the one that shows a message on the screen!\n\nExample code:\nprint(\"Hello, Python!\")\n\nOutput shown:\nHello, Python!"
+    },
+    {
+      "order": 10,
+      "title": "Summary: The Structure of a Python Program",
+      "content": "1. You do not need a ; (Semicolon) at the end of a line\n2. Uppercase and lowercase letters are different (Case-sensitive)\n3. Indentation matters\n4. Use # to write a note that explains your code"
+    }
+  ],
+  "questions": [
+    {
+      "order": 1,
+      "quiz_type": "post",
+      "text": "Who created the Python language in 1991?"
+    },
+    {
+      "order": 2,
+      "quiz_type": "post",
+      "text": "What does Python use to mark the boundary of a code block (Code Block), instead of curly braces {}?",
+      "choices": {
+        "การย่อหน้า (Indentation)": "Indentation",
+        "ปีกกา { }": "Curly braces { }",
+        "วงเล็บสี่เหลี่ยม [ ]": "Square brackets [ ]",
+        "เครื่องหมายอัญประกาศ \" \"": "Quotation marks \" \""
+      }
+    },
+    {
+      "order": 3,
+      "quiz_type": "post",
+      "text": "Which of these is **not** a basic part of how a Python program is written?",
+      "choices": {
+        "การใส่ Semicolon (;) ปิดท้ายทุกบรรทัด": "Putting a Semicolon (;) at the end of every line",
+        "การนำเข้าโมดูลด้วยคำสั่ง import": "Importing a module with the import command",
+        "การใช้เครื่องหมาย # เพื่อทำ Comment": "Using the # symbol to write a Comment",
+        "การสร้างตัวแปรเพื่อเก็บข้อมูล": "Creating a variable to store data"
+      }
+    },
+    {
+      "order": 4,
+      "quiz_type": "post",
+      "text": "To write a multi-line Comment (Docstring), which symbol do you put around the text?"
+    },
+    {
+      "order": 5,
+      "quiz_type": "post",
+      "text": "In which direction does a Python program run its commands?",
+      "choices": {
+        "จากบนลงล่าง และจากซ้ายไปขวา": "From top to bottom, and from left to right",
+        "จากล่างขึ้นบน และจากขวาไปซ้าย": "From bottom to top, and from right to left",
+        "ประมวลผลคำสั่งพร้อมกันทุกบรรทัดแบบสุ่ม": "All lines at the same time, in random order",
+        "ประมวลผลจากบรรทัดสุดท้ายขึ้นมาบรรทัดแรก": "From the last line up to the first line"
+      }
+    },
+    {
+      "order": 1,
+      "quiz_type": "pre",
+      "text": "Which Python command is used to show text on the screen?"
+    },
+    {
+      "order": 2,
+      "quiz_type": "pre",
+      "text": "If you run the code print(\"Hello World\"), what text do you get?"
+    },
+    {
+      "order": 3,
+      "quiz_type": "pre",
+      "text": "Which statement about Python is correct?",
+      "choices": {
+        "อ่านและเข้าใจง่าย มีไวยากรณ์ใกล้เคียงภาษาอังกฤษ": "It is easy to read and understand, and its syntax is close to English",
+        "ต้องใส่ Semicolon (;) ปิดท้ายบรรทัดเสมอ": "It always needs a Semicolon (;) at the end of each line",
+        "สามารถรันได้บนระบบปฏิบัติการ Windows เท่านั้น": "It can run on Windows only",
+        "เป็นภาษาเครื่องระดับต่ำ (Low-level Language)": "It is a low-level machine language (Low-level Language)"
+      }
+    },
+    {
+      "order": 4,
+      "quiz_type": "pre",
+      "text": "What is the file extension of a Python program?"
+    },
+    {
+      "order": 5,
+      "quiz_type": "pre",
+      "text": "Which symbol is used to write a single-line Comment?"
+    }
+  ],
+  "dialogues": [
+    {
+      "exercise_order": "1A",
+      "order": 0,
+      "branch_key": "default",
+      "phase": "pre_submit",
+      "text": "Welcome to the Science Route, stage 1A!"
+    },
+    {
+      "exercise_order": "1A",
+      "order": 1,
+      "branch_key": "default",
+      "phase": "pre_submit",
+      "text": "Your mission in this stage is to practice the print command by printing the word 1A_2A or 1A_2B to move on."
+    },
+    {
+      "exercise_order": "1A_2A",
+      "order": 0,
+      "branch_key": "default",
+      "phase": "pre_submit",
+      "text": "Welcome to the summary stage 1A_2A! You did a great job!"
+    },
+    {
+      "exercise_order": "1A_2A",
+      "order": 1,
+      "branch_key": "default",
+      "phase": "pre_submit",
+      "text": "Type the command print(\"success\") to submit your work and claim your first reward!"
+    },
+    {
+      "exercise_order": "1A_2B",
+      "order": 0,
+      "branch_key": "default",
+      "phase": "pre_submit",
+      "text": "You have reached the summary stage 1A_2B. Very well done!"
+    },
+    {
+      "exercise_order": "1A_2B",
+      "order": 1,
+      "branch_key": "default",
+      "phase": "pre_submit",
+      "text": "Type print(\"success\") as your answer so we can do the final check, okay?"
+    },
+    {
+      "exercise_order": "1B",
+      "order": 0,
+      "branch_key": "default",
+      "phase": "pre_submit",
+      "text": "Welcome to the Magic Lab, stage 1B!"
+    },
+    {
+      "exercise_order": "1B",
+      "order": 1,
+      "branch_key": "default",
+      "phase": "pre_submit",
+      "text": "Your mission in this stage is to practice the print command by printing the word 1B_2A or 1B_2B to move on."
+    },
+    {
+      "exercise_order": "1B_2A",
+      "order": 0,
+      "branch_key": "default",
+      "phase": "pre_submit",
+      "text": "You finally made it to the magic tower, route 1B_2A!"
+    },
+    {
+      "exercise_order": "1B_2A",
+      "order": 1,
+      "branch_key": "default",
+      "phase": "pre_submit",
+      "text": "Gather your mana, then type print(\"success\") to unlock this stage's reward!"
+    },
+    {
+      "exercise_order": "1B_2B",
+      "order": 0,
+      "branch_key": "default",
+      "phase": "pre_submit",
+      "text": "Welcome to the magic weapon factory, 1B_2B! Everything is ready."
+    },
+    {
+      "exercise_order": "1B_2B",
+      "order": 1,
+      "branch_key": "default",
+      "phase": "pre_submit",
+      "text": "Let's flip the switch and start the machines with print(\"success\") to finish up!"
+    },
+    {
+      "exercise_order": "START",
+      "order": 0,
+      "branch_key": "default",
+      "phase": "pre_submit",
+      "text": "Hello! Welcome to the Python programming classroom. First, let's get to know how the system works."
+    },
+    {
+      "exercise_order": "START",
+      "order": 1,
+      "branch_key": "default",
+      "phase": "pre_submit",
+      "text": "In this stage we will practice calculating value-added tax (VAT 7%). Try writing code to solve the task!"
+    },
+    {
+      "story": true,
+      "exercise_order": "end",
+      "order": 0,
+      "branch_key": "default",
+      "phase": "pre_submit",
+      "text": "Congratulations! All of the quizzes are finished."
+    },
+    {
+      "story": true,
+      "exercise_order": "end",
+      "order": 1,
+      "branch_key": "default",
+      "phase": "pre_submit",
+      "text": "You have finished all of the lessons and missions. Great job! See you again soon!"
+    }
+  ]
+}

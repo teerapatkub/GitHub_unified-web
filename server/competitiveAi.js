@@ -1,3 +1,4 @@
+const { msg, rejection, errorText } = require('./i18n/messages');
 const express = require('express');
 const { gradeSubmission } = require('./problemGrader');
 const { normalizeOutput } = require('./pythonRunner');
@@ -24,7 +25,7 @@ function requestedTopics(body = {}) {
 }
 
 const topicLabel = (topics) => topics.join(' + ');
-const fail = (status, message) => Object.assign(new Error(message), { status });
+const fail = (status, key) => rejection(status, key);
 const text = (v, max) => typeof v === 'string' && v.trim().length > 0 && v.length <= max;
 
 // Generated code is untrusted too. Only a small Python teaching subset is
@@ -74,7 +75,7 @@ function validateChallenge(value) {
     || !Array.isArray(value.testCases) || value.testCases.length !== 8
     || !value.testCases.every(c => c && typeof c.input === 'string' && c.input.length <= 4000)
     || new Set(value.testCases.map(c => c.input.trim())).size !== 8) {
-    throw fail(422, 'โจทย์หรือ test cases จาก AI ไม่ครบถ้วน กรุณาสร้างใหม่');
+    throw fail(422, 'competitive.aiDraftIncomplete');
   }
   return value;
 }
@@ -163,7 +164,7 @@ async function generateChallenge({ topic, topics = [topic], scope }, { ask = ask
         correction = { instruction: 'The reference solution failed on these inputs. Fix the solution (or the inputs) and return the complete corrected draft.', draft: generated, failures: verified.failures };
         continue;
       }
-      throw fail(422, 'โค้ดเฉลยของ AI ยังรันไม่ผ่านทุก input จึงไม่นำโจทย์นี้มาใช้ กรุณาสร้างใหม่');
+      throw fail(422, 'competitive.aiReferenceFailed');
     }
     return {
       title: generated.title.trim(),
@@ -184,17 +185,17 @@ function createCompetitiveAiRouter({ generate = generateChallenge, now = Date.no
   const recent = new Map();
   let active = 0;
   router.post('/generate', async (req, res) => {
-    if (!req.player) return res.status(401).json({ error: 'กรุณาเข้าสู่ระบบ' });
+    if (!req.player) return res.status(401).json({ error: msg(req, 'common.signInRequired') });
     const admin = req.player.role === 'admin';
-    if (!admin && Number(req.player.level) < 10) return res.status(403).json({ error: 'โหมดแข่งขันปลดล็อกที่เลเวล 10' });
+    if (!admin && Number(req.player.level) < 10) return res.status(403).json({ error: msg(req, 'auth.competitiveLocked') });
     const { scope = 'community' } = req.body || {};
     const topics = requestedTopics(req.body || {});
-    if (!topics || !['community', 'daily', 'weekly'].includes(scope)) return res.status(400).json({ error: `หมวดหรือประเภทโจทย์ไม่ถูกต้อง (เลือกได้ 1-${MAX_TOPICS} หมวด)` });
+    if (!topics || !['community', 'daily', 'weekly'].includes(scope)) return res.status(400).json({ error: msg(req, 'competitive.badTopics', { max: MAX_TOPICS }) });
     const topic = topicLabel(topics);
-    if (scope !== 'community' && !admin) return res.status(403).json({ error: 'เฉพาะแอดมินสร้างโจทย์พิเศษได้' });
+    if (scope !== 'community' && !admin) return res.status(403).json({ error: msg(req, 'competitive.adminOnlySpecial') });
     const time = now();
     for (const [id, expires] of recent) if (expires <= time) recent.delete(id);
-    if (active >= 2 || recent.has(req.player.user_id)) return res.status(429).json({ error: 'กรุณารอ 60 วินาทีก่อนสร้างโจทย์ใหม่ หรือรอคิวที่กำลังทำงาน' });
+    if (active >= 2 || recent.has(req.player.user_id)) return res.status(429).json({ error: msg(req, 'competitive.generateWait') });
     recent.set(req.player.user_id, time + 60000);
     // The pool is filled one topic at a time; a combination is written live.
     if (pool && scope === 'community' && topics.length === 1) {
@@ -216,7 +217,7 @@ function createCompetitiveAiRouter({ generate = generateChallenge, now = Date.no
     }
     active++;
     try { res.json(await generate(topics.length > 1 ? { topic, topics, scope } : { topic, scope })); }
-    catch (error) { res.status(error.status || 500).json({ error: error.status ? error.message : 'สร้างโจทย์ไม่สำเร็จ กรุณาลองใหม่' }); }
+    catch (error) { res.status(error.status || 500).json({ error: error.status ? errorText(req, error) : msg(req, 'competitive.generateFailed') }); }
     finally { active--; }
   });
   return router;

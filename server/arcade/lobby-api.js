@@ -1,3 +1,4 @@
+const { msg } = require('../i18n/messages');
 const bcrypt = require('bcryptjs');
 const arcadeConfig = require('../../shared/arcadeConfig.json');
 const { rematchRoster } = require('./match-api');
@@ -38,12 +39,12 @@ function installArcadeLobbyRoutes(app, db, sanitizeName) {
     try {
       const { room_name: roomName, password, max_players: maxPlayers = 5, host_name: hostName, round_duration_mode: roundDurationMode, difficulty, round_format: roundFormat } = req.body || {};
       if (!roomName || !hostName) {
-        return res.status(400).json({ error: 'กรุณาระบุชื่อห้องและชื่อผู้สร้างห้อง' });
+        return res.status(400).json({ error: msg(req, 'arcade.needRoomAndHost') });
       }
       const cleanRoomName = sanitizeName(roomName, 60);
       const cleanHostName = sanitizeName(hostName, 24);
       if (!cleanRoomName || !cleanHostName) {
-        return res.status(400).json({ error: 'ชื่อห้องหรือชื่อผู้สร้างห้องไม่ถูกต้อง' });
+        return res.status(400).json({ error: msg(req, 'arcade.badRoomNames') });
       }
       const maxPlayersNum = clampArcadeMaxPlayers(maxPlayers, 5);
       // Phase 8.4 — validated against the whitelists in shared/arcadeConfig.json
@@ -85,7 +86,7 @@ function installArcadeLobbyRoutes(app, db, sanitizeName) {
       });
     } catch (err) {
       console.error('❌ POST /api/arcade/rooms/create error:', err.message);
-      res.status(500).json({ error: 'สร้างห้องไม่สำเร็จ กรุณาลองอีกครั้ง' });
+      res.status(500).json({ error: msg(req, 'arcade.createFailed') });
     }
   });
 
@@ -105,16 +106,16 @@ function installArcadeLobbyRoutes(app, db, sanitizeName) {
       res.json({ success: true, rooms: rooms || [] });
     } catch (error) {
       console.error('Arcade room list failed:', error.message);
-      res.status(500).json({ error: 'โหลดรายการห้องไม่สำเร็จ' });
+      res.status(500).json({ error: msg(req, 'arcade.listFailed') });
     }
   });
 
   // Lock the room before counting seats so concurrent joins cannot exceed capacity.
   app.post('/api/arcade/rooms/join', async (req, res) => {
     const { room_code_or_id: roomCodeOrId, password, user_name: userName } = req.body || {};
-    if (!roomCodeOrId || !userName) return res.status(400).json({ error: 'กรุณาระบุรหัสห้องและชื่อผู้ใช้' });
+    if (!roomCodeOrId || !userName) return res.status(400).json({ error: msg(req, 'arcade.needCodeAndName') });
     const cleanUserName = sanitizeName(userName, 24);
-    if (!cleanUserName) return res.status(400).json({ error: 'ชื่อผู้ใช้ไม่ถูกต้อง' });
+    if (!cleanUserName) return res.status(400).json({ error: msg(req, 'arcade.badUserName') });
 
     let connection;
     try {
@@ -129,12 +130,12 @@ function installArcadeLobbyRoutes(app, db, sanitizeName) {
         await connection.rollback();
         return res.status(status).json({ error });
       };
-      if (!room) return await reject(404, 'ไม่พบห้องแข่งขันที่ระบุ');
+      if (!room) return await reject(404, msg(req, 'arcade.joinRoomNotFound'));
       if (room.status !== 'WAITING' || room.phase !== 'LOBBY') {
-        return await reject(400, 'ห้องนี้เริ่มการแข่งขันไปแล้ว ไม่สามารถเข้าร่วมได้');
+        return await reject(400, msg(req, 'arcade.joinStarted'));
       }
       if (room.password && !(await bcrypt.compare(password || '', room.password))) {
-        return await reject(401, 'รหัสผ่านเข้าห้องไม่ถูกต้อง');
+        return await reject(401, msg(req, 'arcade.wrongRoomPassword'));
       }
       const [participants] = await connection.query(
         'SELECT * FROM arcade_participants WHERE room_id = ? ORDER BY joined_at, id FOR UPDATE',
@@ -144,13 +145,13 @@ function installArcadeLobbyRoutes(app, db, sanitizeName) {
       const active = rematchRoster(room, previousMatch, participants);
       const existing = participants.find(participant => participant.user_name === cleanUserName);
       if (existing?.participant_kind === 'bot') {
-        return await reject(409, 'This name belongs to a bot in this room. Ask the host to remove it first.');
+        return await reject(409, msg(req, 'arcade.nameIsBot'));
       }
       if (existing && !active.includes(existing)) {
-        return await reject(409, 'กรุณาเลือกอยู่ต่อจากหน้าผลการแข่งขันก่อนเข้าห้องเดิม');
+        return await reject(409, msg(req, 'arcade.chooseStayFirst'));
       }
       if (!existing && active.length >= room.max_players) {
-        return await reject(400, 'ห้องนี้มีผู้เล่นเต็มจำนวนแล้ว');
+        return await reject(400, msg(req, 'arcade.joinFull'));
       }
       if (!existing) {
         await connection.query(
@@ -175,7 +176,7 @@ function installArcadeLobbyRoutes(app, db, sanitizeName) {
     } catch (error) {
       if (connection) await connection.rollback();
       console.error('Arcade room join failed:', error.message);
-      res.status(500).json({ error: 'เข้าห้องไม่สำเร็จ กรุณาลองอีกครั้ง' });
+      res.status(500).json({ error: msg(req, 'arcade.joinFailed') });
     } finally {
       if (connection) connection.release();
     }
@@ -189,8 +190,8 @@ function installArcadeLobbyRoutes(app, db, sanitizeName) {
     try {
       const { host_name: hostName, room_name: roomName, max_players: maxPlayers, password, clear_password: clearPassword, round_format: roundFormat } = req.body || {};
       const [[room]] = await db.query('SELECT * FROM arcade_rooms WHERE room_id = ?', [req.params.id]);
-      if (!room) return res.status(404).json({ error: 'ไม่พบห้อง' });
-      if (room.host_name !== hostName) return res.status(403).json({ error: 'สิทธิ์เฉพาะหัวห้องเท่านั้น' });
+      if (!room) return res.status(404).json({ error: msg(req, 'arcade.roomNotFound') });
+      if (room.host_name !== hostName) return res.status(403).json({ error: msg(req, 'arcade.hostOnly') });
 
       const newName = roomName ? sanitizeName(roomName, 60) || room.room_name : room.room_name;
       const newMax = maxPlayers ? clampArcadeMaxPlayers(maxPlayers, room.max_players) : room.max_players;
@@ -198,7 +199,7 @@ function installArcadeLobbyRoutes(app, db, sanitizeName) {
         const [participants] = await db.query('SELECT * FROM arcade_participants WHERE room_id = ?', [room.room_id]);
         const occupied = rematchRoster(room, await previousMatchFor(db, room), participants).length;
         if (newMax < occupied) {
-          return res.status(409).json({ error: `ตอนนี้ในห้องมี ${occupied} คน ตั้งจำนวนผู้เล่นสูงสุดต่ำกว่านี้ไม่ได้` });
+          return res.status(409).json({ error: msg(req, 'arcade.maxBelowOccupied', { count: occupied }) });
         }
       }
 
@@ -209,7 +210,7 @@ function installArcadeLobbyRoutes(app, db, sanitizeName) {
 
       // Omitted keeps the room's format; anything but the two formats is refused.
       if (roundFormat !== undefined && !ROUND_FORMATS.includes(roundFormat)) {
-        return res.status(400).json({ error: 'รูปแบบห้องต้องเป็น "คลาสสิก" หรือ "ผสม"' });
+        return res.status(400).json({ error: msg(req, 'arcade.badRoundFormat') });
       }
       const newFormat = roundFormat ?? room.round_format ?? 'mixed';
 
@@ -217,10 +218,10 @@ function installArcadeLobbyRoutes(app, db, sanitizeName) {
         'UPDATE arcade_rooms SET room_name = ?, max_players = ?, password = ?, round_format = ?, updated_at = CURRENT_TIMESTAMP WHERE room_id = ?',
         [newName, newMax, storedPassword, newFormat, room.room_id]
       );
-      res.json({ success: true, message: 'อัปเดตการตั้งค่าห้องสำเร็จ', is_password_protected: Boolean(storedPassword), round_format: newFormat });
+      res.json({ success: true, message: msg(req, 'arcade.settingsSaved'), is_password_protected: Boolean(storedPassword), round_format: newFormat });
     } catch (err) {
       console.error('❌ POST /api/arcade/rooms/:id/settings error:', err.message);
-      res.status(500).json({ error: 'อัปเดตการตั้งค่าห้องไม่สำเร็จ กรุณาลองอีกครั้ง' });
+      res.status(500).json({ error: msg(req, 'arcade.settingsFailed') });
     }
   });
 }

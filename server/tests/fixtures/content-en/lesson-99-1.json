@@ -1,0 +1,15 @@
+{
+  "lesson_title_th": "บทสังเคราะห์สำหรับการทดสอบ",
+  "content": "Synthetic lesson content",
+  "slides": [
+    { "order": 1, "title": "Synthetic slide", "content": "Synthetic slide body" }
+  ],
+  "questions": [
+    {
+      "order": 1,
+      "quiz_type": "pre",
+      "text": "Synthetic question",
+      "choices": { "ตัวเลือกสังเคราะห์": "Synthetic choice" }
+    }
+  ]
+}

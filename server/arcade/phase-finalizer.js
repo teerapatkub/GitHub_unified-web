@@ -213,7 +213,8 @@ function createArcadePhaseFinalizer({ db, judgeArcadeCode = args => arcadeCodeJu
           passCount: choice.passed, totalCount: choice.total, quality: ratio * 100, timeUsed, scoreMultiplier,
           // A wrong review pick says which tests the answer it trusted fails.
           code: choice.picked, judged: { rubric: null, reason: '', source: 'choice',
-            feedback: choice.failed.length ? `คำตอบที่เลือกไม่ผ่านเทส: ${choice.failed.join(' · ')}` : '' },
+            feedback: choice.failed.length ? `คำตอบที่เลือกไม่ผ่านเทส: ${choice.failed.join(' · ')}` : '',
+            feedback_en: choice.failed.length ? `The answer you picked fails these tests: ${choice.failed.join(' · ')}` : '' },
         });
         return;
       }
@@ -266,8 +267,8 @@ function createArcadePhaseFinalizer({ db, judgeArcadeCode = args => arcadeCodeJu
         `INSERT INTO arcade_round_history
           (match_id, room_id, room_code, room_name, difficulty, round_duration_mode, user_name, round_num,
            code, pass_count, total_count, quality_score, time_used_seconds, score_multiplier, round_score,
-           quality_rubric, quality_reason, quality_feedback, quality_source)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           quality_rubric, quality_reason, quality_feedback, quality_source, quality_feedback_en)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [room.current_match_id, room.room_id, room.room_code, room.room_name,
           room.difficulty || 'default', room.round_duration_mode || 'standard',
           p.user_name, roundNum, g.code.slice(0, 20000),
@@ -276,7 +277,8 @@ function createArcadePhaseFinalizer({ db, judgeArcadeCode = args => arcadeCodeJu
           // Measured findings live in the rubric; quality_feedback is left for
           // the post-match advice (room-api.js), except for an answer that
           // explains itself, such as an untouched starter.
-          g.judged.reason || null, g.judged.source === 'metrics' ? null : g.judged.feedback || null, g.judged.source || null]
+          g.judged.reason || null, g.judged.source === 'metrics' ? null : g.judged.feedback || null, g.judged.source || null,
+          g.judged.source === 'metrics' ? null : g.judged.feedback_en || null]
       );
     }
 

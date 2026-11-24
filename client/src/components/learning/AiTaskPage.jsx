@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
 import { AlertTriangle } from 'lucide-react';
 import CodingWorkspace from './CodingWorkspace';
@@ -7,32 +7,47 @@ import WebTutorialModal from '../WebTutorialModal';
 import { getWebTutorial } from '../../data/webTutorials';
 import { API_BASE } from '../../config/api.js';
 import SkeletonLoading from '../ui/Skeleton.jsx';
+import { useTranslation } from 'react-i18next';
+import { nextTaskView } from '../../utils/aiTaskView.js';
 
+// The table holds translation keys; t() runs when the page renders.
 const MODE_COPY = {
   exercise: {
     quickActions: [
-      { label: 'อธิบายโจทย์ข้อนี้', prompt: 'ช่วยอธิบายโจทย์ข้อนี้แบบเข้าใจง่ายหน่อย' },
-      { label: 'ช่วยดูบั๊กให้หน่อย', prompt: 'ช่วยหาให้หน่อยว่าโค้ดฉันผิดตรงไหน ขอโค้ดที่ถูกต้องหน่อย' },
-      { label: 'ให้ hint สั้น ๆ', prompt: 'ช่วยให้ hint สั้น ๆ สำหรับการแก้โจทย์นี้หน่อย' },
+      { label: 'aiTask.exExplain', prompt: 'aiTask.exExplainPrompt' },
+      { label: 'aiTask.exBug', prompt: 'aiTask.exBugPrompt' },
+      { label: 'aiTask.exHint', prompt: 'aiTask.exHintPrompt' },
     ],
-    progressLabel: 'รางวัลเมื่อแก้สำเร็จ',
-    sectionLabel: 'ฝึกแก้บั๊ก',
-    submitLabel: 'ส่งคำตอบ',
+    sectionLabel: 'aiTask.exerciseSection',
+    submitLabel: 'aiTask.submit',
+    starter: 'aiTask.starterExercise',
   },
   challenge: {
     quickActions: [
-      { label: 'ขอ hint สั้น ๆ', prompt: 'ช่วยให้ hint สั้น ๆ สำหรับโจทย์ข้อนี้หน่อย' },
-      { label: 'ช่วยดูแนวทางโค้ด', prompt: 'ช่วยดูแนวทางจากโค้ดตอนนี้หน่อยว่าควรแก้ตรงไหนบ้าง' },
-      { label: 'โค้ดฉันผิดตรงไหน', prompt: 'หาให้หน่อยว่าโค้ดฉันผิดตรงไหน ขอโค้ดที่ถูกต้องหน่อย' },
+      { label: 'aiTask.chHint', prompt: 'aiTask.chHintPrompt' },
+      { label: 'aiTask.chApproach', prompt: 'aiTask.chApproachPrompt' },
+      { label: 'aiTask.chBug', prompt: 'aiTask.chBugPrompt' },
     ],
-    progressLabel: 'รางวัลเมื่อทำสำเร็จ',
-    sectionLabel: 'โจทย์ท้าทาย',
-    submitLabel: 'ส่งคำตอบ',
+    sectionLabel: 'aiTask.challengeSection',
+    submitLabel: 'aiTask.submit',
+    starter: 'aiTask.starterChallenge',
   },
 };
 
 export default function AiTaskPage({ mode = 'exercise', user, onUserRefresh }) {
-  const [task, setTask] = useState(null);
+  const { t, i18n } = useTranslation();
+  // The task is worded in one language, and the server keeps one per language:
+  // the cache and the load follow the UI language, a different-language task
+  // being a different record. A bank problem has a twin in the other language
+  // (same problemId): the workspace keeps the learner's code, chat and terminal
+  // across the switch (see aiTaskView.js). A model-generated task has no
+  // problemId, so its other-language task is a new problem and starts clean.
+  const lang = String(i18n.resolvedLanguage || '').startsWith('en') ? 'en' : 'th';
+  const [view, setView] = useState(null);
+  const task = view?.task ?? null;
+  const shownForRef = useRef(null);
+  shownForRef.current = task ? `${user?.user_id}:${mode}` : null;
+  const setTask = useCallback((nextTask) => setView((prev) => nextTaskView(prev, nextTask, lang)), [lang]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [rerolling, setRerolling] = useState(false);
@@ -44,8 +59,8 @@ export default function AiTaskPage({ mode = 'exercise', user, onUserRefresh }) {
   const modeCopy = MODE_COPY[mode] || MODE_COPY.exercise;
   const tutorial = getWebTutorial(mode === 'challenge' ? 'challenge-page' : 'debug-page');
   const cacheKey = useMemo(
-    () => (userId ? `learning-ai-task:${userId}:${mode}` : null),
-    [mode, userId]
+    () => (userId ? `learning-ai-task:${userId}:${mode}:${lang}` : null),
+    [lang, mode, userId]
   );
   const alwaysGenerateOnEnter = mode === 'exercise';
 
@@ -84,13 +99,13 @@ export default function AiTaskPage({ mode = 'exercise', user, onUserRefresh }) {
       setTask(nextTask);
       persistTask(nextTask);
     } catch (err) {
-      setError(err?.response?.data?.error || 'ไม่สามารถโหลดโจทย์จาก AI ได้');
+      setError(err?.response?.data?.error || 'i18n:aiTask.loadFailed');
     } finally {
       if (!silent) {
         setLoading(false);
       }
     }
-  }, [mode, persistTask, userId]);
+  }, [mode, persistTask, setTask, userId]);
 
   useEffect(() => {
     if (!userId) return;
@@ -111,8 +126,11 @@ export default function AiTaskPage({ mode = 'exercise', user, onUserRefresh }) {
       return;
     }
 
-    fetchTask({ silent: false, forceNew: alwaysGenerateOnEnter });
-  }, [alwaysGenerateOnEnter, cacheKey, fetchTask, userId]);
+    // A language switch while a task is on screen loads the twin without the
+    // loading screen, which would unmount the workspace and lose the learner's work.
+    const sameSlot = shownForRef.current === `${userId}:${mode}`;
+    fetchTask({ silent: sameSlot, forceNew: alwaysGenerateOnEnter });
+  }, [alwaysGenerateOnEnter, cacheKey, fetchTask, setTask, userId]);
 
   const handleReroll = useCallback(async () => {
     if (!userId || !task || rerolling) return;
@@ -129,11 +147,11 @@ export default function AiTaskPage({ mode = 'exercise', user, onUserRefresh }) {
       setTask(response.data.task);
       persistTask(response.data.task);
     } catch (err) {
-      setError(err?.response?.data?.error || 'ไม่สามารถสุ่มโจทย์ใหม่ได้');
+      setError(err?.response?.data?.error || 'i18n:aiTask.rerollFailed');
     } finally {
       setRerolling(false);
     }
-  }, [mode, persistTask, rerolling, task, userId]);
+  }, [mode, persistTask, rerolling, setTask, task, userId]);
 
   const handleSubmitTask = useCallback(async ({ taskId, code }) => {
     // The server runs this code against the task's test cases and decides
@@ -162,10 +180,8 @@ export default function AiTaskPage({ mode = 'exercise', user, onUserRefresh }) {
       nextQueue.push({
         id: `task-success-${Date.now()}`,
         type: 'success',
-        title: mode === 'challenge' ? 'Challenge Cleared' : 'Mission Complete',
-        subtitle: mode === 'challenge'
-          ? 'คุณผ่านทุก test case และเก็บรางวัลเข้าคลังเรียบร้อยแล้ว'
-          : 'คุณแก้โจทย์สำเร็จและได้รับรางวัลสำหรับรอบนี้แล้ว',
+        title: { key: mode === 'challenge' ? 'aiTask.challengeCleared' : 'aiTask.missionComplete' },
+        subtitle: { key: mode === 'challenge' ? 'aiTask.challengeClearedBody' : 'aiTask.missionCompleteBody' },
         rewards: {
           xp: Number(result?.reward?.xp || 0),
           coins: Number(result?.reward?.coins || 0),
@@ -177,10 +193,10 @@ export default function AiTaskPage({ mode = 'exercise', user, onUserRefresh }) {
       nextQueue.push({
         id: `level-up-${Date.now()}`,
         type: 'levelup',
-        title: `Level Up! LV ${result?.celebration?.newLevel}`,
+        title: { key: 'aiTask.levelUp', params: { level: result?.celebration?.newLevel } },
         subtitle: result?.celebration?.tierChanged
-          ? `คุณเลื่อนขั้นเป็น ${result?.celebration?.newTier} แล้ว พร้อมรับความท้าทายที่สูงขึ้น`
-          : 'พลังการเขียนโค้ดของคุณเติบโตขึ้นอีกขั้นแล้ว',
+          ? { key: 'aiTask.tierUp', params: { tier: result?.celebration?.newTier } }
+          : { key: 'aiTask.levelUpBody' },
         previousLevel: Number(result?.celebration?.previousLevel || 1),
         newLevel: Number(result?.celebration?.newLevel || 1),
         rewards: {
@@ -204,10 +220,12 @@ export default function AiTaskPage({ mode = 'exercise', user, onUserRefresh }) {
   }, []);
 
 
+  const errorText = String(error).startsWith('i18n:') ? t(error.slice('i18n:'.length)) : error;
+
   if (loading) {
     return (
       <div className="h-full rounded-[24px] bg-pysim-surface p-4 sm:p-8">
-        <SkeletonLoading variant="workspace" label={alwaysGenerateOnEnter ? 'AI กำลังเตรียมโจทย์ใหม่...' : 'กำลังโหลดโจทย์ล่าสุด...'} />
+        <SkeletonLoading variant="workspace" label={alwaysGenerateOnEnter ? t('aiTask.loadingFresh') : t('aiTask.loadingLatest')} />
       </div>
     );
   }
@@ -220,15 +238,15 @@ export default function AiTaskPage({ mode = 'exercise', user, onUserRefresh }) {
             <AlertTriangle size={24} />
           </div>
           <div>
-            <h2 className="text-lg font-bold text-slate-900">โหลดโจทย์ไม่สำเร็จ</h2>
-            <p className="mt-2 text-sm text-slate-600">{error}</p>
+            <h2 className="text-lg font-bold text-slate-900">{t('aiTask.loadErrorTitle')}</h2>
+            <p className="mt-2 text-sm text-slate-600">{errorText}</p>
           </div>
           <button
             type="button"
             onClick={() => fetchTask({ silent: false, forceNew: alwaysGenerateOnEnter })}
             className="inline-flex items-center gap-2 rounded-2xl bg-slate-900 px-4 py-2.5 text-sm font-bold text-white"
           >
-            ลองใหม่อีกครั้ง
+            {t('aiTask.retry')}
           </button>
         </div>
       </div>
@@ -242,18 +260,17 @@ export default function AiTaskPage({ mode = 'exercise', user, onUserRefresh }) {
     <CodingWorkspace
       user={user}
       taskId={task.taskId}
-      sectionLabel={modeCopy.sectionLabel || task.sectionLabel}
+      resetKey={view.resetKey}
+      sectionLabel={modeCopy.sectionLabel ? t(modeCopy.sectionLabel) : task.sectionLabel}
       title={task.title}
       accent={task.accent}
       instructions={task.instructions}
       example={task.example}
       initialCode={task.starterCode}
-      starterMessage={mode === 'challenge'
-        ? 'สวัสดีค่ะ เราคือ Lumi ผู้ช่วยประจำด่าน Challenge นี้ ถ้าอยากได้ hint หรืออยากให้ช่วยมองบั๊กจากโค้ดที่เขียนอยู่ เรียกเราได้เลยนะคะ ✨'
-        : 'สวัสดีค่ะ เราคือ Lumi ผู้ช่วยของห้อง Debug Lab นี้ ถ้าติดบั๊กหรืออยากได้ hint ถามเราได้เลยนะคะ ✨'}
+      starterMessage={t(modeCopy.starter)}
       testCases={task.example ? [{ input: task.example.input, expected: task.example.output }] : []}
-      submitLabel={modeCopy.submitLabel}
-      quickActions={modeCopy.quickActions}
+      submitLabel={t(modeCopy.submitLabel)}
+      quickActions={modeCopy.quickActions.map((action) => ({ label: t(action.label), prompt: t(action.prompt) }))}
       rewardXp={task.rewardXp}
       rewardCoins={task.rewardCoins}
       rerollsRemaining={task.rerollsRemaining}
@@ -261,7 +278,7 @@ export default function AiTaskPage({ mode = 'exercise', user, onUserRefresh }) {
       rerolling={rerolling}
       onSubmitTask={handleSubmitTask}
       onTaskSubmitted={handleTaskSubmitted}
-      workspaceNotice={error}
+      workspaceNotice={errorText}
     />
     {tutorial ? (
       <>

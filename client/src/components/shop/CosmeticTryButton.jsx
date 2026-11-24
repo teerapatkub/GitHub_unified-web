@@ -33,19 +33,19 @@ export default function CosmeticTryButton({ type, effects, themeText, className 
         type="button"
         data-profile-appearance
         className={base}
-        title={t('shop.tryEffectHint', 'คลิกเพื่อลอง ดับเบิลคลิกเพื่อดูอีกแบบ')}
+        title={t('shop.tryEffectHint')}
         onClick={(event) => playClickFx(click.fx, ...at(event))}
         onDoubleClick={(event) => dbl && playClickFx(dbl.fx, ...at(event))}
       >
-        <Sparkles size={14} /> {t('shop.tryEffect', 'ลองคลิก')}
+        <Sparkles size={14} /> {t('shop.tryEffect')}
       </button>
     );
   }
 
   if (type === 'THEME' && themeHasScene(themeText)) {
     return (
-      <button type="button" className={base} title={t('shop.previewSceneHint', 'ดูฉากเคลื่อนไหวของธีมนี้สักครู่')} onClick={() => previewThemeScene(themeText)}>
-        <Play size={14} /> {t('shop.previewScene', 'ดูฉาก')}
+      <button type="button" className={base} title={t('shop.previewSceneHint')} onClick={() => previewThemeScene(themeText)}>
+        <Play size={14} /> {t('shop.previewScene')}
       </button>
     );
   }

@@ -16,7 +16,7 @@ installEditorFontRemeasure();
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <ThemeProvider>
-      <Suspense fallback={<SkeletonLoading variant="cards" label="กำลังโหลดหน้าเว็บ..." className="mx-auto max-w-6xl p-6" />}>
+      <Suspense fallback={<SkeletonLoading variant="cards" labelKey="skeleton.page" className="mx-auto max-w-6xl p-6" />}>
         <App />
       </Suspense>
     </ThemeProvider>

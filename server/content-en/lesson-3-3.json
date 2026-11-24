@@ -1,0 +1,117 @@
+{
+  "lesson_title_th": "ลำดับความสำคัญของตัวดำเนินการ",
+  "slides": [
+    {
+      "order": 1,
+      "title": "Operator Precedence",
+      "content": "When a program has several operators in the same expression, Python works them out in the order of their **precedence**. It is not always from left to right.\n\nUnderstanding precedence helps you avoid bugs and makes your program calculate the result you designed."
+    },
+    {
+      "order": 2,
+      "title": "Precedence Table (From Highest to Lowest)",
+      "content": "From the operators done first to the operators done last:\n\n1. `( )` : parentheses (always first)\n2. `**` : power\n3. `+x`, `-x`, `~x` : plus and minus signs in front of a number, Bitwise NOT\n4. `*`, `/`, `//`, `%` : multiply, divide, floor divide, remainder\n5. `+`, `-` : add, subtract\n6. `<<`, `>>` : Bitwise Shift\n7. `&`, `^`, `|` : Bitwise AND, XOR, OR\n8. `==`, `!=`, `>`, `<`, `>=`, `<=`, `is`, `in` : comparison and membership\n9. `not` : logical NOT\n10. `and` : logical AND\n11. `or` : logical OR\n12. `=`, `+=`, `-=` : assignment (done last)"
+    },
+    {
+      "order": 3,
+      "title": "Calculating by Precedence",
+      "content": "# Example 1: multiplication comes before addition\nresult1 = 10 + 2 * 5\nprint(result1)  # gives 20 (not 60, because 2 * 5 is done first)\n\n# Example 2: the power comes before multiplication and addition\nresult2 = 3 + 4 * 2 ** 3\nprint(result2)  # gives 35 (because 2**3=8 -> 4*8=32 -> 3+32=35)"
+    },
+    {
+      "order": 4,
+      "title": "Using Parentheses () to Set the Order",
+      "content": "If you want a part of a calculation to be done first, always wrap it in **parentheses `( )`**.\n\nParentheses also make your code easier to read, even when the order would be the same anyway."
+    },
+    {
+      "order": 5,
+      "title": "Controlling the Order with Parentheses",
+      "content": "# Change the order of adding and multiplying with parentheses\nval1 = (10 + 2) * 5\nprint(val1)  # gives 60 (the parentheses 10+2=12 are done first)\n\n# Compare with the version without parentheses\nval2 = 10 + 2 * 5\nprint(val2)  # gives 20"
+    },
+    {
+      "order": 6,
+      "title": "The Direction of Evaluation (Associativity)",
+      "content": "When operators have the **same precedence**, Python mostly works from **left to right**.\n\n**An important exception:**\n- **The power operator `**`** works from **right to left**\n\nExample:\n`2 ** 3 ** 2` is the same as `2 ** (3 ** 2)` = `2 ** 9` = `512` (not `(2**3)**2 = 64`)"
+    },
+    {
+      "order": 7,
+      "title": "Summary: Operator Precedence",
+      "content": "1. **Parentheses `( )`** have the highest precedence and are always done first\n2. **Power `**`** comes next, and it is worked out from right to left\n3. **`* / // %`** come before **`+ -`**\n4. **Comparison `== != > <`** comes before **logic `not and or`**\n5. If you are not sure about the order, **always wrap the part in parentheses `( )`** to be safe"
+    }
+  ],
+  "questions": [
+    {
+      "order": 1,
+      "quiz_type": "post",
+      "text": "What does the command print((2 + 3) * 4) show?"
+    },
+    {
+      "order": 2,
+      "quiz_type": "post",
+      "text": "Which option lists the operators from \"highest to lowest\" precedence correctly?"
+    },
+    {
+      "order": 3,
+      "quiz_type": "post",
+      "text": "In which direction does the power operator (**) work when the precedence is equal?",
+      "choices": {
+        "จากขวาไปซ้าย (Right-to-Left)": "From right to left",
+        "จากซ้ายไปขวา (Left-to-Right)": "From left to right",
+        "ประมวลผลพร้อมกัน": "All at the same time",
+        "สุ่มลำดับตามระบบปฏิบัติการ": "In a random order chosen by the operating system"
+      }
+    },
+    {
+      "order": 4,
+      "quiz_type": "post",
+      "text": "What does the command print(2 ** 3 ** 2) show?"
+    },
+    {
+      "order": 5,
+      "quiz_type": "post",
+      "text": "What is the result of the expression True or False and False?"
+    },
+    {
+      "order": 1,
+      "quiz_type": "pre",
+      "text": "Which operator symbol has the highest precedence when the program works out an expression?",
+      "choices": {
+        "( ) วงเล็บ": "( ) parentheses",
+        "** ยกกำลัง": "** power",
+        "* คูณ": "* multiplication",
+        "== เท่ากับ": "== equal to"
+      }
+    },
+    {
+      "order": 2,
+      "quiz_type": "pre",
+      "text": "Which symbol do you use to make a part of a calculation run first?"
+    },
+    {
+      "order": 3,
+      "quiz_type": "pre",
+      "text": "Between the * (multiply) and + (add) operators, which one has the higher precedence and runs first?",
+      "choices": {
+        "* (คูณ)": "* (multiply)",
+        "+ (บวก)": "+ (add)",
+        "ทั้งสองตัวมีลำดับความสำคัญเท่ากัน": "They have the same precedence",
+        "ขึ้นอยู่กับว่าตัวใดเขียนขึ้นก่อน": "It depends on which one is written first"
+      }
+    },
+    {
+      "order": 4,
+      "quiz_type": "pre",
+      "text": "What does the command print(2 + 3 * 4) show?"
+    },
+    {
+      "order": 5,
+      "quiz_type": "pre",
+      "text": "How does an assignment operator (=, +=) rank compared with the calculation operators?",
+      "choices": {
+        "มีลำดับความสำคัญต่ำกว่า (ทำทีหลังสุด)": "Lower precedence (done last)",
+        "มีลำดับความสำคัญสูงกว่า (ทำก่อนเสมอ)": "Higher precedence (always done first)",
+        "มีลำดับความสำคัญเท่ากัน": "The same precedence",
+        "ขึ้นอยู่กับชนิดของตัวแปร": "It depends on the type of the variable"
+      }
+    }
+  ],
+  "dialogues": []
+}

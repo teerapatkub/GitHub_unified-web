@@ -1,5 +1,6 @@
 import { useState, useRef, useCallback, useEffect, useSyncExternalStore } from 'react';
 import { sanitizePyErrorText } from '../utils/sanitizePyErrorText.js';
+import i18n from '../i18n.js';
 
 /**
  * usePyodide — React hook สำหรับจัดการ Pyodide Web Worker
@@ -172,8 +173,8 @@ export default function usePyodide() {
 
         switch (type) {
             case 'status':
-                if (s === 'loading') pushOutput({ type: 'system', text: '⏳ Loading Python runtime (first time may take a few seconds)...' });
-                if (s === 'ready') pushOutput({ type: 'system', text: '✅ Python 3.12 ready!' });
+                if (s === 'loading') pushOutput({ type: 'system', text: i18n.t('pyodide.loading') });
+                if (s === 'ready') pushOutput({ type: 'system', text: i18n.t('pyodide.ready') });
                 break;
 
             case 'stdout':
@@ -240,7 +241,7 @@ export default function usePyodide() {
             onStderrRef.current = onStderr;
 
             // Add run header to output
-            pushOutput({ type: 'command', text: `>>> Running...` });
+            pushOutput({ type: 'command', text: i18n.t('pyodide.running') });
 
             const sink = (e) => handleMessage(e);
             const run = { resolve, sink, started: false };
@@ -272,7 +273,7 @@ export default function usePyodide() {
                     // so the whole app is not wedged behind a frozen runtime.
                     runTimersRef.current.push(setTimeout(() => {
                         if (runRef.current !== run) return;
-                        pushOutput({ type: 'stderr', text: '⏰ โค้ดรันนานเกินไป จึงถูกหยุด (อาจมีลูปที่วนไม่รู้จบ)' });
+                        pushOutput({ type: 'stderr', text: i18n.t('pyodide.timeout') });
                         finishRun({ success: false, error: 'Timeout' });
                         restartWorker();
                     }, TERMINATE_MS));
@@ -328,7 +329,7 @@ export default function usePyodide() {
     }, [stopRun]);
 
     const clearOutput = useCallback(() => {
-        outputRef.current = [{ type: 'system', text: 'Python 3.12 (Pyodide WebAssembly)' }];
+        outputRef.current = [{ type: 'system', text: i18n.t('pyodide.banner') }];
         onOutputRef.current?.([...outputRef.current]);
     }, []);
 

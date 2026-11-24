@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import axios from 'axios';
 import { Code, Cpu, Sparkles } from 'lucide-react';
 import { API_BASE } from '../config/api.js';
@@ -7,6 +8,7 @@ import { toast } from '../components/ui/toast.js';
 
 export default function Login() {
     const navigate = useNavigate();
+    const { t } = useTranslation();
     const [isRegister, setIsRegister] = useState(false);
     const [formData, setFormData] = useState({ username: '', password: '' });
     const [error, setError] = useState('');
@@ -31,12 +33,12 @@ export default function Login() {
                     localStorage.setItem('user', JSON.stringify(res.data.user));
                     navigate('/learn');
                 } else {
-                    toast('ลงทะเบียนสำเร็จ กรุณาเข้าสู่ระบบ', 'success');
+                    toast(t('legacyLogin.registered'), 'success');
                     setIsRegister(false);
                 }
             }
         } catch {
-            setError('ชื่อผู้ใช้ซ้ำ หรือ รหัสผ่านผิดพลาด!');
+            setError('legacyLogin.failed');
         }
     };
 
@@ -71,16 +73,16 @@ export default function Login() {
                         <Code size={32} className="text-white" />
                     </div>
                     <h1 className="text-2xl font-black text-pysim-on-surface tracking-tighter uppercase">
-                        {isRegister ? 'New Scholar' : 'PySim OS'}
+                        {isRegister ? t('legacyLogin.newScholar') : 'PySim OS'}
                     </h1>
                     <p className="text-pysim-on-surface-variant text-sm mt-1">
-                        {isRegister ? 'สร้างบัญชีเพื่อเริ่มเขียนโค้ด' : 'ยินดีต้อนรับกลับสู่โลก Developer'}
+                        {isRegister ? t('legacyLogin.registerHint') : t('legacyLogin.welcomeBack')}
                     </p>
                 </div>
 
                 <form onSubmit={handleSubmit} className="space-y-5">
                     <div>
-                        <label className="block text-pysim-primary text-xs font-bold mb-2 tracking-widest uppercase">USERNAME</label>
+                        <label className="block text-pysim-primary text-xs font-bold mb-2 tracking-widest uppercase">{t('login.username')}</label>
                         <div className="flex items-center bg-pysim-surface-low rounded-lg px-4 py-3 
                             focus-within:ring-2 focus-within:ring-pysim-primary/20 transition-all duration-300">
                             <Code size={18} className="text-pysim-outline mr-3 flex-shrink-0" />
@@ -91,7 +93,7 @@ export default function Login() {
                     </div>
 
                     <div>
-                        <label className="block text-pysim-primary text-xs font-bold mb-2 tracking-widest uppercase">PASSWORD</label>
+                        <label className="block text-pysim-primary text-xs font-bold mb-2 tracking-widest uppercase">{t('login.password')}</label>
                         <div className="flex items-center bg-pysim-surface-low rounded-lg px-4 py-3
                             focus-within:ring-2 focus-within:ring-pysim-primary/20 transition-all duration-300">
                             <Cpu size={18} className="text-pysim-outline mr-3 flex-shrink-0" />
@@ -103,7 +105,7 @@ export default function Login() {
 
                     {error && (
                         <div className="text-pysim-error text-sm font-medium bg-pysim-error-container p-3 rounded-lg flex items-center gap-2 animate-scale-in">
-                            <span>⚠</span> {error}
+                            <span>⚠</span> {t(error)}
                         </div>
                     )}
 
@@ -113,7 +115,7 @@ export default function Login() {
                             hover:shadow-lg hover:shadow-pysim-primary/20 active:scale-[0.98]">
                         <span className="relative z-10 flex items-center justify-center gap-2">
                             <Sparkles size={16} />
-                            {isRegister ? 'Register' : 'Access System'}
+                            {isRegister ? t('legacyLogin.register') : t('legacyLogin.access')}
                         </span>
                     </button>
                 </form>
@@ -121,7 +123,7 @@ export default function Login() {
                 <div className="mt-6 text-center">
                     <button onClick={() => setIsRegister(!isRegister)}
                         className="text-pysim-on-surface-variant hover:text-pysim-primary text-sm transition-colors duration-300">
-                        {isRegister ? 'มีบัญชีอยู่แล้ว? เข้าสู่ระบบ' : 'ยังไม่มีบัญชี? สมัครสมาชิก'}
+                        {isRegister ? t('legacyLogin.haveAccount') : t('legacyLogin.noAccount')}
                     </button>
                 </div>
             </div>

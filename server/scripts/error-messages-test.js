@@ -75,6 +75,52 @@ const CASES = [
     check(leaks.length === 0, 'ไม่มีข้อความไหนหลุด path ของเครื่องหรือ traceback ดิบ',
         leaks.length ? leaks.join(', ') : `ตรวจ ${CASES.length} กรณี`);
 
+    // ---- two languages --------------------------------------------------
+    const THAI = /[฀-๿]/;
+    const trace = (last) => `Traceback (most recent call last):\n  File "solution.py", line 3, in <module>\n${last}`;
+    const samples = require('./fixtures/error-explainer-samples.json');
+    // Taken from the explainer before it became bilingual. Thai must never drift.
+    const thaiSnapshot = require('./fixtures/error-explainer-th-snapshot.json');
+
+    const name = explainPythonError(trace("NameError: name 'x' is not defined"), 'en');
+    check(name.message.includes('`x`') && !THAI.test(name.message) && name.kind === 'NameError' && name.line === 3,
+        'NameError ภาษาอังกฤษมี `x` และไม่มีตัวไทย', name.message.slice(0, 60));
+
+    const thaiDrift = samples.filter((l) => explainPythonError(trace(l), 'th').message !== thaiSnapshot[l]);
+    check(thaiDrift.length === 0, 'ข้อความไทยของทุก rule ตรงกับของเดิมทุกตัวอักษร',
+        thaiDrift.length ? thaiDrift.join(' | ') : `ตรวจ ${samples.length} ตัวอย่าง`);
+
+    const defaultDrift = samples.filter((l) => explainPythonError(trace(l)).message !== thaiSnapshot[l]);
+    check(defaultDrift.length === 0, 'ไม่ส่ง lang ได้ภาษาไทย', defaultDrift.join(' | '));
+
+    const englishThai = samples.filter((l) => THAI.test(explainPythonError(trace(l), 'en').message));
+    check(englishThai.length === 0, 'ข้อความอังกฤษของทุก rule ไม่มีตัวไทย', englishThai.join(' | '));
+
+    const identical = samples.filter((l) => explainPythonError(trace(l), 'en').message === thaiSnapshot[l]);
+    check(identical.length === 0, 'ข้อความอังกฤษไม่ใช่ข้อความไทยเดิม', identical.join(' | '));
+
+    // Every RULE must carry both languages, so adding one in a single language fails here.
+    const { RULES, FALLBACK } = require('../pythonErrorMessages.mjs');
+    const halfDone = RULES.filter((r) => typeof r.message?.th !== 'function' || typeof r.message?.en !== 'function');
+    check(halfDone.length === 0 && typeof FALLBACK.th === 'function' && typeof FALLBACK.en === 'function',
+        'ทุก RULE และ fallback มีทั้ง th และ en', halfDone.map((r) => r.kind).join(', '));
+
+    // Kind, line and raw do not depend on the language.
+    const sameShape = samples.every((l) => {
+        const a = explainPythonError(trace(l), 'th'), b = explainPythonError(trace(l), 'en');
+        return a.kind === b.kind && a.line === b.line && a.raw === b.raw;
+    });
+    check(sameShape, 'kind, line, raw เหมือนกันทั้งสองภาษา');
+
+    // Callers send i18n.resolvedLanguage: 'en-US', 'th-TH', undefined.
+    const forms = [['en-US', true], ['EN', true], ['th', false], ['th-TH', false], [undefined, false], [null, false], ['fr', false]];
+    const formsBad = forms.filter(([lang, wantEn]) => THAI.test(explainPythonError(trace("ZeroDivisionError: division by zero"), lang).message) === wantEn);
+    check(formsBad.length === 0, 'en-US/EN เป็นอังกฤษ ส่วนอื่นเป็นไทย', formsBad.map((f) => f[0]).join(', '));
+
+    const unknownEn = explainPythonError(trace('WeirdError: something odd'), 'en');
+    check(!THAI.test(unknownEn.message) && unknownEn.message.length > 20 && unknownEn.kind === 'WeirdError',
+        'error ที่ไม่รู้จักมี fallback ภาษาอังกฤษ');
+
     console.log(`\n${pass} passed, ${fail} failed`);
     process.exitCode = fail ? 1 : 0;
 })();

@@ -68,10 +68,10 @@ export default function PublicRoomBrowser({
         </div>
 
         {!roomsLoaded ? (
-          <SkeletonLoading variant="cards" label="กำลังโหลดห้อง Arcade..." />
+          <SkeletonLoading variant="cards" label={t('loadingArcadeRooms')} />
         ) : roomsError && rooms.length === 0 ? (
           <div role="alert" className="mode-entry-card rounded-3xl border border-pysim-error-border bg-pysim-card p-6 text-center text-sm font-semibold text-pysim-error">
-            โหลดรายการห้องไม่สำเร็จ <button type="button" className="inline-flex min-h-target items-center px-1 underline" onClick={() => fetchRooms(true)}>{t('refreshList')}</button>
+            {t('roomsLoadFailed')} <button type="button" className="inline-flex min-h-target items-center px-1 underline" onClick={() => fetchRooms(true)}>{t('refreshList')}</button>
           </div>
         ) : rooms.length === 0 ? (
           <div className="mode-entry-card bg-pysim-card p-6 sm:p-12 rounded-3xl border border-pysim-outline-variant text-center space-y-3">

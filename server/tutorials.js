@@ -1,3 +1,4 @@
+const { msg } = require('./i18n/messages');
 // Which first-run tours an account has finished or skipped
 // (client/src/data/appTour.js). Kept on the account rather than in the
 // browser so a player who signs in on a second device is not walked through
@@ -13,7 +14,7 @@ function installTutorials(app, db) {
   // there is no user id in the URL, so nobody can mark another account's tours.
   app.post('/api/user/tutorials/:tourId/seen', async (req, res) => {
     const { tourId } = req.params;
-    if (!TOUR_ID.test(tourId)) return res.status(400).json({ error: 'รหัสบทแนะนำไม่ถูกต้อง' });
+    if (!TOUR_ID.test(tourId)) return res.status(400).json({ error: msg(req, 'tutorial.badId') });
     try {
       // jsonb_exists() rather than the `?` operator: the db wrapper turns every
       // `?` into a bind parameter.
@@ -26,7 +27,7 @@ function installTutorials(app, db) {
       res.json({ tutorials_seen: row?.tutorials_seen || [] });
     } catch (error) {
       console.error('❌ tutorials seen write failed:', error.message);
-      res.status(500).json({ error: 'บันทึกไม่สำเร็จ' });
+      res.status(500).json({ error: msg(req, 'tutorial.saveFailed') });
     }
   });
 }

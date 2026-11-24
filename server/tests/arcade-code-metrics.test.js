@@ -15,6 +15,17 @@ const dedupe = {
 };
 const measure = async code => scoreQuality(await probe({ problem: dedupe, code }), await probe({ problem: dedupe, code: dedupe.solution_code }));
 
+test('summarise writes the same findings in either language and never changes a score', () => {
+  const { summarise } = require('../arcade/code-metrics');
+  const findings = [{ criterion: 'standard', line: 2, th: 'ชื่อ myList ควรเป็น snake_case', en: 'name myList should be snake_case' }];
+  const en = summarise(findings, 'en');
+  assert.doesNotMatch(en.feedback + en.reason, /[฀-๿]/);
+  assert.equal(en.feedback, 'line 2: name myList should be snake_case');
+  assert.match(summarise(findings).feedback, /^บรรทัด 2: ชื่อ myList/);
+  assert.match(summarise(findings, 'th').reason, /มาตรฐาน/);
+  assert.doesNotMatch(summarise([], 'en').reason, /[฀-๿]/);
+});
+
 test('the reference answer is the yardstick and scores full marks', async () => {
   const { score, rubric } = await measure(dedupe.solution_code);
   assert.deepEqual([score, rubric.time, rubric.efficiency, rubric.standard], [100, 100, 100, 100]);

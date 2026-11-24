@@ -8,18 +8,20 @@ import { canEnterGameModes, GAME_MODE_MIN_LEVEL, levelOf } from '../utils/gameMo
 import { requestTour } from '../utils/tourEvents.js';
 import './mode-entry.css';
 
+// labelKey: key under modeHeader.modes.* in the translation files
 const modes = [
-  { id: 'learn', path: '/learn', label: 'Learning', thaiLabel: 'บทเรียน', icon: BookOpen },
-  { id: 'competitive', path: '/online', label: 'Competitive', thaiLabel: 'Competitive', icon: Trophy },
-  { id: 'arcade', path: '/matchmaking', label: 'Arcade', thaiLabel: 'Arcade', icon: Gamepad2 },
+  { id: 'learn', path: '/learn', labelKey: 'learn', icon: BookOpen },
+  { id: 'competitive', path: '/online', labelKey: 'competitive', icon: Trophy },
+  { id: 'arcade', path: '/matchmaking', labelKey: 'arcade', icon: Gamepad2 },
 ];
 
+// route -> key under modeHeader.pages.*
 const pageLabels = {
-  '/shop': ['ร้านค้าของตกแต่ง', 'Cosmetic shop'],
-  '/leaderboard': ['ตารางอันดับ', 'Leaderboard'],
-  '/profile': ['โปรไฟล์', 'Profile'],
-  '/profile/appearance': ['แต่งโปรไฟล์', 'Customize profile'],
-  '/achievements': ['ความสำเร็จ', 'Achievements'],
+  '/shop': 'shop',
+  '/leaderboard': 'leaderboard',
+  '/profile': 'profile',
+  '/profile/appearance': 'appearance',
+  '/achievements': 'achievements',
 };
 
 // subnav (optional): [{ path, label, icon, active }] - the pages inside the
@@ -28,7 +30,7 @@ const pageLabels = {
 // page on the plain grid backdrop, ignored the theme, and was hidden on the
 // coding pages, so there was no way back from Debug Lab to the other two.
 export default function ModeEntryHeader({ mode, user, children, onNavigate, onLogout, subnav }) {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { pathname } = useLocation();
   const isThai = i18n.language.startsWith('th');
   const headerRef = useRef(null);
@@ -44,17 +46,15 @@ export default function ModeEntryHeader({ mode, user, children, onNavigate, onLo
   // The full path first (/profile/appearance), then its first segment.
   const pageLabel = pageLabels[pathname] || pageLabels['/' + pathname.split('/')[1]];
   const label = currentMode
-    ? (isThai ? currentMode.thaiLabel : currentMode.label)
-    : (pageLabel?.[isThai ? 0 : 1] || 'PyArena');
+    ? t(`modeHeader.modes.${currentMode.labelKey}`)
+    : (pageLabel ? t(`modeHeader.pages.${pageLabel}`) : 'PyArena');
   const avatar = assetUrl(user?.avatar?.url);
   const frame = assetUrl(user?.profile_asset_url);
-  const profileLabel = isThai ? 'โปรไฟล์' : 'Profile';
-  const shopLabel = isThai ? 'ร้านค้าของตกแต่ง' : 'Cosmetic shop';
-  const leaderboardLabel = isThai ? 'ตารางอันดับ' : 'Leaderboard';
-  const helpLabel = isThai ? 'วิธีใช้งานหน้านี้' : 'How this page works';
-  const lockMessage = isThai
-    ? `โหมดแข่งขันปลดล็อกที่เลเวล ${GAME_MODE_MIN_LEVEL} · ตอนนี้คุณเลเวล ${levelOf(user)}`
-    : `Competitive modes unlock at level ${GAME_MODE_MIN_LEVEL} · Your level: ${levelOf(user)}`;
+  const profileLabel = t('modeHeader.pages.profile');
+  const shopLabel = t('modeHeader.pages.shop');
+  const leaderboardLabel = t('modeHeader.pages.leaderboard');
+  const helpLabel = t('modeHeader.help');
+  const lockMessage = t('modeHeader.lockMessage', { min: GAME_MODE_MIN_LEVEL, level: levelOf(user) });
 
   // A fixed navbar stays above the document scroll. Its measured spacer also
   // reserves the correct height when mobile actions or locked-mode hints wrap.
@@ -94,7 +94,7 @@ export default function ModeEntryHeader({ mode, user, children, onNavigate, onLo
       <header ref={headerRef} className={`mode-entry-header mode-entry--${mode || 'learn'} pysim-theme-navbar`}>
         <div className="mode-entry-header__inner">
           <div className="mode-entry-header__row">
-            <Link to="/learn" onClick={(event) => handleLink(event, '/learn')} className="mode-entry-brand" data-tour="nav-brand" aria-label={isThai ? 'PyArena — กลับไปหน้าบทเรียน' : 'PyArena — back to learning'}>
+            <Link to="/learn" onClick={(event) => handleLink(event, '/learn')} className="mode-entry-brand" data-tour="nav-brand" aria-label={t('modeHeader.backToLearning')}>
               <span className="mode-entry-brand__mark"><Terminal aria-hidden="true" /></span>
               <span>
                 <span className="mode-entry-brand__name">PyArena</span>
@@ -116,13 +116,13 @@ export default function ModeEntryHeader({ mode, user, children, onNavigate, onLo
                   <span className="app-profile-name">{user?.username}<small>LV. {levelOf(user)}</small></span>
                 </summary>
                 <div className="app-profile-dropdown">
-                  <Link to="/profile" onClick={(event) => handleLink(event, '/profile')}>{isThai ? 'ดูโปรไฟล์' : 'View profile'}</Link>
-                  <Link to="/profile/appearance" onClick={(event) => handleLink(event, '/profile/appearance')}><Palette aria-hidden="true" />{isThai ? 'แต่งโปรไฟล์' : 'Customize profile'}</Link>
-                  <Link to="/achievements" onClick={(event) => handleLink(event, '/achievements')}><Medal aria-hidden="true" />{isThai ? 'ความสำเร็จ' : 'Achievements'}</Link>
-                  {onLogout && <button type="button" onClick={(event) => { event.currentTarget.closest('details').open = false; onLogout(); }}><LogOut aria-hidden="true" />{isThai ? 'ออกจากระบบ' : 'Log out'}</button>}
+                  <Link to="/profile" onClick={(event) => handleLink(event, '/profile')}>{t('modeHeader.viewProfile')}</Link>
+                  <Link to="/profile/appearance" onClick={(event) => handleLink(event, '/profile/appearance')}><Palette aria-hidden="true" />{t('modeHeader.pages.appearance')}</Link>
+                  <Link to="/achievements" onClick={(event) => handleLink(event, '/achievements')}><Medal aria-hidden="true" />{t('modeHeader.pages.achievements')}</Link>
+                  {onLogout && <button type="button" onClick={(event) => { event.currentTarget.closest('details').open = false; onLogout(); }}><LogOut aria-hidden="true" />{t('modeHeader.logout')}</button>}
                 </div>
               </details>
-              <div className="mode-entry-balance" data-tour="coins" aria-label={isThai ? 'เหรียญ' : 'Coins'} title={isThai ? 'เหรียญ' : 'Coins'}>
+              <div className="mode-entry-balance" data-tour="coins" aria-label={t('modeHeader.coins')} title={t('modeHeader.coins')}>
                 <Coins aria-hidden="true" /><span>{displayCoins(user?.virtual_currency ?? user?.coins ?? 0)}</span>
               </div>
               {children}
@@ -142,15 +142,15 @@ export default function ModeEntryHeader({ mode, user, children, onNavigate, onLo
                 data-tour="more-menu"
                 aria-expanded={moreOpen}
                 aria-controls={moreId}
-                aria-label={isThai ? 'เมนูเพิ่มเติม' : 'More'}
-                title={isThai ? 'เมนูเพิ่มเติม' : 'More'}
+                aria-label={t('modeHeader.more')}
+                title={t('modeHeader.more')}
                 onClick={() => setMoreOpen((open) => !open)}
               >
                 <MoreHorizontal aria-hidden="true" />
               </button>
               <div id={moreId} className={`mode-entry-more${moreOpen ? ' is-open' : ''}`}>
-              <button type="button" className="mode-entry-button" data-tour="language" onClick={() => i18n.changeLanguage(isThai ? 'en' : 'th')} aria-label={isThai ? 'เปลี่ยนภาษาเป็นอังกฤษ' : 'Switch language to Thai'} title={isThai ? 'เปลี่ยนภาษา' : 'Change language'}>
-                <Globe aria-hidden="true" /><span className="app-language-code">{isThai ? 'TH' : 'EN'}</span><span className="app-menu-label">{isThai ? 'English' : 'ภาษาไทย'}</span>
+              <button type="button" className="mode-entry-button" data-tour="language" onClick={() => i18n.changeLanguage(isThai ? 'en' : 'th')} aria-label={t('modeHeader.switchLanguage')} title={t('modeHeader.changeLanguage')}>
+                <Globe aria-hidden="true" /><span className="app-language-code">{isThai ? 'TH' : 'EN'}</span><span className="app-menu-label">{t('modeHeader.otherLanguage')}</span>
               </button>
               <Link to="/shop" onClick={(event) => handleLink(event, '/shop')} className="mode-entry-button" data-tour="shop" aria-label={shopLabel} title={shopLabel} aria-current={pathname === '/shop' ? 'page' : undefined}>
                 <Store aria-hidden="true" /><span className="app-action-label">{shopLabel}</span>
@@ -165,9 +165,9 @@ export default function ModeEntryHeader({ mode, user, children, onNavigate, onLo
               </div>
             </div>
           </div>
-          <nav className="mode-entry-nav pysim-theme-nav" aria-label={isThai ? 'โหมดของ PyArena' : 'PyArena modes'}>
+          <nav className="mode-entry-nav pysim-theme-nav" aria-label={t('modeHeader.modesLabel')}>
             {modes.map((item) => {
-              const text = isThai ? item.thaiLabel : item.label;
+              const text = t(`modeHeader.modes.${item.labelKey}`);
               const locked = item.id !== 'learn' && !unlocked;
               return locked ? (
                 <button key={item.id} type="button" data-tour={`nav-${item.id}`} className="mode-entry-nav__link mode-entry-nav__link--locked" disabled aria-describedby="mode-unlock-hint" title={lockMessage}>
@@ -182,7 +182,7 @@ export default function ModeEntryHeader({ mode, user, children, onNavigate, onLo
             })}
           </nav>
           {subnav?.length ? (
-            <nav className="mode-entry-subnav" aria-label={isThai ? `หน้าใน${label}` : `${label} pages`} data-tour="learning-subnav">
+            <nav className="mode-entry-subnav" aria-label={t('modeHeader.pagesOf', { mode: label })} data-tour="learning-subnav">
               {subnav.map((item) => (
                 <Link key={item.path} to={item.path} onClick={(event) => handleLink(event, item.path)} className="mode-entry-subnav__link" aria-current={item.active ? 'page' : undefined}>
                   {item.icon ? <item.icon aria-hidden="true" /> : null}<span>{item.label}</span>

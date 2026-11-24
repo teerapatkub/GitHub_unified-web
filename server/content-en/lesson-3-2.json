@@ -1,0 +1,110 @@
+{
+  "lesson_title_th": "ตัวดำเนินการระดับบิต สมาชิก (in) และเอกลักษณ์ (is)",
+  "slides": [
+    {
+      "order": 1,
+      "title": "Getting to Know More Specialized Operators",
+      "content": "Besides the basic operators, Python has special operators that work with data at the bit level and check how pieces of data relate to each other:\n\n1. **Bitwise Operators**: operators that work on bits (binary)\n2. **Membership Operators**: operators that check membership (`in`, `not in`)\n3. **Identity Operators**: operators that check identity, meaning the location in memory (`is`, `is not`)"
+    },
+    {
+      "order": 2,
+      "title": "1. Bitwise Operators",
+      "content": "These operators turn numbers into binary (bits) and then work on them one bit at a time:\n\n- `&` (Bitwise AND): 1 when both bits are 1\n- `|` (Bitwise OR): 1 when either bit is 1\n- `^` (Bitwise XOR): 1 when the bits are different\n- `~` (Bitwise NOT): flips the bits, 0 becomes 1 and 1 becomes 0\n- `<<` (Left Shift): moves the bits to the left (the value grows as if multiplied by 2)\n- `>>` (Right Shift): moves the bits to the right (the value shrinks as if divided by 2)"
+    },
+    {
+      "order": 3,
+      "title": "Using Bitwise Operators",
+      "content": "a = 5   # binary: 0101\nb = 3   # binary: 0011\n\nprint(\"a & b :\", a & b)   # 0001 -> 1\nprint(\"a | b :\", a | b)   # 0111 -> 7\nprint(\"a ^ b :\", a ^ b)   # 0110 -> 6\nprint(\"a << 1:\", a << 1)  # 1010 -> 10"
+    },
+    {
+      "order": 4,
+      "title": "2. Membership Operators",
+      "content": "Used to check whether a piece of data **is a member of** a sequence (such as a String, List, Tuple or Dict):\n\n- `in`: gives `True` if the item is found in the object\n- `not in`: gives `True` if the item is **not found** in the object"
+    },
+    {
+      "order": 5,
+      "title": "Using Membership Operators",
+      "content": "text = \"Python Programming\"\nnumbers = [10, 20, 30, 40]\nuser_info = {\"name\": \"Somchai\", \"role\": \"admin\"}\n\n# Checking in a string and a list\nprint(\"Python\" in text)     # True\nprint(50 not in numbers)    # True\n\n# Checking in a dictionary (it checks the keys)\nprint(\"name\" in user_info)   # True\nprint(\"Somchai\" in user_info) # False (because \"Somchai\" is a Value, not a Key)"
+    },
+    {
+      "order": 6,
+      "title": "3. Identity Operators",
+      "content": "Used to check whether 2 variables **point to the same object in memory (the same memory address)**:\n\n- `is`: gives `True` if they are the same object (the same `id()`)\n- `is not`: gives `True` if they are different objects"
+    },
+    {
+      "order": 7,
+      "title": "The Difference Between == and is",
+      "content": "An important warning:\n- `==` compares the **\"value\"** of the data\n- `is` compares the **\"location in memory\"** (the identity)\n\n```python\na = [1, 2, 3]\nb = [1, 2, 3]\nc = a\n\nprint(a == b) # True  (because the contents are the same)\nprint(a is b) # False (because they are two separate Lists in Memory)\nprint(a is c) # True  (because c points to the same Memory as a)\n```"
+    },
+    {
+      "order": 8,
+      "title": "Summary: Bitwise, Membership and Identity",
+      "content": "1. **Bitwise (`&`, `|`, `^`, `<<`, `>>`)**: work on data as binary numbers\n2. **Membership (`in`, `not in`)**: check whether an item is in a List, String or Dict\n3. **Identity (`is`, `is not`)**: check the memory address (`id()`)\n4. `==` checks only whether the values are equal, but `is` checks whether it is really the same object"
+    }
+  ],
+  "questions": [
+    {
+      "order": 1,
+      "quiz_type": "post",
+      "text": "If a = [1, 2] and b = [1, 2], what are the results of (a == b) and (a is b), in that order?"
+    },
+    {
+      "order": 2,
+      "quiz_type": "post",
+      "text": "Shifting bits to the left by 1 position (Left Shift: <<) has the same result as which math operation?",
+      "choices": {
+        "การคูณด้วย 2": "Multiplying by 2",
+        "การหารด้วย 2": "Dividing by 2",
+        "การยกกำลัง 2": "Raising to the power of 2",
+        "การถอดสแควร์รูท": "Taking the square root"
+      }
+    },
+    {
+      "order": 3,
+      "quiz_type": "post",
+      "text": "If d = {\"name\": \"Alice\", \"age\": 25}, what does print(\"Alice\" in d) return?"
+    },
+    {
+      "order": 4,
+      "quiz_type": "post",
+      "text": "What kind of operation is the bitwise operator ^?"
+    },
+    {
+      "order": 5,
+      "quiz_type": "post",
+      "text": "What number does print(5 & 3) show?"
+    },
+    {
+      "order": 1,
+      "quiz_type": "pre",
+      "text": "Which type of operator checks whether some data is in a String or a List?"
+    },
+    {
+      "order": 2,
+      "quiz_type": "pre",
+      "text": "What does the is operator compare in Python?",
+      "choices": {
+        "ตำแหน่งในหน่วยความจำ (Memory Address)": "The location in memory (the memory address)",
+        "ค่าของข้อมูลภายในตัวแปร": "The value of the data inside the variable",
+        "ชนิดของข้อมูล (Data Type)": "The data type",
+        "ความยาวของตัวแปร": "The length of the variable"
+      }
+    },
+    {
+      "order": 3,
+      "quiz_type": "pre",
+      "text": "What does the command print(\"py\" in \"python\") show?"
+    },
+    {
+      "order": 4,
+      "quiz_type": "pre",
+      "text": "Which bitwise operator flips the bits, from 0 to 1 and from 1 to 0?"
+    },
+    {
+      "order": 5,
+      "quiz_type": "pre",
+      "text": "To check that the value x is not a member of a list named nums, which expression do you use?"
+    }
+  ],
+  "dialogues": []
+}

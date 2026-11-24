@@ -55,6 +55,8 @@ async function arcadeFixture(t, { beforeMigration, beforeShopMigration } = {}) {
   await require('../../arcade/migrate-drafts').migrateArcadeDrafts(db);
   await require('../../arcade/migrate-score-breakdown').migrateArcadeScoreBreakdown(db);
   await require('../../arcade/migrate-quality-breakdown').migrateArcadeQualityBreakdown(db);
+  // The arcade half of migrate-bilingual-feedback.js (the mailbox table is not part of this fixture).
+  await db.query('ALTER TABLE arcade_round_history ADD COLUMN IF NOT EXISTS quality_feedback_en text');
   await require('../../problemsSchema').migrateArcadeRoundKinds(db);
   await require('../../arcade/migrate-spectators').migrateArcadeSpectators(db);
   await require('../../arcade/migrate-guess-payouts').migrateArcadeGuessPayouts(db);

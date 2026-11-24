@@ -38,8 +38,8 @@ export default function PurchaseConfirmDialog({ purchase, wallet, busy = false, 
       >
         <h2 id="purchase-confirm-title" className="text-lg font-bold text-slate-900">
           {purchase.kind === 'set'
-            ? t('shop.confirm.titleSet', 'ซื้อเซ็ตนี้ไหม?')
-            : t('shop.confirm.title', 'ซื้อชิ้นนี้ไหม?')}
+            ? t('shop.confirm.titleSet')
+            : t('shop.confirm.title')}
         </h2>
 
         <div className="mt-4 flex items-center gap-3 rounded-xl bg-slate-50 p-3">
@@ -57,21 +57,21 @@ export default function PurchaseConfirmDialog({ purchase, wallet, busy = false, 
 
         <dl className="mt-4 space-y-2 text-sm">
           <div className="flex justify-between gap-3">
-            <dt className="text-slate-600">{t('shop.confirm.price', 'ราคา')}</dt>
+            <dt className="text-slate-600">{t('shop.confirm.price')}</dt>
             <dd className="inline-flex items-center gap-1 font-bold text-slate-900 tabular-nums">
               <Coins size={15} aria-hidden="true" className="text-amber-600" />{coins(purchase.price)}
             </dd>
           </div>
           <div className="flex justify-between gap-3">
-            <dt className="text-slate-600">{t('shop.confirm.balance', 'เหรียญที่มี')}</dt>
+            <dt className="text-slate-600">{t('shop.confirm.balance')}</dt>
             <dd className="font-bold text-slate-900 tabular-nums">{coins(wallet)}</dd>
           </div>
           <div className="flex justify-between gap-3 border-t border-slate-200 pt-2">
-            <dt className="font-bold text-slate-700">{t('shop.confirm.after', 'เหลือหลังซื้อ')}</dt>
+            <dt className="font-bold text-slate-700">{t('shop.confirm.after')}</dt>
             <dd className="font-bold text-slate-900 tabular-nums">{coins(after)}</dd>
           </div>
         </dl>
-        <p className="mt-3 text-xs text-slate-500">{t('shop.confirm.note', 'ซื้อแล้วคืนเหรียญไม่ได้')}</p>
+        <p className="mt-3 text-xs text-slate-500">{t('shop.confirm.note')}</p>
 
         <div className="mt-5 flex justify-end gap-2">
           <button
@@ -80,7 +80,7 @@ export default function PurchaseConfirmDialog({ purchase, wallet, busy = false, 
             disabled={busy}
             className="min-h-11 rounded-xl border border-slate-300 px-4 text-sm font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
           >
-            {t('shop.confirm.cancel', 'ยกเลิก')}
+            {t('shop.confirm.cancel')}
           </button>
           <button
             ref={confirmRef}
@@ -89,7 +89,7 @@ export default function PurchaseConfirmDialog({ purchase, wallet, busy = false, 
             disabled={busy}
             className="min-h-11 rounded-xl python-gradient px-5 text-sm font-bold text-white hover:opacity-90 disabled:opacity-50"
           >
-            {busy ? t('shop.confirm.buying', 'กำลังซื้อ…') : t('shop.confirm.buy', 'ยืนยันการซื้อ')}
+            {busy ? t('shop.confirm.buying') : t('shop.confirm.buy')}
           </button>
         </div>
       </div>

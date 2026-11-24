@@ -387,10 +387,10 @@ export default function BattleRoyaleGameplayView({
               {spectating && !checkEffectActive('blackout') && !checkEffectActive('inkFog') && (
                 <div className="pointer-events-none absolute inset-0 z-20 flex select-none flex-col items-center justify-center gap-2 bg-pysim-inverse-surface/80 text-center">
                   <div className="rounded-full border border-pysim-inverse-code/50 bg-pysim-inverse-code/20 px-4 py-1.5 text-sm font-black text-pysim-inverse-success">
-                    ✓ ส่งคำตอบรอบนี้แล้ว
+                    {t('submittedThisRound')}
                   </div>
-                  <p className="text-sm font-bold text-pysim-on-inverse">แก้โค้ดไม่ได้จนจบรอบ · รอผลแล้วไปต่อรอบถัดไป</p>
-                  <p className="text-label text-pysim-on-inverse">ระหว่างนี้กดที่ชื่อผู้เล่นเพื่อดูโค้ดคนอื่นได้ · ไอเทมใช้ได้อีกครั้งในรอบถัดไป</p>
+                  <p className="text-sm font-bold text-pysim-on-inverse">{t('editLockedUntilRoundEnds')}</p>
+                  <p className="text-label text-pysim-on-inverse">{t('spectateHintAfterSubmit')}</p>
                 </div>
               )}
             </div>

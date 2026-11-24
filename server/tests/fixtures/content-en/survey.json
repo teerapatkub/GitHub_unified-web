@@ -1,0 +1,12 @@
+{
+  "questions": [
+    {
+      "question_key": "goal",
+      "title": "Fixture survey title",
+      "description": "Fixture survey description",
+      "options": [
+        { "option_key": "web", "option_text": "Fixture web", "option_description": "Fixture web description" }
+      ]
+    }
+  ]
+}

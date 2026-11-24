@@ -5,44 +5,18 @@
 // answered every question with a self-introduction (2026-11-12). Building the
 // request here keeps every page on the same shape.
 import { API_BASE } from '../config/api.js';
-
-const HISTORY_TURNS = 6;
-// A learner's file is small, but a pasted block of output can be huge; the
-// model reads every character before it writes the first one (CPU-only host).
-const MAX_CODE_CHARS = 4000;
-
-const SYSTEM_INTRO = 'คุณคือ Lumi ผู้ช่วยสอน Python ของผู้เรียนที่เพิ่งเริ่มต้น ตอบเป็นภาษาไทย สั้น ตรงประเด็น';
-const NO_FULL_SOLUTION = 'ตอบเรื่องโจทย์ข้อนี้โดยตรง ถ้าผู้เรียนขอให้เขียนโค้ดให้ อย่าเฉลยทั้งข้อ ให้บอกแนวทางและชี้จุดที่ต้องแก้แทน';
-
-const asText = (value) => (Array.isArray(value) ? value.join('\n') : String(value ?? '')).trim();
+import i18n from '../i18n.js';
+import { buildLumiPrompt } from './lumiPrompt.js';
 
 /**
- * @param {object} context
- * @param {string} [context.title]        the problem's title
- * @param {string|string[]} [context.description] the problem's instructions
- * @param {string|number} [context.level] the learner's level
- * @param {string} [context.code]         the code in the editor now
- * @param {{role: string, text: string}[]} [context.history] the chat so far, `ai`/`user` roles
- * @param {string} context.userText       the question being asked now
+ * The messages for one question. The prompt is written in the language the UI
+ * is in right now (read when the message is built, so a switch applies to the
+ * very next question); the wording itself is in lumiPrompt.js.
+ *
+ * @param {object} context see buildLumiPrompt; `lang` defaults to the UI language
  */
-export function buildLumiMessages({ title, description, level, code, history = [], userText }) {
-  const lines = [SYSTEM_INTRO, NO_FULL_SOLUTION];
-  if (asText(title)) lines.push(`โจทย์: ${asText(title)}`);
-  if (asText(description)) lines.push(`คำอธิบายโจทย์:\n${asText(description)}`);
-  if (asText(level)) lines.push(`ระดับของผู้เรียน: ${asText(level)}`);
-  const source = String(code ?? '');
-  if (source.trim()) lines.push(`โค้ดล่าสุดของผู้เรียน:\n${source.slice(0, MAX_CODE_CHARS)}`);
-
-  const earlier = history
-    .filter((m) => (m?.role === 'user' || m?.role === 'ai') && asText(m.text) && !m.pending)
-    .slice(-HISTORY_TURNS)
-    .map((m) => ({ role: m.role === 'ai' ? 'assistant' : 'user', content: asText(m.text) }));
-
-  return [
-    { role: 'system', content: lines.join('\n') },
-    ...earlier,
-    { role: 'user', content: String(userText ?? '') },
-  ];
+export function buildLumiMessages(context) {
+  return buildLumiPrompt({ lang: i18n.resolvedLanguage, ...context });
 }
 
 // Splits a text/event-stream body into the JSON payloads of its `data:` lines.
