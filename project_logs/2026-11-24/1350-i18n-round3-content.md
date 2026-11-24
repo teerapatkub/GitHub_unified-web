@@ -100,3 +100,11 @@
 7. **สไลด์ไม่มีชื่อ:** 5-3 สไลด์ 8, 7-1 สไลด์ 4
 8. **ข้อสอบแบบ `fill` ที่เฉลยเป็นภาษาไทยเฉลยตัวเองในโหมด EN:** คำถามต้องคงสตริงไทยไว้ตามกฎของตัวตรวจ ทำให้ผู้เรียน EN เห็นเฉลยในคำถาม (ปัญหาที่ดีไซน์ของแบบทดสอบ ไม่ใช่การแปล)
 9. **คอมเมนต์ท้ายบรรทัดไทยในโค้ด** ถูกแปลเป็นอังกฤษในฉบับ EN ตามกฎ R10 ส่วนสตริงไทยที่ผู้เรียนต้องพิมพ์คงเดิม
+
+## แก้ไขจากการตรวจรอบสุดท้ายของทั้ง branch (final review)
+- Challenge / Debug Lab: สลับภาษาไม่ล้างโค้ด แชต และ terminal ของผู้เรียนอีก (workspace รีเซ็ตตามคีย์ของโจทย์ `problemId` ที่แฝดสองภาษาใช้ร่วมกัน; โจทย์ที่โมเดลสร้างไม่มี `problemId` จึงเริ่มใหม่ตามเดิม) — `AiTaskPage.jsx`, `CodingWorkspace.jsx`, `utils/aiTaskView.js`, serializer ส่ง `problemId`
+- `/locales/*` ตอบ `no-cache` (เดิม max-age 24 ชม. ทำให้หลัง deploy เห็นคีย์ดิบ) — `server/server.js`, `tests/static-cache-policy.test.js`
+- โหมดภาษาไทยคงชื่อ Debug Lab / Challenge เป็นอังกฤษ (navbar, routeTitles, aiTask section)
+- มินิเกม: `success_message` ใน module ที่แคชร่วมกันเป็นค่าว่าง หน้าจอใช้ `miniGame.subtopicDone` เอง; ShopPage เก็บ error เป็นคีย์ `i18n:`
+- `CONTENT_EN_PROBE_TTL_MS` ว่าง = ไม่ตั้งค่า; `content-en-check` ตรวจความยาวเทียบ VARCHAR ของคอลัมน์ `_en` (อ่านขนาดจาก `COLUMNS`)
+- Lumi ใช้ ค่ะ/คะ ใน `miniGame.*`; แก้เวลาในบันทึกงานรอบ 2 ให้ตรงเวลา commit; เพิ่มหมายเหตุใน handoff เรื่อง route ร่วมตอบอังกฤษในหน้าแอดมิน

@@ -1,6 +1,6 @@
 # i18n รอบ 2 — สรุปรวม Task 10–14 (ภาษา server, Lumi/AI task, ผลวัด Arcade, จดหมายระบบ)
 
-วันที่และเวลา: 2026-11-24 17:00
+วันที่และเวลา: 2026-11-24 08:21
 
 ## สรุปสิ่งที่แก้/เพิ่ม
 - **Task 10 — header ภาษา:** `server/i18n/lang.js` มี `requestLang(req)` คืน `'th'` หรือ `'en'` จาก `X-PyArena-Lang`
