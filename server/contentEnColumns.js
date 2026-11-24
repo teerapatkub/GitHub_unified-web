@@ -18,7 +18,9 @@ const present = new WeakMap(); // db -> Map(table -> Set(column))
 // per request, and the migration is still noticed without a restart.
 // CONTENT_EN_PROBE_TTL_MS overrides it (a test that migrates a running server).
 const missingTtl = () => {
-  const value = Number(process.env.CONTENT_EN_PROBE_TTL_MS);
+  // Empty or blank counts as unset: Number('') is 0, which would turn the throttle off.
+  const raw = String(process.env.CONTENT_EN_PROBE_TTL_MS ?? '').trim();
+  const value = raw === '' ? NaN : Number(raw);
   return Number.isFinite(value) && value >= 0 ? value : 60_000;
 };
 const missingUntil = new WeakMap(); // db -> Map(table -> timestamp)

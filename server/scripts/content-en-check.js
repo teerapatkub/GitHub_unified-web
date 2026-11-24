@@ -13,7 +13,7 @@
 // (migrate-content-en.js) skips a key that matches nothing, so without this check
 // a typo is English that silently never appears.
 //
-// The seven checks (each problem is tagged with its name):
+// The eight checks (each problem is tagged with its name):
 //   coverage      a seeded Thai row has no English
 //   code-slide    a code slide's code (comment lines removed) differs from the Thai
 //   fill-answer   a fill question's Thai answer is not in the English question
@@ -21,12 +21,15 @@
 //   choice-key    a `choices` key is not the exact Thai choice_text
 //   structure     client splitter (codeSlide.js) reads the English slide differently
 //   unknown-key   a file entry matches no seeded row (or matches several)
+//   length        English longer than its VARCHAR column (sizes read from migrate-content-en.js)
 //
 // The check functions are pure (rows + files in, problems out) so
 // tests/content-en-check.test.js can prove each one fires without a database.
 const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
+
+const { COLUMNS } = require('../migrate-content-en');
 
 const DEFAULT_DIR = path.join(__dirname, '..', 'content-en');
 const CODE_SLIDE_MODULE = path.join(__dirname, '..', '..', 'client', 'src', 'utils', 'codeSlide.js');
@@ -35,7 +38,21 @@ const THAI = /[฀-๿]/;
 const hasText = (value) => typeof value === 'string' && value.trim() !== '';
 const needsEnglish = (thai) => typeof thai === 'string' && THAI.test(thai);
 
-const LESSON_FILE = /^lesson-\d+-\d+\.json$/;
+// The size of each VARCHAR `_en` column, read from the loader's own column list so
+// the two cannot drift. A longer value would make the migration's UPDATE fail on
+// a fresh database. PostgreSQL counts characters, not UTF-16 units.
+const COLUMN_LIMIT = new Map(COLUMNS.flatMap(([table, column, type]) => {
+  const size = /^VARCHAR\((\d+)\)$/i.exec(type);
+  return size ? [[`${table}.${column}`, Number(size[1])]] : [];
+}));
+const tooLong = (table, column, value) => {
+  const limit = COLUMN_LIMIT.get(`${table}.${column}`);
+  if (limit == null || typeof value !== 'string') return null;
+  const length = [...value].length;
+  return length > limit ? { limit, length } : null;
+};
+
+const LESSON_FILE =/^lesson-\d+-\d+\.json$/;
 const FIXED_FILES = ['placement.json', 'survey.json', 'mini-game-world.json'];
 
 // ---------------------------------------------------------------- loading rows
@@ -232,6 +249,10 @@ function checkContent({ rows, files, splitCodeSlide, only = null }) {
   const problems = [];
   const touched = new Set(); // files that were read, so the summary lists them
   const add = (file, check, where, message) => problems.push({ file, check, where, message });
+  const checkLength = (file, where, table, column, value) => {
+    const over = tooLong(table, column, value);
+    if (over) add(file, 'length', where, `English is ${over.length} characters; ${table}.${column} holds at most ${over.limit}`);
+  };
 
   const globMatch = (name) => !only || only.globs.some((g) => g.test(name));
   const inScopeLesson = (lesson) => !only || only.lessonIds.has(lesson.lesson_id) || globMatch(lesson.file);
@@ -318,6 +339,7 @@ function checkContent({ rows, files, splitCodeSlide, only = null }) {
       if (needsEnglish(row.title) && !hasText(entry?.title)) add(fileName, 'coverage', where, 'slide title has no English');
       if (needsEnglish(row.content) && !hasText(entry?.content)) add(fileName, 'coverage', where, 'slide content has no English');
       if (!entry) continue;
+      checkLength(fileName, where, 'lesson_slides', 'slide_title_en', entry.title);
       if (hasText(entry.title)) {
         const stray = strayThaiLine(entry.title, [], row.title);
         if (stray) add(fileName, 'stray-thai', where, `Thai in the English title: ${stray.trim().slice(0, 80)}`);
@@ -360,6 +382,7 @@ function checkContent({ rows, files, splitCodeSlide, only = null }) {
         if (!row.choices.includes(thai)) {
           add(fileName, 'choice-key', where, `key ${JSON.stringify(thai)} is not the Thai choice_text of this question (copy it exactly)`);
         } else if (hasText(english)) {
+          checkLength(fileName, where, 'question_choices', 'choice_text_en', english);
           const stray = strayThaiLine(english, [], thai);
           if (stray) add(fileName, 'stray-thai', where, `Thai in the English choice ${JSON.stringify(thai)}: ${stray.trim().slice(0, 60)}`);
         }
@@ -437,7 +460,10 @@ function checkContent({ rows, files, splitCodeSlide, only = null }) {
       }
       for (const [key, english] of Object.entries(choices)) {
         if (!row.choices.includes(key)) add('placement.json', 'choice-key', where, `key ${JSON.stringify(key)} is not the Thai choice_text of this question (copy it exactly)`);
-        else if (hasText(english) && strayThaiLine(english, [], key)) add('placement.json', 'stray-thai', where, `Thai in the English choice ${JSON.stringify(key)}`);
+        else {
+          checkLength('placement.json', where, 'advanced_validation_choices', 'choice_text_en', english);
+          if (hasText(english) && strayThaiLine(english, [], key)) add('placement.json', 'stray-thai', where, `Thai in the English choice ${JSON.stringify(key)}`);
+        }
       }
       if (hasText(entry?.text)) {
         const stray = strayThaiLine(entry.text, [], thai);
@@ -475,6 +501,7 @@ function checkContent({ rows, files, splitCodeSlide, only = null }) {
         const optionWhere = `${where} option ${option.key}`;
         if (needsEnglish(option.text) && !hasText(optionEntry?.option_text)) add('survey.json', 'coverage', optionWhere, 'option text has no English');
         if (needsEnglish(option.description) && !hasText(optionEntry?.option_description)) add('survey.json', 'coverage', optionWhere, 'option description has no English');
+        checkLength('survey.json', optionWhere, 'survey_options', 'option_text_en', optionEntry?.option_text);
         strayIn(optionWhere, 'option text', optionEntry?.option_text, option.text);
         strayIn(optionWhere, 'option description', optionEntry?.option_description, option.description);
       }
@@ -499,6 +526,7 @@ function checkContent({ rows, files, splitCodeSlide, only = null }) {
         for (const column of ['name', 'description']) {
           const where = `${label} ${key} ${column}`;
           if (needsEnglish(row[column]) && !hasText(entry?.[column])) add('mini-game-world.json', 'coverage', where, 'has no English');
+          checkLength('mini-game-world.json', where, label === 'location' ? 'mini_game_locations' : 'mini_game_npcs', `${column}_en`, entry?.[column]);
           if (hasText(entry?.[column]) && strayThaiLine(entry[column], [], row[column])) add('mini-game-world.json', 'stray-thai', where, 'Thai in the English text');
         }
       }
@@ -646,7 +674,7 @@ async function main(argv) {
   return report(result, expectedFiles(rows, only), { all: args.all });
 }
 
-module.exports = { checkContent, commentFree, splitComments, loadRows, loadSeededRows, readFiles, parseOnly, expectedFiles, report, LESSON_FILE, FIXED_FILES, needsEnglish };
+module.exports = { checkContent, COLUMN_LIMIT, commentFree, splitComments, loadRows, loadSeededRows, readFiles, parseOnly, expectedFiles, report, LESSON_FILE, FIXED_FILES, needsEnglish };
 
 if (require.main === module) {
   main(process.argv.slice(2)).then(

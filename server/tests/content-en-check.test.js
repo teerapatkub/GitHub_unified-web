@@ -1,11 +1,11 @@
-// Proves each of the seven checks in scripts/content-en-check.js fires on the
+// Proves each of the eight checks in scripts/content-en-check.js fires on the
 // defect it exists for, and stays quiet on a correct translation. Synthetic rows
 // and files, no database: the check functions are pure.
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const test = require('node:test');
 const { pathToFileURL } = require('node:url');
-const { checkContent, commentFree, splitComments, parseOnly } = require('../scripts/content-en-check');
+const { checkContent, COLUMN_LIMIT, commentFree, splitComments, parseOnly } = require('../scripts/content-en-check');
 
 const TITLE = 'บทที่หนึ่ง';
 const CODE_TH = 'อธิบายตัวอย่างนี้\nตัวอย่างโค้ด:\nname = "สมชาย"\nprint(len(name))\nผลลัพธ์:\n5';
@@ -69,6 +69,43 @@ const checks = (problems) => [...new Set(problems.map((p) => p.check))].sort();
 
 test('a correct translation has no problems', () => {
   assert.deepEqual(run(goodFiles()), []);
+});
+
+test('8 length: English longer than its VARCHAR column', () => {
+  // The limits come from the loader's own column list, not a copy of it.
+  assert.deepEqual(
+    [...COLUMN_LIMIT].sort(),
+    [
+      ['advanced_validation_choices.choice_text_en', 500],
+      ['lesson_slides.slide_title_en', 255],
+      ['mini_game_locations.name_en', 100],
+      ['mini_game_npcs.name_en', 100],
+      ['question_choices.choice_text_en', 255],
+      ['survey_options.option_text_en', 100],
+    ],
+  );
+  const long = (n) => 'a'.repeat(n);
+  const lengthProblems = (files) => run(files).filter((p) => p.check === 'length');
+
+  // At the limit is fine; one over is reported, with the file and where.
+  const edit = (change) => {
+    const files = goodFiles();
+    change(files);
+    return lengthProblems(files);
+  };
+  assert.deepEqual(edit((f) => { f[0].json.slides[0].title = long(255); }), []);
+  const slide = edit((f) => { f[0].json.slides[0].title = long(256); });
+  assert.equal(slide.length, 1);
+  assert.equal(slide[0].file, 'lesson-1-1.json');
+  assert.match(slide[0].message, /256 characters.*lesson_slides\.slide_title_en.*255/);
+  assert.equal(edit((f) => { f[0].json.questions[0].choices['ถูก'] = long(256); }).length, 1);
+  assert.equal(edit((f) => { f[1].json.questions[0].choices['ตัวเลือกหนึ่ง'] = long(501); }).length, 1);
+  assert.deepEqual(edit((f) => { f[1].json.questions[0].choices['ตัวเลือกหนึ่ง'] = long(500); }), []);
+  assert.equal(edit((f) => { f[2].json.questions[0].options[0].option_text = long(101); }).length, 1);
+  assert.equal(edit((f) => { f[3].json.locations[0].name = long(101); }).length, 1);
+  // A TEXT column has no limit, and the Thai side of a character count is by character.
+  assert.deepEqual(edit((f) => { f[0].json.slides[0].content = `${CODE_EN}\n${long(5000)}`; }).length, 0);
+  assert.deepEqual(edit((f) => { f[0].json.slides[0].title = '😀'.repeat(255); }), []);
 });
 
 test('1 coverage: a seeded Thai row without English', () => {
