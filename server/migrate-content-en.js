@@ -33,6 +33,7 @@ const COLUMNS = [
   ['survey_options', 'option_text_en', 'VARCHAR(100)'],
   ['survey_options', 'option_description_en', 'TEXT'],
   ['mini_game_dialogues', 'dialogue_text_en', 'TEXT'],
+  ['mini_game_choices', 'choice_text_en', 'TEXT'],
   ['mini_game_locations', 'name_en', 'VARCHAR(100)'],
   ['mini_game_locations', 'description_en', 'TEXT'],
   ['mini_game_npcs', 'name_en', 'VARCHAR(100)'],
@@ -129,6 +130,20 @@ async function fillLesson(db, file) {
           AND dialogue_text_en IS NULL AND lesson_id IN (${LESSON_IDS}) ${exercise}`,
       params,
     );
+    // Branch buttons of this dialogue, by `choice_order`. Same dialogue key.
+    for (const choice of line.choices || []) {
+      const choiceOrder = Number(choice.order);
+      const choiceText = text(choice.text);
+      if (!Number.isInteger(choiceOrder) || !choiceText) continue;
+      await db.query(
+        `UPDATE mini_game_choices SET choice_text_en = ?
+          WHERE choice_order = ? AND choice_text_en IS NULL
+            AND dialogue_id IN (SELECT dialogue_id FROM mini_game_dialogues
+                                 WHERE dialogue_order = ? AND branch_key = ? AND dialogue_phase = ?
+                                   AND lesson_id IN (${LESSON_IDS}) ${exercise})`,
+        [choiceText, choiceOrder, ...params.slice(1)],
+      );
+    }
   }
 }
 

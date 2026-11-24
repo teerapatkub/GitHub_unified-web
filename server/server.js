@@ -7160,8 +7160,9 @@ app.get('/api/mini-game/modules/:moduleId', async (req, res) => {
             miniGameFileRows = fileRows;
         }
 
+        const choiceEn = await enSelect(db, 'mini_game_choices', ['choice_text_en'], 'c');
         const [choiceRows] = await db.execute(
-            `SELECT c.choice_id, c.dialogue_id, c.choice_text,
+            `SELECT c.choice_id, c.dialogue_id, c.choice_text${choiceEn},
                     c.next_dialogue_id, c.next_branch_key, c.choice_order
              FROM mini_game_choices c
              JOIN mini_game_dialogues d ON d.dialogue_id = c.dialogue_id

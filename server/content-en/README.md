@@ -51,7 +51,8 @@ One file per lesson, named by the lesson's position: `lesson-1-1.json` is chapte
       "order": 0,
       "branch_key": "default",
       "phase": "pre_submit",
-      "text": "<what the NPC says>"
+      "text": "<what the NPC says>",
+      "choices": [{ "order": 1, "text": "<English for the button>" }]
     }
   ]
 }
@@ -63,6 +64,7 @@ One file per lesson, named by the lesson's position: `lesson-1-1.json` is chapte
 | slide | that lesson + `lesson_slides.slide_order` = `order` |
 | question | that lesson + `lesson_quizzes.quiz_type` (`pre` or `post`) + `quiz_questions.question_order` = `order` |
 | choice | that question + the exact Thai `choice_text` (the key of `choices`) |
+| dialogue choice (button) | that dialogue (same key) + `mini_game_choices.choice_order` = `order` |
 | dialogue | that lesson + `exercise_order` + `order` (`dialogue_order`) + `branch_key` + `phase` (`dialogue_phase`) |
 
 `exercise_order` is the dialogue's own `mini_game_dialogues.exercise_order`
@@ -153,8 +155,6 @@ line as `location_name_en`, `location_description_en`, `npc_name_en`,
 
 - The promotion exam is a question bank in `promotionExamRoutes.js` (not a
   database table); its English (`prompt_en`, `choices_en`) is written there.
-- Mini-game dialogue choice buttons (`mini_game_choices.choice_text`) have no
-  English column yet.
 
 ## Adding or fixing translations later
 

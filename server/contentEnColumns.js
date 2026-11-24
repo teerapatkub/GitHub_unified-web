@@ -13,6 +13,15 @@
 // what lets a server that started before the migration pick the columns up
 // without a restart.
 const present = new WeakMap(); // db -> Map(table -> Set(column))
+// A table with columns still missing is not probed again for this long, so a
+// database that has not been migrated costs one catalog read a minute, not one
+// per request, and the migration is still noticed without a restart.
+// CONTENT_EN_PROBE_TTL_MS overrides it (a test that migrates a running server).
+const missingTtl = () => {
+  const value = Number(process.env.CONTENT_EN_PROBE_TTL_MS);
+  return Number.isFinite(value) && value >= 0 ? value : 60_000;
+};
+const missingUntil = new WeakMap(); // db -> Map(table -> timestamp)
 
 async function existingColumns(db, table, columns) {
   let perDb = present.get(db);
@@ -20,6 +29,9 @@ async function existingColumns(db, table, columns) {
   let have = perDb.get(table);
   if (!have) perDb.set(table, (have = new Set()));
   if (columns.every((column) => have.has(column))) return columns;
+  let waits = missingUntil.get(db);
+  if (!waits) missingUntil.set(db, (waits = new Map()));
+  if (Date.now() < (waits.get(table) || 0)) return columns.filter((column) => have.has(column));
   try {
     const [rows] = await db.execute(
       'SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = ?',
@@ -29,7 +41,9 @@ async function existingColumns(db, table, columns) {
   } catch {
     // A catalog we cannot read is treated as "no English columns yet".
   }
-  return columns.filter((column) => have.has(column));
+  const found = columns.filter((column) => have.has(column));
+  if (found.length < columns.length) waits.set(table, Date.now() + missingTtl());
+  return found;
 }
 
 /**

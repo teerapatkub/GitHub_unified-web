@@ -377,7 +377,7 @@ const isCurrentSubtopicCompleted = useMemo(() => {
         return [{
           destinationIndex,
           dialogueId: String(targetId),
-          choiceText: choice.choice_text,
+          choice, // shown with choiceText(choice, lang) at render time
         }];
       });
 

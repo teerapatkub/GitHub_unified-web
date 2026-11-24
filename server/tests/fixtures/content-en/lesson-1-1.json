@@ -20,7 +20,9 @@
     }
   ],
   "dialogues": [
-    { "exercise_order": "START", "order": 0, "branch_key": "default", "phase": "pre_submit", "text": "Fixture start line zero" },
-    { "exercise_order": "1A", "order": 0, "branch_key": "default", "phase": "pre_submit", "text": "Fixture 1A line zero" }
+    { "exercise_order": "START", "order": 0, "branch_key": "default", "phase": "pre_submit", "text": "Fixture start line zero",
+      "choices": [{ "order": 1, "text": "Fixture choice one" }] },
+    { "exercise_order": "1A", "order": 0, "branch_key": "default", "phase": "pre_submit", "text": "Fixture 1A line zero",
+      "choices": [{ "order": 1, "text": "Fixture other exercise choice" }] }
   ]
 }

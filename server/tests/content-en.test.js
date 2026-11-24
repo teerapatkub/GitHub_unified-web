@@ -10,6 +10,7 @@ const { Pool } = require('pg');
 const { createTestDatabase, startServer } = require('./helpers/start-server');
 const { migrateContentEn } = require('../migrate-content-en');
 const { PROMOTION_STAGES, publicExam } = require('../promotionExamRoutes');
+const { enSelect } = require('../contentEnColumns');
 
 const FIXTURES = path.join(__dirname, 'fixtures', 'content-en');
 const NO_FILES = path.join(__dirname, 'fixtures', 'content-en-none');
@@ -28,7 +29,7 @@ const compat = (pool) => {
 
 test('English content: columns, loader and API', { timeout: 600_000 }, async (t) => {
   const url = await createTestDatabase(t, 'pyarena_contenten');
-  const server = await startServer(t, { url, env: { LLM_BASE_URL: '', LLM_CHAT_MODEL: '' } });
+  const server = await startServer(t, { url, env: { LLM_BASE_URL: '', LLM_CHAT_MODEL: '', CONTENT_EN_PROBE_TTL_MS: '0' } });
   const pool = new Pool({ connectionString: url, ssl: false });
   pool.on('error', () => {});
   t.after(() => pool.end());
@@ -120,6 +121,21 @@ test('English content: columns, loader and API', { timeout: 600_000 }, async (t)
     assert.equal(start.dialogue_text_en, 'Fixture start line zero');
     const oneA = await one("SELECT dialogue_text_en FROM mini_game_dialogues WHERE lesson_id = 1 AND exercise_order = '1A' AND dialogue_order = 0 AND branch_key = 'default'");
     assert.equal(oneA.dialogue_text_en, 'Fixture 1A line zero');
+  });
+
+  await t.test('mini-game branch buttons get English by dialogue key and choice order', async () => {
+    const d = await one("SELECT dialogue_id FROM mini_game_dialogues WHERE lesson_id = 1 AND exercise_order = 'START' AND dialogue_order = 0 AND branch_key = 'default'");
+    const other = await one("SELECT dialogue_id FROM mini_game_dialogues WHERE lesson_id = 1 AND exercise_order = '1A' AND dialogue_order = 0 AND branch_key = 'default'");
+    await pool.query("INSERT INTO mini_game_choices (choice_id, dialogue_id, choice_text, choice_order) VALUES (95001, $1, 'ตัวเลือกหนึ่ง', 1), (95002, $1, 'ตัวเลือกสอง', 2), (95003, $2, 'ตัวเลือกอื่น', 1)", [d.dialogue_id, other.dialogue_id]);
+    await migrateContentEn(db, FIXTURES);
+    const rows = (await pool.query('SELECT choice_id, choice_text, choice_text_en FROM mini_game_choices WHERE choice_id IN (95001, 95002, 95003) ORDER BY choice_id')).rows;
+    assert.deepEqual(rows.map((r) => r.choice_text_en), ['Fixture choice one', null, 'Fixture other exercise choice']);
+    assert.equal(rows[0].choice_text, 'ตัวเลือกหนึ่ง');
+    await new Promise((resolve) => setTimeout(resolve, 2100)); // module cache
+    const mini = await get('/api/mini-game/modules/1');
+    const served = mini.body.subtopics.flatMap((s) => s.dialogue_choices).find((c) => c.choice_id === 95001);
+    assert.equal(served.choice_text_en, 'Fixture choice one');
+    assert.equal(served.choice_text, 'ตัวเลือกหนึ่ง');
   });
 
   await t.test('api returns _en fields and the Thai ones unchanged', async () => {
@@ -219,4 +235,21 @@ test('English content: columns, loader and API', { timeout: 600_000 }, async (t)
     assert.ok(served.body.exam.questions[0].prompt_en);
     assert.equal(served.body.exam.questions[0].choices_en.length, served.body.exam.questions[0].choices.length);
   });
+});
+
+// A database that has not been migrated is probed once a minute, not once per request.
+test('a missing _en column is probed once within the TTL', async () => {
+  let probes = 0;
+  const db = { execute: async () => { probes += 1; return [[{ column_name: 'title' }]]; } };
+  assert.equal(await enSelect(db, 'ttl_table', ['content_en']), '');
+  assert.equal(await enSelect(db, 'ttl_table', ['content_en']), '');
+  assert.equal(probes, 1);
+  await enSelect(db, 'ttl_other', ['content_en']); // another table is probed on its own
+  assert.equal(probes, 2);
+  // A column that exists is never probed again.
+  const migrated = { execute: async () => { probes += 1; return [[{ column_name: 'content_en' }]]; } };
+  assert.equal(await enSelect(migrated, 't', ['content_en'], 'x'), ', x.content_en');
+  const before = probes;
+  await enSelect(migrated, 't', ['content_en']);
+  assert.equal(probes, before);
 });

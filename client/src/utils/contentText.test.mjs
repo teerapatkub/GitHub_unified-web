@@ -64,3 +64,11 @@ test('questionText, surveyText and dialogueText fall back to Thai', () => {
   assert.equal(dialogueText({ dialogue_text: 'สวัสดี', dialogue_text_en: 'Hello' }, 'en'), 'Hello');
   assert.equal(dialogueText({ dialogue_text: 'สวัสดี' }, 'en'), 'สวัสดี');
 });
+
+test('a mini-game branch choice row shows English but is submitted and logged in Thai', () => {
+  const row = { choice_id: 7, dialogue_id: 3, choice_text: 'ไปต่อ', choice_text_en: 'Continue', next_dialogue_id: 9, choice_order: 1 };
+  assert.equal(choiceText(row, 'en'), 'Continue');
+  assert.equal(choiceText(row, 'th'), 'ไปต่อ');
+  assert.equal(choiceValue(row), 'ไปต่อ');
+  assert.equal(choiceText({ ...row, choice_text_en: null }, 'en'), 'ไปต่อ');
+});
