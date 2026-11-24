@@ -1176,3 +1176,27 @@ Arcade ย้ายครบแล้ว (ticket 18) ตอนนี้สวม
   - state/error เก็บคีย์ขึ้นต้น `i18n:` แล้วแปลตอน render ด้วย `authMessage(t, msg)` (`auth/session.js`)
   - ห้ามใส่ `lang` หรือ `t` ใน effect ที่รีเซ็ต state มิฉะนั้นสลับภาษาแล้วสถานะหาย
   - หน้า `admin/*` ยังเป็นภาษาไทยตามเดิม ไม่อยู่ในขอบเขต
+
+## 2026-11-24 — i18n รอบ 2: ข้อความจาก server ตามภาษา (Task 10–14, `git log --stat 292d7e0..HEAD`)
+เป้าหมาย: เลือกภาษาไหนเห็นภาษานั้นล้วนจาก server ด้วย ไม่แตะคะแนน รางวัล หรือผลตัดสิน (ไม่มี header = ไทยเหมือนเดิม)
+
+**สัญญาที่เปลี่ยน (อ่านก่อน merge):**
+- **Header `X-PyArena-Lang`** (`th`/`en`) ส่งมากับทุกคำขอจาก `auth/session.js`; server อ่านด้วย `requestLang(req)` (`server/i18n/lang.js`)
+- **คีย์ข้อความ server** — `msg(req, 'area.key', vars)` ใน `server/i18n/messages.js`, ข้อความอยู่ `server/i18n/areas/*.js` (ราว 300 คีย์ ไทย+อังกฤษ)
+  ห้ามเขียนข้อความตรงใน route ใหม่ และ response 500 ที่ผู้เรียนเห็นเป็นข้อความกลาง ไม่ส่ง `err.message` ดิบอีกแล้ว
+- **โจทย์ฝึก AI (Hard Challenge / Debug Lab):** `learning_ai_tasks.lang`; ขออีกภาษาได้โจทย์ข้อเดียวกัน (เทส/รางวัลเท่าเดิม)
+  จ่ายรางวัลครั้งเดียวต่อโจทย์ และแก้ race ตอน submit
+- **Mailbox `_en`:** `user_mailbox.title_en`/`content_en` (`GET /api/mailbox/:userId` ส่งมาเอง); จดหมายระบบเก็บสองภาษา
+  จดหมายแอดมินเก็บแค่ที่เขียน; client เลือกด้วย `pickLocalized`. Arcade: `arcade_round_history.quality_feedback_en`
+  (migration `202611240001`, `202611240002`)
+
+**ไฟล์ของ Person 1 ที่แตะ:** `server/problemGrader.js`, `server/miniGameGrader.js`, `server/lessonContentRoutes.js`,
+`server/placementRoutes.js`, `server/promotionExamRoutes.js`, `server/tutorials.js`, `server/pythonErrorMessages.mjs`,
+`server/ai/lumi-rules.js`, `server/scripts/grader-test.js`, `server/scripts/error-messages-test.js`,
+`server/migrate-ai-task-lang.js`, `client/src/components/learning/AiTaskPage.jsx`, `client/src/utils/friendlyPyError.js`,
+`client/src/utils/lumiChat.js`, `client/src/utils/lumiPrompt.js`, `client/src/App.jsx`
+**ไฟล์ของ Person 2 ที่แตะ:** `server/competitiveAi.js`, `server/auth/index.js`, `client/src/pages/CompetitiveArena.jsx`
+(เลือกภาษาจดหมายด้วย `pickLocalized`) และใน `server/server.js` ส่วน Competitive/mailbox
+(`createCompetitiveMailbox`, `sendCompetitiveResultMail`, จดหมายอันดับตอนปิดโจทย์)
+- **ข้อควรรู้ CompetitiveArena:** จดหมายอันดับตอนปิดโจทย์เดิมเก็บอังกฤษใน `title`/`content` ตอนนี้เก็บไทยรูปที่ `getLocalizedMail*` จับคู่
+  และอังกฤษใน `_en`; ห้ามเปลี่ยนข้อความไทยของจดหมายระบบโดยไม่เช็คตัวจับคู่
