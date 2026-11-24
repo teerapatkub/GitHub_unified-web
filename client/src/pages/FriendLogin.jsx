@@ -8,6 +8,7 @@ import { getSupabaseClient } from '../supabaseClient';
 import { authMessage, authRequest, acceptEmailSession, completeOAuthSignIn, currentPlayer, initializeAuth, isOAuthReturn, isRecovery, signOut, startGoogleSignIn } from '../auth/session';
 import { toast } from '../components/ui/toast.js';
 import { fetchWhenServerReady } from '../config/startupRetry.js';
+import { choiceText, questionText, surveyText } from '../utils/contentText.js';
 
 
 // ======================================================
@@ -33,7 +34,7 @@ const getPasswordStrength = (password) => {
 // MAIN COMPONENT
 // ======================================================
 export default function LoginPage({ onLoginSuccess, sessionUser }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   // error/success hold a key ("i18n:...") or server text; translate at render.
   const tr = (message) => authMessage(t, message);
   const [step, setStep] = useState("login");
@@ -449,9 +450,14 @@ export default function LoginPage({ onLoginSuccess, sessionUser }) {
               {t("login.questionOf", { n: assessmentStep + 1, total: assessmentQuestions.length })}
             </span>
           </div>
-          <h2 className="text-2xl font-bold mb-8 text-pysim-on-surface">{currentQ.question_text}</h2>
+          <h2 className="text-2xl font-bold mb-8 text-pysim-on-surface">{questionText(currentQ, i18n.language)}</h2>
           <div className="grid gap-4">
-            {currentQ.choices?.map((c) => (
+            {currentQ.choices?.map((choice) => {
+              // Shown in the chosen language, submitted as the Thai text the
+              // server grades against. A choice is a plain string until the
+              // API sends `choice_text_en` beside it.
+              const c = typeof choice === "string" ? choice : choice.choice_text;
+              return (
               <button
                 key={c}
                 onClick={() => setAssessmentAnswers({ ...assessmentAnswers, [assessmentStep]: c })}
@@ -461,9 +467,10 @@ export default function LoginPage({ onLoginSuccess, sessionUser }) {
                     : "border-pysim-outline-variant hover:border-pysim-primary/50 text-pysim-on-surface-variant"
                 }`}
               >
-                {c}
+                {choiceText(choice, i18n.language)}
               </button>
-            ))}
+              );
+            })}
           </div>
           <div className="mt-10 flex justify-between items-center border-t pt-8">
             <button
@@ -528,7 +535,7 @@ export default function LoginPage({ onLoginSuccess, sessionUser }) {
                   style={{ width: `${((surveyStep + 1) / surveySteps.length) * 100}%` }}
                 />
               </div>
-              <h2 className="text-xl font-bold mb-6">{currentSurvey.title}</h2>
+              <h2 className="text-xl font-bold mb-6">{surveyText(currentSurvey, i18n.language, "title")}</h2>
               <div className="space-y-4">
                 {currentSurvey.options.map((opt) => (
                   <button
@@ -540,8 +547,8 @@ export default function LoginPage({ onLoginSuccess, sessionUser }) {
                         : "border-pysim-outline-variant"
                     }`}
                   >
-                    <div className="font-bold text-pysim-on-surface">{opt.label}</div>
-                    <div className="text-sm text-pysim-on-surface-variant">{opt.description}</div>
+                    <div className="font-bold text-pysim-on-surface">{surveyText(opt, i18n.language, "option_text")}</div>
+                    <div className="text-sm text-pysim-on-surface-variant">{surveyText(opt, i18n.language, "option_description")}</div>
                   </button>
                 ))}
               </div>
@@ -555,7 +562,7 @@ export default function LoginPage({ onLoginSuccess, sessionUser }) {
               {currentSurvey.img && (
                 <img src={`/${currentSurvey.img}`} className="w-48 mb-6" alt="" />
               )}
-              <p className="text-pysim-on-surface-variant text-center">{currentSurvey.text}</p>
+              <p className="text-pysim-on-surface-variant text-center">{surveyText(currentSurvey, i18n.language, "description")}</p>
             </div>
           </div>
         </div>

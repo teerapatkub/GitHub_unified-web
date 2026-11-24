@@ -5,10 +5,11 @@ import { authMessage } from '../auth/session.js';
 import ProgressCelebration from '../components/learning/ProgressCelebration';
 import { requestJson } from '../config/api-client.js';
 import SkeletonLoading from '../components/ui/Skeleton.jsx';
+import { choiceText, choiceValue, questionText } from '../utils/contentText.js';
 
 
 export default function PromotionExamPage({ user, onUserRefresh, onNavigate }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [exam, setExam] = useState(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -169,9 +170,12 @@ export default function PromotionExamPage({ user, onUserRefresh, onNavigate }) {
                       {index + 1}
                     </div>
                     <div className="flex-1">
-                      <h2 className="text-base font-bold leading-7 text-slate-900">{question.prompt}</h2>
+                      <h2 className="text-base font-bold leading-7 text-slate-900">{questionText(question, i18n.language)}</h2>
                       <div className="mt-4 grid gap-3">
-                        {(question.choices || []).map((choice) => {
+                        {(question.choices || []).map((item, choiceIndex) => {
+                          // Shown in the chosen language, submitted as the original
+                          // (Thai) text the server grades against.
+                          const choice = choiceValue(item);
                           const active = selected === choice;
                           return (
                             <button
@@ -184,7 +188,7 @@ export default function PromotionExamPage({ user, onUserRefresh, onNavigate }) {
                                   : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
                               }`}
                             >
-                              {choice}
+                              {choiceText(item, i18n.language, question.choices_en?.[choiceIndex])}
                             </button>
                           );
                         })}

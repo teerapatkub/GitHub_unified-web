@@ -4,6 +4,7 @@ import { EDITOR_FONT_FAMILY } from '../utils/editorFont.js';
 import { useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { problemTitle, problemDescription } from "../utils/problemText";
+import { choiceText, dialogueText } from "../utils/contentText";
 import {
   Play,
   CheckCircle2,
@@ -333,7 +334,7 @@ const isCurrentSubtopicCompleted = useMemo(() => {
     || (subtopic.dialogues || []).some((dialogue) => getDialogueChoices(subtopic, dialogue).length > 0)
   )), [subtopics]);
   const currentDialogueText = programDialogue?.text
-    ?? currentDialogue?.dialogue_text
+    ?? (currentDialogue ? dialogueText(currentDialogue, lang) || undefined : undefined)
     ?? (String(currentSubtopic?.exercise_order ?? "") === "end"
       ? getDefaultEndDialogues(t)[0].dialogue_text
       : t("miniGame.noDialogue"));
@@ -1184,7 +1185,7 @@ const handleSubmit = async () => {
         dialogueTypingTimerRef.current = null;
         dialogueAudioRef.current?.pause();
         if (dialogueAudioRef.current) dialogueAudioRef.current.currentTime = 0;
-        setDisplayedDialogueText(choiceDialogue.dialogue_text || "");
+        setDisplayedDialogueText(dialogueText(choiceDialogue, lang));
       }
     }
     setProgramDialogue({
@@ -1749,7 +1750,7 @@ if (result?.is_module_completed) {
             onClick={() => handleDialogueChoice(choice)}
             className="rounded-xl border border-indigo-100 bg-indigo-50 px-6 py-2 text-left text-sm font-bold text-indigo-700 transition-all hover:bg-indigo-100 active:scale-[0.98]"
           >
-            {choice.choice_text}
+            {choiceText(choice, lang)}
           </button>
         ))}
       </div>

@@ -3,7 +3,14 @@ import { motion, AnimatePresence } from "framer-motion";
 import { ChevronLeft, ChevronRight, Play } from "lucide-react";
 import { useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { contentDescription, contentTitle } from "../utils/contentText";
+import {
+  choiceText,
+  contentDescription,
+  contentTitle,
+  questionText,
+  slideContent,
+  slideTitle as contentSlideTitle,
+} from "../utils/contentText";
 import usePyodide from "../hooks/usePyodide";
 import friendlyPyError from "../utils/friendlyPyError";
 import { sanitizePyErrorText } from "../utils/sanitizePyErrorText.js";
@@ -22,7 +29,10 @@ const buildSlideCodeKey = (slide, index) =>
   `${slide?.title || "slide"}-${slide?.src || "no-src"}-${index}`;
 
 // Quiz slides carry titleKey; lesson slides carry the title from the database.
-const slideTitle = (t, slide) => (slide?.titleKey ? t(slide.titleKey) : slide?.title);
+// The language is chosen here, at render time, so switching updates the slide
+// without reloading it. `title` stays the Thai text: it also keys the editable code.
+const slideTitle = (t, slide, lang) =>
+  slide?.titleKey ? t(slide.titleKey) : contentSlideTitle(slide, lang);
 
 export default function LessonPage({
   onNavigate,
@@ -82,7 +92,8 @@ export default function LessonPage({
     : null;
   // Code slides mix an explanation, the code and its printed output; only the
   // code goes into the editor and the runner (utils/codeSlide.js).
-  const codeParts = slide?.code ? splitCodeSlide(slide.content) : null;
+  const slideBody = slide ? slideContent(slide, i18n.language) : "";
+  const codeParts = slide?.code ? splitCodeSlide(slideBody) : null;
   const currentCode = codeSlideKey
     ? editableCodes[codeSlideKey] ?? codeParts?.code ?? ""
     : "";
@@ -164,8 +175,10 @@ export default function LessonPage({
         const lessonSlides = Array.isArray(slidesData)
           ? slidesData.map((item) => ({
               title: item.title,
+              title_en: item.slide_title_en ?? item.title_en,
               src: assetUrl(item.slide_src),
               content: item.slide_content,
+              content_en: item.slide_content_en,
               code: item.slide_type === "code",
               video: item.slide_type === "video",
               quiz: false,
@@ -181,8 +194,14 @@ export default function LessonPage({
             quiz: true,
             quizId: quiz.quiz_type,
             questions: (quiz.questions || []).map((question) => ({
+              // Both languages are kept and chosen at render. An answer is the
+              // Thai `choice_text`, which is what the server grades against.
               question: question.question_text,
-              choices: question.choices?.map((choice) => choice.choice_text) || [],
+              question_en: question.question_text_en,
+              choices: question.choices?.map((choice) => ({
+                choice_text: choice.choice_text,
+                choice_text_en: choice.choice_text_en,
+              })) || [],
               type: question.question_type === "fill" ? "fill" : "choice",
             })),
           })
@@ -474,7 +493,7 @@ export default function LessonPage({
               className="space-y-6"
             >
               <h2 className="text-2xl font-bold text-pysim-on-surface">
-                {slideTitle(t, slide)}
+                {slideTitle(t, slide, i18n.language)}
               </h2>
               {isQuiz && quizId === "pre" && !quizLocked.pre ? (
                 <p className="rounded-lg bg-pysim-primary/5 px-4 py-3 text-sm text-pysim-on-surface">
@@ -484,17 +503,17 @@ export default function LessonPage({
 
               {!isQuiz && !slide.code && (
                 <div className="space-y-5">
-                  {slide.content && (
+                  {slideBody && (
                     <div className="rounded-2xl border border-pysim-outline-variant/10 bg-pysim-surface-low p-6">
                       <p className="whitespace-pre-line text-lg leading-8 text-pysim-on-surface">
-                        {slide.content}
+                        {slideBody}
                       </p>
                     </div>
                   )}
                   {slide.src && (slide.video ? (
-                    <video key={slide.src} src={slide.src} controls preload="metadata" aria-label={slideTitle(t, slide)} className="mx-auto max-h-[420px] w-full rounded-lg" />
+                    <video key={slide.src} src={slide.src} controls preload="metadata" aria-label={slideTitle(t, slide, i18n.language)} className="mx-auto max-h-[420px] w-full rounded-lg" />
                   ) : (
-                    <SlideImage key={slide.src} src={slide.src} alt={slideTitle(t, slide) || t("lesson.slideAlt")} />
+                    <SlideImage key={slide.src} src={slide.src} alt={slideTitle(t, slide, i18n.language) ||t("lesson.slideAlt")} />
                   ))}
                 </div>
               )}
@@ -582,7 +601,7 @@ export default function LessonPage({
                     }`}
                   >
                     <p id={`q-${quizId}-${index}`} className="mb-3 font-bold text-pysim-on-surface">
-                      {index + 1}. {question.question}
+                      {index + 1}. {questionText({ question_text: question.question, question_text_en: question.question_en }, i18n.language)}
                     </p>
 
                     {question.type === "choice" && (
@@ -592,24 +611,24 @@ export default function LessonPage({
                           key={choiceIndex}
                           type="button"
                           role="radio"
-                          aria-checked={answers[index] === choice}
+                          aria-checked={answers[index] === choice.choice_text}
                           disabled={isLocked}
                           onClick={() =>
                             {
                               setQuizStatusMessage("");
                               setAnswersByQuiz((prev) => ({
                                 ...prev,
-                                [quizId]: { ...prev[quizId], [index]: choice },
+                                [quizId]: { ...prev[quizId], [index]: choice.choice_text },
                               }));
                             }
                           }
                           className={`mb-2 block w-full rounded-lg px-4 py-3 text-left text-base font-medium transition-all ${
-                            answers[index] === choice
+                            answers[index] === choice.choice_text
                               ? "bg-pysim-primary text-white"
                               : "bg-white text-pysim-on-surface hover:bg-slate-50"
                           }`}
                         >
-                          {choice}
+                          {choiceText(choice, i18n.language)}
                         </button>
                       ))}
                       </div>
