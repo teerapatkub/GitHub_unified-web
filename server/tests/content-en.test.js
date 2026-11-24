@@ -8,7 +8,7 @@ const path = require('node:path');
 const test = require('node:test');
 const { Pool } = require('pg');
 const { createTestDatabase, startServer } = require('./helpers/start-server');
-const { migrateContentEn } = require('../migrate-content-en');
+const { migrateContentEn, COLUMNS } = require('../migrate-content-en');
 const { PROMOTION_STAGES, publicExam } = require('../promotionExamRoutes');
 const { enSelect } = require('../contentEnColumns');
 
@@ -44,6 +44,44 @@ test('English content: columns, loader and API', { timeout: 600_000 }, async (t)
       WHERE lq.lesson_id = 1 AND lq.quiz_type = 'post' ORDER BY q.question_order, q.question_id`)).rows;
   const answersBefore = await correctAnswers();
   assert.ok(answersBefore.length > 0);
+
+  // Registered as startup migration 202611240003, so a freshly seeded database is
+  // English the moment the server has booted. Sampled by what a learner meets first.
+  await t.test('a fresh boot has English in the sampled rows', async () => {
+    const thai = /[฀-๿]/;
+    const samples = {
+      'slide 1 of lesson 1': await one(
+        'SELECT slide_title_en AS v FROM lesson_slides WHERE lesson_id = 1 AND slide_order = 1'),
+      'slide body of lesson 1': await one(
+        'SELECT slide_content_en AS v FROM lesson_slides WHERE lesson_id = 1 AND slide_order = 1'),
+      'a quiz choice': await one(
+        `SELECT c.choice_text_en AS v FROM lesson_quizzes lq JOIN quiz_questions q ON q.quiz_id = lq.quiz_id
+           JOIN question_choices c ON c.question_id = q.question_id
+          WHERE lq.lesson_id = 1 AND lq.quiz_type = 'post' AND c.choice_text_en IS NOT NULL
+          ORDER BY q.question_order, c.choice_id LIMIT 1`),
+      'a survey option': await one(
+        'SELECT option_text_en AS v FROM survey_options WHERE option_text_en IS NOT NULL ORDER BY 1 LIMIT 1'),
+      'a placement choice': await one(
+        'SELECT choice_text_en AS v FROM advanced_validation_choices WHERE choice_text_en IS NOT NULL ORDER BY 1 LIMIT 1'),
+      'a mini-game dialogue line': await one(
+        'SELECT dialogue_text_en AS v FROM mini_game_dialogues WHERE lesson_id = 1 AND dialogue_text_en IS NOT NULL ORDER BY dialogue_id LIMIT 1'),
+    };
+    for (const [what, row] of Object.entries(samples)) {
+      assert.ok(row && row.v && row.v.trim(), `${what} has English after boot`);
+      assert.doesNotMatch(row.v, thai, `${what} is English, not Thai`);
+    }
+    // Every seeded slide and survey question of lesson 1 has its English too.
+    assert.equal((await one('SELECT count(*)::int AS n FROM lesson_slides WHERE lesson_id = 1 AND slide_title_en IS NULL')).n, 0);
+    assert.equal((await one('SELECT count(*)::int AS n FROM survey_questions WHERE question_key IS NOT NULL AND title_en IS NULL')).n, 0);
+    // The answer key is the one the seed shipped with.
+    assert.deepEqual(await correctAnswers(), answersBefore);
+  });
+
+  // The tests below exercise the loader against small fixtures, so they start
+  // from the state of a database that has not been migrated: no _en columns.
+  for (const [table, column] of COLUMNS) {
+    await pool.query(`ALTER TABLE ${table} DROP COLUMN ${column}`);
+  }
 
   await t.test('routes still answer on a database without the _en columns', async () => {
     const lesson = await get('/api/lessons/1');

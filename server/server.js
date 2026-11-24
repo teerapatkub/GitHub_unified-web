@@ -7596,6 +7596,7 @@ const {
   createEnglishNamesMigration,
   createAiTaskLangMigration,
   createBilingualFeedbackMigration,
+  createContentEnMigration,
 } = require('./migrations/definitions');
 const { applyDataApiSecurity } = require('./security/data-api-security');
 const authProvisioningSchemaSql = fs.readFileSync(
@@ -7771,6 +7772,16 @@ const applicationMigrations = [
   createBilingualFeedbackMigration(
     () => require('./migrate-bilingual-feedback').migrateBilingualFeedback(db),
     require('fs').readFileSync(require.resolve('./migrate-bilingual-feedback'), 'utf8'),
+  ),
+  // English text for lessons, quizzes, placement, survey and the mini-game world
+  // (one-language, Task 17). The checksum covers the loader only, NOT the JSON in
+  // content-en/: the loader fills empty cells and this runs once per database, so
+  // editing a JSON file cannot reach a database that already ran it. Hashing the
+  // JSON would turn a fixed typo into a startup checksum failure on every deployed
+  // database; instead an edit ships as a NEW migration (content-en/README.md).
+  createContentEnMigration(
+    () => require('./migrate-content-en').migrateContentEn(db),
+    require('fs').readFileSync(require.resolve('./migrate-content-en'), 'utf8'),
   ),
 ];
 

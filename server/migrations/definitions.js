@@ -22,6 +22,7 @@ const {
   ENGLISH_NAMES_VERSION,
   AI_TASK_LANG_VERSION,
   BILINGUAL_FEEDBACK_VERSION,
+  CONTENT_EN_VERSION,
   MINI_GAME_CHOICES_VERSION,
   SCHEMA_CLEANUP_VERSION,
   TUTORIALS_SEEN_VERSION,
@@ -207,7 +208,15 @@ const createBilingualFeedbackMigration = (up, signature) => defineMigration({
   up,
 });
 
+const createContentEnMigration = (up, signature) => defineMigration({
+  version: CONTENT_EN_VERSION,
+  name: 'content_in_english',
+  signature: signatureFor(up, signature),
+  up,
+});
+
 module.exports = {
+  createContentEnMigration,
   createBilingualFeedbackMigration,
   createAiTaskLangMigration,
   createEnglishNamesMigration,
