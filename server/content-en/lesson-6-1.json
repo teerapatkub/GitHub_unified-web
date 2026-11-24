@@ -1,0 +1,126 @@
+{
+  "lesson_title_th": "การใช้งานโมดูล และคำสั่งนำเข้า (import / from...import)",
+  "slides": [
+    {
+      "order": 1,
+      "title": "Meet File Handling in Python",
+      "content": "Working with files lets a program **read data from a file** or **save data** on the hard disk for good. Even after you close the program, the data is not lost.\n\n**The main steps for handling a file:**\n1. **Open**: open the file and choose how you will work with it\n2. **Process**: read or write the data\n3. **Close**: close the file so the system gets its resources back"
+    },
+    {
+      "order": 2,
+      "title": "File Modes",
+      "content": "The `open()` function always needs the mode you want:\n\n- **`\"r\"` (Read)**: open the file for reading only (this is the default, and if the file does not exist you get an error)\n- **`\"w\"` (Write)**: open the file for writing (an existing file is replaced completely, and a missing file is created)\n- **`\"a\"` (Append)**: open the file for writing at the end (new data is added after the old data)\n- **`\"x\"` (Create)**: create a new file (if the file already exists you get an error)\n- **`\"b\"` (Binary)**: work with binary files such as pictures and sounds (`\"rb\"`, `\"wb\"`)"
+    },
+    {
+      "order": 3,
+      "title": "Opening and Closing a File with open() and close()",
+      "content": "The basic way to open a file is the `open()` function. When you are done, always give the resources back with `close()`.\n\n```python\n# open the file to write data\nfile = open(\"demo.txt\", \"w\", encoding=\"utf-8\")\nfile.write(\"สวัสดี Python File Handling\\n\")\nfile.close()  # always close the file so the data is not lost\n```"
+    },
+    {
+      "order": 4,
+      "title": "Handling Files Safely with the with Statement",
+      "content": "The best and safest way to open a file is the **`with` statement**. When the block ends, the system **closes the file for you**, even if an exception happens.\n\n```python\nwith open(\"demo.txt\", \"w\", encoding=\"utf-8\") as file:\n    file.write(\"ข้อความบรรทัดที่ 1\\n\")\n    file.write(\"ข้อความบรรทัดที่ 2\\n\")\n# no need to call file.close(), the system takes care of it\n```"
+    },
+    {
+      "order": 5,
+      "title": "Reading Data from a Text File",
+      "content": "Python has several ways to read from a file, depending on what you need:\n\n- **`read()`**: reads the whole file as one string\n- **`readline()`**: reads one line at a time\n- **`readlines()`**: reads every line into a list of strings\n\n```python\nwith open(\"demo.txt\", \"r\", encoding=\"utf-8\") as file:\n    content = file.read()\n    print(content)\n```"
+    },
+    {
+      "order": 6,
+      "title": "Reading a File Line by Line",
+      "content": "For a large file, loop through it one line at a time to save RAM.\n\n```python\nwith open(\"demo.txt\", \"r\", encoding=\"utf-8\") as file:\n    for line in file:\n        print(line.strip())  # strip() removes the spaces and the \\n at the end of the line\n```"
+    },
+    {
+      "order": 7,
+      "title": "Working with CSV Files (the csv Module)",
+      "content": "A CSV file (Comma-Separated Values) is a popular way to store table data. Python has a `csv` module that makes it easy.\n\n```python\nimport csv\n\n# writing a CSV file\nwith open(\"data.csv\", \"w\", newline=\"\", encoding=\"utf-8\") as f:\n    writer = csv.writer(f)\n    writer.writerow([\"Name\", \"Age\"])\n    writer.writerow([\"Somchai\", 20])\n\n# reading a CSV file\nwith open(\"data.csv\", \"r\", encoding=\"utf-8\") as f:\n    reader = csv.reader(f)\n    for row in reader:\n        print(row)\n```"
+    },
+    {
+      "order": 8,
+      "title": "Working with JSON Files (the json Module)",
+      "content": "JSON is often used to exchange data on the web. The `json` module converts easily between a Python dict and a JSON file.\n\n```python\nimport json\n\ndata = {\"name\": \"Alice\", \"skills\": [\"Python\", \"SQL\"]}\n\n# save to a JSON file (json.dump)\nwith open(\"user.json\", \"w\", encoding=\"utf-8\") as f:\n    json.dump(data, f, ensure_ascii=False, indent=4)\n\n# read from a JSON file (json.load)\nwith open(\"user.json\", \"r\", encoding=\"utf-8\") as f:\n    loaded_data = json.load(f)\n    print(loaded_data[\"name\"])\n```"
+    },
+    {
+      "order": 9,
+      "title": "Checking and Managing Files with os and pathlib",
+      "content": "Before you open a file, check that it really exists. This prevents a `FileNotFoundError`.\n\n```python\nimport os\n\nfile_path = \"data.txt\"\n\nif os.path.exists(file_path):\n    print(\"พบไฟล์ ทำการประมวลผล...\")\n    # os.remove(file_path)  # used to delete the file\nelse:\n    print(\"ไม่พบไฟล์ในระบบ!\")\n```"
+    },
+    {
+      "order": 10,
+      "title": "Lesson Summary: Working with Files (File Handling)",
+      "content": "1. Open a file with **`open(filename, mode)`**. The important modes are **`r`** (read), **`w`** (write over), and **`a`** (write at the end)\n2. Always use **`with open(...) as file:`** for safety, because the file is closed automatically\n3. To read a large file, loop with **`for line in file:`** to save RAM\n4. Use the **`csv`** module for CSV files and the **`json`** module for JSON (`dump`/`load`)\n5. Check that a file exists with **`os.path.exists()`** to prevent errors"
+    }
+  ],
+  "questions": [
+    {
+      "order": 1,
+      "quiz_type": "post",
+      "text": "Which method of the json module converts a Python dictionary and saves it to a JSON file?"
+    },
+    {
+      "order": 2,
+      "quiz_type": "post",
+      "text": "Which mode must you give to open a binary file, such as an image, for reading?"
+    },
+    {
+      "order": 3,
+      "quiz_type": "post",
+      "text": "Why is the strip() method often used when reading a file line by line?",
+      "choices": {
+        "ตัดช่องว่างและตัวอักขระขึ้นบรรทัดใหม่ (\\n) ออกจากหัวท้ายข้อความ": "It removes spaces and the newline character (\\n) from both ends of the text",
+        "แปลงข้อความบรรทัดนั้นให้เป็นตัวพิมพ์ใหญ่ทั้งหมด": "It turns that line into all capital letters",
+        "นับจำนวนตัวอักษรทั้งหมดในบรรทัดนั้น": "It counts all the characters in that line",
+        "เข้ารหัสข้อความก่อนบันทึกลงดิสก์": "It encrypts the text before saving it to the disk"
+      }
+    },
+    {
+      "order": 4,
+      "quiz_type": "post",
+      "text": "Which standard Python module reads and writes table data in the Comma-Separated Values format?"
+    },
+    {
+      "order": 5,
+      "quiz_type": "post",
+      "text": "If you try to open a file that does not exist, using the \"r\" (Read) mode, which kind of exception happens?"
+    },
+    {
+      "order": 1,
+      "quiz_type": "pre",
+      "text": "Which mode of open() opens a file to write data at the end of the existing data (Append)?"
+    },
+    {
+      "order": 2,
+      "quiz_type": "pre",
+      "text": "What is the main advantage of using with open(...) as file: to open a file?",
+      "choices": {
+        "ระบบจะทำการปิดไฟล์ให้อัตโนมัติเมื่อทำงานเสร็จ": "The system closes the file automatically when the work is done",
+        "ช่วยให้เขียนไฟล์ได้เร็วกว่าปกติ 2 เท่า": "It makes writing files twice as fast as usual",
+        "ป้องกันไม่ให้ไฟล์ถูกไวรัสทำลาย": "It stops viruses from destroying the file",
+        "แปลงข้อมูลในไฟล์ให้เป็นรูปแบบ JSON อัตโนมัติ": "It converts the data in the file to JSON automatically"
+      }
+    },
+    {
+      "order": 3,
+      "quiz_type": "pre",
+      "text": "Which method reads the whole file into a list of strings, one for each line?"
+    },
+    {
+      "order": 4,
+      "quiz_type": "pre",
+      "text": "If you open a file in \"w\" (Write) mode but the file already exists, what happens?",
+      "choices": {
+        "ข้อมูลเดิมในไฟล์จะถูกลบและแทนที่ด้วยข้อมูลใหม่ทั้งหมด": "The old data in the file is deleted and completely replaced with the new data",
+        "โปรแกรมจะแจ้งเตือน Error และหยุดทำงานทันที": "The program shows an error and stops right away",
+        "ระบบจะสร้างไฟล์ใหม่โดยเติมตัวเลขต่อท้ายชื่อไฟล์เดิม": "The system creates a new file by adding a number to the end of the old file name",
+        "ข้อมูลใหม่จะถูกนำไปเขียนต่อท้ายข้อมูลเดิมอัตโนมัติ": "The new data is added after the old data automatically"
+      }
+    },
+    {
+      "order": 5,
+      "quiz_type": "pre",
+      "text": "Which function in the os module checks whether a file or path really exists?"
+    }
+  ],
+  "dialogues": []
+}

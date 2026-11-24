@@ -1,0 +1,126 @@
+{
+  "lesson_title_th": "ตำแหน่งการโหลดโมดูล (PYTHONPATH) และการสร้างแพ็กเกจ (Packages)",
+  "slides": [
+    {
+      "order": 1,
+      "title": "Meet Exception Handling in Python",
+      "content": "Errors in a program fall into 2 main kinds:\n\n1. **Syntax Error**: the grammar is wrong from the start, so the program cannot run\n2. **Runtime Error (Exception)**: it happens while the program is running, for example dividing by zero or not finding a file\n\n**Exception Handling** keeps your program from crashing suddenly, and lets you deal with mistakes in an organized way."
+    },
+    {
+      "order": 2,
+      "title": "The Basic try - except Structure",
+      "content": "The `try` statement wraps code that might cause an error, and `except` catches the error when it happens.\n\n```python\ntry:\n    number = int(input(\"กรอกตัวเลข: \"))\n    result = 100 / number\n    print(f\"ผลลัพธ์: {result}\")\nexcept:\n    print(\"เกิดข้อผิดพลาด! กรุณากรอกตัวเลขที่ไม่ใช่ 0\")\n```"
+    },
+    {
+      "order": 3,
+      "title": "Catching a Specific Exception",
+      "content": "Catching an error by its type (a specific exception) lets you respond to each kind of problem precisely.\n\n```python\ntry:\n    num = int(\"abc\")      # raises a ValueError\n    res = 10 / 0          # raises a ZeroDivisionError\nexcept ValueError:\n    print(\"แปลงข้อมูลเป็นตัวเลขไม่สำเร็จ!\")\nexcept ZeroDivisionError:\n    print(\"ห้ามหารด้วยตัวเลข 0!\")\n```"
+    },
+    {
+      "order": 4,
+      "title": "Getting the Error Message with as e",
+      "content": "You can get the system's message about an exception by using the keyword `as`.\n\n```python\ntry:\n    with open(\"no_file.txt\", \"r\") as f:\n        content = f.read()\nexcept FileNotFoundError as e:\n    print(f\"รายละเอียด Error จากระบบ: {e}\")\n```"
+    },
+    {
+      "order": 5,
+      "title": "Using the else Block",
+      "content": "The `else` block runs only when **no exception happens at all** in the `try` block. It is often used to keep the code that worked apart from the code being tested.\n\n```python\ntry:\n    val = int(input(\"ป้อนตัวเลขคู่: \"))\nexcept ValueError:\n    print(\"ข้อมูลไม่ใช่ตัวเลข\")\nelse:\n    if val % 2 == 0:\n        print(\"ถูกต้อง! เป็นตัวเลขคู่\")\n    else:\n        print(\"ไม่ใช่ตัวเลขคู่\")\n```"
+    },
+    {
+      "order": 6,
+      "title": "Using the finally Block",
+      "content": "The `finally` block **always runs**, whether or not an exception happens. It is good for giving resources back, such as closing a file or a database connection.\n\n```python\ntry:\n    file = open(\"data.txt\", \"w\")\n    file.write(\"Hello World\")\nexcept IOError:\n    print(\"เขียนไฟล์ไม่สำเร็จ\")\nfinally:\n    file.close()\n    print(\"ปิดไฟล์เรียบร้อยแล้ว\")\n```"
+    },
+    {
+      "order": 7,
+      "title": "Raising an Exception with raise",
+      "content": "You can create, or raise, an exception yourself to match the rules of your program (business logic), with the keyword `raise`.\n\n```python\ndef set_age(age):\n    if age < 0:\n        raise ValueError(\"อายุต้องไม่ติดลบ!\")\n    print(f\"บันทึกอายุ {age} ปี เรียบร้อย\")\n\ntry:\n    set_age(-5)\nexcept ValueError as error:\n    print(f\"เกิดข้อผิดพลาด: {error}\")\n```"
+    },
+    {
+      "order": 8,
+      "title": "Creating a Custom Exception Class",
+      "content": "In a large program, you can create your own exception class by inheriting from the `Exception` class.\n\n```python\nclass InsufficientBalanceError(Exception):\n    \"\"\"Exception สำหรับกรณียอดเงินในบัญชีไม่พอ\"\"\"\n    pass\n\nbalance = 100\nwithdraw = 500\n\nif withdraw > balance:\n    raise InsufficientBalanceError(\"ยอดเงินถอนมากกว่าคงเหลือ\")\n```"
+    },
+    {
+      "order": 9,
+      "title": "The Hierarchy of Built-in Exceptions",
+      "content": "Every exception in Python inherits from `BaseException`. The main structure looks like this:\n\n- **BaseException**\n  - **Exception** (the main class for catching ordinary errors)\n    - **ArithmeticError**: ZeroDivisionError, OverflowError\n    - **LookupError**: IndexError, KeyError\n    - **ValueError**: converting data in the wrong way\n    - **TypeError**: using the wrong type of data"
+    },
+    {
+      "order": 10,
+      "title": "Lesson Summary: Handling Errors (Exception Handling)",
+      "content": "1. The main structure: **`try`** (try to run) -> **`except`** (catch the error) -> **`else`** (runs when there is no error) -> **`finally`** (always runs)\n2. Always name a **specific exception**, such as `ValueError` or `ZeroDivisionError`, instead of using a bare `except:`\n3. To create an exception yourself, use **`raise ExceptionClass(\"message\")`**\n4. The code in a **`finally`** block always runs, so it is good for cleaning up system resources"
+    }
+  ],
+  "questions": [
+    {
+      "order": 1,
+      "quiz_type": "post",
+      "text": "In Python, which kind of exception happens when you run int(\"hello\")?"
+    },
+    {
+      "order": 2,
+      "quiz_type": "post",
+      "text": "What is the main benefit of naming a specific exception in except?",
+      "choices": {
+        "ช่วยให้ดักจับและจัดการข้อผิดพลาดแต่ละประเภทได้อย่างแม่นยำ": "It lets you catch and handle each kind of error precisely",
+        "ทำให้โปรแกรมรันได้เร็วขึ้น 2 เท่า": "It makes the program run twice as fast",
+        "ข้ามการทำงานของบล็อก finally อัตโนมัติ": "It skips the finally block automatically",
+        "ป้องกันไม่ให้เกิด Syntax Error ทุกชนิด": "It prevents every kind of Syntax Error"
+      }
+    },
+    {
+      "order": 3,
+      "quiz_type": "post",
+      "text": "How is a Runtime Error different from a Syntax Error?",
+      "choices": {
+        "Runtime Error เกิดขึ้นขณะโปรแกรมกำลังทำงาน ส่วน Syntax Error เกิดจากไวยากรณ์ผิดตั้งแต่แรก": "A Runtime Error happens while the program is running, but a Syntax Error comes from wrong grammar from the start",
+        "Syntax Error แก้ไขไม่ได้ แต่ Runtime Error แก้ไขได้": "A Syntax Error cannot be fixed, but a Runtime Error can",
+        "ทั้งสองประเภทมีความหมายเดียวกัน สามารถใช้แทนกันได้": "The two kinds mean the same thing and can be used in place of each other",
+        "Runtime Error จะแจ้งเตือนก่อนรันโปรแกรมเสมอ": "A Runtime Error is always reported before the program runs"
+      }
+    },
+    {
+      "order": 4,
+      "quiz_type": "post",
+      "text": "Which keyword goes with except to keep the error message from the system in a variable (for example except Exception ___ e:)?"
+    },
+    {
+      "order": 5,
+      "quiz_type": "post",
+      "text": "If you try to divide a number by 0, which kind of exception happens?"
+    },
+    {
+      "order": 1,
+      "quiz_type": "pre",
+      "text": "Which block in exception handling always runs, whether or not an error happens?"
+    },
+    {
+      "order": 2,
+      "quiz_type": "pre",
+      "text": "Which keyword creates, or raises, an exception yourself?"
+    },
+    {
+      "order": 3,
+      "quiz_type": "pre",
+      "text": "If you try to reach a list index that does not exist, which kind of exception happens?"
+    },
+    {
+      "order": 4,
+      "quiz_type": "pre",
+      "text": "In a try-except structure, when does the else block run?",
+      "choices": {
+        "ทำงานเมื่อไม่มี Exception เกิดขึ้นเลยในบล็อก try": "It runs when no exception happens at all in the try block",
+        "ทำงานเสมอเมื่อเกิด Exception เท่านั้น": "It always runs, but only when an exception happens",
+        "ทำงานก่อนคำสั่งในบล็อก try เสมอ": "It always runs before the code in the try block",
+        "ทำงานเมื่อเกิดข้อผิดพลาดรุนแรงระดับระบบ": "It runs when a serious system-level error happens"
+      }
+    },
+    {
+      "order": 5,
+      "quiz_type": "pre",
+      "text": "To create a custom exception class, which class must you mainly inherit from?"
+    }
+  ],
+  "dialogues": []
+}
