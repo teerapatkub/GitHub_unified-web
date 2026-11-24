@@ -154,23 +154,29 @@ function readFiles(dir) {
 
 // ------------------------------------------------------------- text helpers
 
-// Thai may appear in English text inside code: backticks and quoted strings.
+// Thai may appear in English text in two places: inside code (fenced blocks and
+// backtick spans) and inside a quoted string that the Thai source text has too
+// (program output kept as it is). Any other Thai, quoted or not, is stray.
 // (Code slides are handled by the splitter, below.)
-function withoutQuoted(text) {
-  return String(text)
+const QUOTED = [/"[^"\n]*"/g, /\u201C[^\u201D\n]*\u201D/g, /'[^'\n]*[\u0E00-\u0E7F][^'\n]*'/g];
+function withoutAllowed(text, source) {
+  let rest = String(text)
     .replace(/```[\s\S]*?```/g, ' ')
-    .replace(/`[^`\n]*`/g, ' ')
-    .replace(/"[^"\n]*"/g, ' ')
-    .replace(/“[^”\n]*”/g, ' ')
-    .replace(/'[^'\n]*[฀-๿][^'\n]*'/g, ' ');
+    .replace(/`[^`\n]*`/g, ' ');
+  const thai = String(source ?? '');
+  for (const pattern of QUOTED) {
+    rest = rest.replace(pattern, (span) => (THAI.test(span) && !thai.includes(span) ? span : ' '));
+  }
+  return rest;
 }
 
 // The first line of `text` that still has Thai once everything allowed is cut
-// out: the strings a fill answer requires, then quoted code.
-function strayThaiLine(text, required = []) {
+// out: the strings a fill answer requires, code, and quoted strings that the
+// Thai `source` also contains.
+function strayThaiLine(text, required = [], source = '') {
   let rest = String(text ?? '');
   for (const keep of required) if (keep) rest = rest.split(keep).join(' ');
-  return withoutQuoted(rest).split('\n').find((line) => THAI.test(line)) ?? null;
+  return withoutAllowed(rest, source).split('\n').find((line) => THAI.test(line)) ?? null;
 }
 
 const commentFree = (code) => String(code)
@@ -199,7 +205,12 @@ function checkContent({ rows, files, splitCodeSlide, only = null }) {
     touched.add(name);
     return file.json;
   };
-  const lessonByTitle = new Map(rows.lessons.map((l) => [l.title, l]));
+  const lessonByTitle = new Map();
+  for (const l of rows.lessons) {
+    const known = lessonByTitle.get(l.title);
+    if (!known) lessonByTitle.set(l.title, l);
+    else if (known.content !== l.content) add(l.file, 'unknown-key', `lesson ${l.lesson_id}`, 'two lessons share this Thai title; one file cannot tell them apart');
+  }
   const entryByTitle = new Map(); // Thai title -> { file, json }
   for (const file of files) {
     const named = LESSON_FILE.test(file.name) || FIXED_FILES.includes(file.name);
@@ -240,7 +251,7 @@ function checkContent({ rows, files, splitCodeSlide, only = null }) {
     // lesson content
     if (needsEnglish(lesson.content) && !hasText(json?.content)) add(fileName, 'coverage', here('content'), 'lesson content has no English');
     if (hasText(json?.content)) {
-      const stray = strayThaiLine(json.content);
+      const stray = strayThaiLine(json.content, [], lesson.content);
       if (stray) add(fileName, 'stray-thai', here('content'), `Thai in English text: ${stray.trim().slice(0, 80)}`);
     }
 
@@ -268,14 +279,14 @@ function checkContent({ rows, files, splitCodeSlide, only = null }) {
       if (needsEnglish(row.content) && !hasText(entry?.content)) add(fileName, 'coverage', where, 'slide content has no English');
       if (!entry) continue;
       if (hasText(entry.title)) {
-        const stray = strayThaiLine(entry.title);
+        const stray = strayThaiLine(entry.title, [], row.title);
         if (stray) add(fileName, 'stray-thai', where, `Thai in the English title: ${stray.trim().slice(0, 80)}`);
       }
       if (!hasText(entry.content)) continue;
       if (row.type === 'code' && hasText(row.content)) {
         checkCodeSlide({ fileName, where, th: row.content, en: entry.content, splitCodeSlide, add });
       } else {
-        const stray = strayThaiLine(entry.content);
+        const stray = strayThaiLine(entry.content, [], row.content);
         if (stray) add(fileName, 'stray-thai', where, `Thai in English text: ${stray.trim().slice(0, 80)}`);
       }
     }
@@ -283,7 +294,12 @@ function checkContent({ rows, files, splitCodeSlide, only = null }) {
     // quiz questions
     const questionRows = new Map();
     for (const q of rows.questions.filter((r) => r.lesson_id === lesson.lesson_id)) {
-      questionRows.set(`${q.quiz_type}|${q.order}`, q);
+      const key = `${q.quiz_type}|${q.order}`;
+      const known = questionRows.get(key);
+      if (!known) questionRows.set(key, q);
+      else if (known.text !== q.text || known.choices.join('|') !== q.choices.join('|')) {
+        add(fileName, 'unknown-key', here(`question ${key}`), 'two different questions share this quiz_type and order; one entry cannot translate both');
+      }
     }
     const seenQuestion = new Set();
     for (const entry of json?.questions || []) {
@@ -304,7 +320,7 @@ function checkContent({ rows, files, splitCodeSlide, only = null }) {
         if (!row.choices.includes(thai)) {
           add(fileName, 'choice-key', where, `key ${JSON.stringify(thai)} is not the Thai choice_text of this question (copy it exactly)`);
         } else if (hasText(english)) {
-          const stray = strayThaiLine(english);
+          const stray = strayThaiLine(english, [], thai);
           if (stray) add(fileName, 'stray-thai', where, `Thai in the English choice ${JSON.stringify(thai)}: ${stray.trim().slice(0, 60)}`);
         }
       }
@@ -314,7 +330,7 @@ function checkContent({ rows, files, splitCodeSlide, only = null }) {
         if (entry.text.includes(row.correct_answer)) required.push(row.correct_answer);
         else add(fileName, 'fill-answer', where, `the learner must type ${JSON.stringify(row.correct_answer)}; the English question must contain that exact text`);
       }
-      const stray = strayThaiLine(entry.text, required);
+      const stray = strayThaiLine(entry.text, required, row.text);
       if (stray) add(fileName, 'stray-thai', where, `Thai in English text: ${stray.trim().slice(0, 80)}`);
     }
 
@@ -341,7 +357,7 @@ function checkContent({ rows, files, splitCodeSlide, only = null }) {
       const where = here(`dialogue ${key}`);
       if (needsEnglish(row.text) && !hasText(entry?.text)) add(fileName, 'coverage', where, 'dialogue line has no English');
       if (hasText(entry?.text)) {
-        const stray = strayThaiLine(entry.text);
+        const stray = strayThaiLine(entry.text, [], row.text);
         if (stray) add(fileName, 'stray-thai', where, `Thai in English text: ${stray.trim().slice(0, 80)}`);
       }
       const buttonEntries = new Map((entry?.choices || []).map((c) => [Number(c.order), c]));
@@ -353,7 +369,7 @@ function checkContent({ rows, files, splitCodeSlide, only = null }) {
       for (const [order, button] of buttonEntries) {
         if (!row.buttons.some((b) => b.order === order)) add(fileName, 'unknown-key', where, `no button with choice_order ${order}`);
         else if (hasText(button.text)) {
-          const stray = strayThaiLine(button.text);
+          const stray = strayThaiLine(button.text, [], row.buttons.find((b) => b.order === order)?.text);
           if (stray) add(fileName, 'stray-thai', where, `Thai in English button ${order}: ${stray.trim().slice(0, 60)}`);
         }
       }
@@ -381,10 +397,10 @@ function checkContent({ rows, files, splitCodeSlide, only = null }) {
       }
       for (const [key, english] of Object.entries(choices)) {
         if (!row.choices.includes(key)) add('placement.json', 'choice-key', where, `key ${JSON.stringify(key)} is not the Thai choice_text of this question (copy it exactly)`);
-        else if (hasText(english) && strayThaiLine(english)) add('placement.json', 'stray-thai', where, `Thai in the English choice ${JSON.stringify(key)}`);
+        else if (hasText(english) && strayThaiLine(english, [], key)) add('placement.json', 'stray-thai', where, `Thai in the English choice ${JSON.stringify(key)}`);
       }
       if (hasText(entry?.text)) {
-        const stray = strayThaiLine(entry.text);
+        const stray = strayThaiLine(entry.text, [], thai);
         if (stray) add('placement.json', 'stray-thai', where, `Thai in English text: ${stray.trim().slice(0, 80)}`);
       }
     }
@@ -400,16 +416,16 @@ function checkContent({ rows, files, splitCodeSlide, only = null }) {
       else if (entries.has(entry.question_key)) add('survey.json', 'unknown-key', entry.question_key, 'question appears twice in the file');
       entries.set(entry.question_key, entry);
     }
-    const strayIn = (where, label, value) => {
-      if (hasText(value) && strayThaiLine(value)) add('survey.json', 'stray-thai', where, `Thai in the English ${label}`);
+    const strayIn = (where, label, value, source) => {
+      if (hasText(value) && strayThaiLine(value, [], source)) add('survey.json', 'stray-thai', where, `Thai in the English ${label}`);
     };
     for (const [key, row] of rowsByKey) {
       const entry = entries.get(key);
       const where = `question ${key}`;
       if (needsEnglish(row.title) && !hasText(entry?.title)) add('survey.json', 'coverage', where, 'title has no English');
       if (needsEnglish(row.description) && !hasText(entry?.description)) add('survey.json', 'coverage', where, 'description has no English');
-      strayIn(where, 'title', entry?.title);
-      strayIn(where, 'description', entry?.description);
+      strayIn(where, 'title', entry?.title, row.title);
+      strayIn(where, 'description', entry?.description, row.description);
       const optionEntries = new Map((entry?.options || []).map((o) => [o.option_key, o]));
       for (const [optionKey] of optionEntries) {
         if (!row.options.some((o) => o.key === optionKey)) add('survey.json', 'unknown-key', `${where} option ${optionKey}`, 'no option with this option_key');
@@ -419,8 +435,8 @@ function checkContent({ rows, files, splitCodeSlide, only = null }) {
         const optionWhere = `${where} option ${option.key}`;
         if (needsEnglish(option.text) && !hasText(optionEntry?.option_text)) add('survey.json', 'coverage', optionWhere, 'option text has no English');
         if (needsEnglish(option.description) && !hasText(optionEntry?.option_description)) add('survey.json', 'coverage', optionWhere, 'option description has no English');
-        strayIn(optionWhere, 'option text', optionEntry?.option_text);
-        strayIn(optionWhere, 'option description', optionEntry?.option_description);
+        strayIn(optionWhere, 'option text', optionEntry?.option_text, option.text);
+        strayIn(optionWhere, 'option description', optionEntry?.option_description, option.description);
       }
     }
   }
@@ -443,7 +459,7 @@ function checkContent({ rows, files, splitCodeSlide, only = null }) {
         for (const column of ['name', 'description']) {
           const where = `${label} ${key} ${column}`;
           if (needsEnglish(row[column]) && !hasText(entry?.[column])) add('mini-game-world.json', 'coverage', where, 'has no English');
-          if (hasText(entry?.[column]) && strayThaiLine(entry[column])) add('mini-game-world.json', 'stray-thai', where, 'Thai in the English text');
+          if (hasText(entry?.[column]) && strayThaiLine(entry[column], [], row[column])) add('mini-game-world.json', 'stray-thai', where, 'Thai in the English text');
         }
       }
     }
@@ -460,7 +476,7 @@ function checkCodeSlide({ fileName, where, th, en, splitCodeSlide, add }) {
 
   // 4: Thai may sit in code lines and in the output; everywhere else it is stray.
   const prose = [b.intro, ...String(b.code).split('\n').filter((line) => /^\s*#/.test(line))].join('\n');
-  const stray = strayThaiLine(prose);
+  const stray = strayThaiLine(prose, [], th);
   if (stray) add(fileName, 'stray-thai', where, `Thai in English text: ${stray.trim().slice(0, 80)}`);
 
   // 6: the two texts must come apart the same way (intro/code/output present or not).
@@ -534,15 +550,23 @@ function report({ problems, touched }, expected, { all = false, log = console.lo
   return problems.length;
 }
 
+const USAGE = 'usage: content-en-check.js [--only <lesson ids and/or file globs>] [--dir <folder>] [--db <seeded database url>] [--all]';
+class UsageError extends Error {}
+
 async function main(argv) {
   const args = { dir: DEFAULT_DIR, only: null, db: null, all: false };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
-    if (arg === '--dir') args.dir = path.resolve(argv[++i]);
-    else if (arg === '--only') args.only = argv[++i];
-    else if (arg === '--db') args.db = argv[++i];
+    const value = () => {
+      const next = argv[++i];
+      if (next == null || next.startsWith('--')) throw new UsageError(`${arg} needs a value`);
+      return next;
+    };
+    if (arg === '--dir') args.dir = path.resolve(value());
+    else if (arg === '--only') args.only = value();
+    else if (arg === '--db') args.db = value();
     else if (arg === '--all') args.all = true;
-    else throw new Error(`unknown argument ${arg} (use --only, --dir, --db, --all)`);
+    else throw new UsageError(`unknown argument ${arg}`);
   }
   const only = parseOnly(args.only);
   const { splitCodeSlide } = await import(pathToFileURL(CODE_SLIDE_MODULE).href);
@@ -584,7 +608,8 @@ if (require.main === module) {
   main(process.argv.slice(2)).then(
     (count) => process.exit(count === 0 ? 0 : 1),
     (error) => {
-      console.error(error.message || error);
+      console.error(error instanceof UsageError ? `${error.message}
+${USAGE}` : error.message || error);
       process.exit(2);
     },
   );

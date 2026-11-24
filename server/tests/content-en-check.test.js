@@ -119,9 +119,26 @@ test('4 stray-thai: Thai in English text, but not in code or the required string
   assert.deepEqual(stray((j) => { j.dialogues[0].choices[0].text = 'ต่อไป'; }), ['stray-thai']);
   // A comment line in a code slide is prose, so Thai there is stray too.
   assert.deepEqual(stray((j) => { j.slides[0].content = CODE_EN.replace('name =', '# ชื่อ\nname ='); }), ['stray-thai']);
-  // Allowed: backticks, quoted strings, code lines, output.
-  assert.deepEqual(stray((j) => { j.slides[1].content = 'Run `print("สวัสดี")` and see "สวัสดี".'; }), []);
-  assert.deepEqual(stray((j) => { j.dialogues[0].text = 'Type print("สวัสดี") now'; }), []);
+  // Allowed: backticks, fenced code, code lines, output.
+  assert.deepEqual(stray((j) => { j.slides[1].content = 'Run `print("สวัสดี")` now.'; }), []);
+  assert.deepEqual(stray((j) => { j.slides[1].content = 'Run:\n```\nprint("สวัสดี")\n```'; }), []);
+});
+
+test('4 stray-thai: quoted Thai passes only when the Thai source has the same quoted string', () => {
+  const sourced = rows();
+  sourced.slides[1].content = 'พิมพ์ "สวัสดีชาวโลก" ออกมา';
+  sourced.dialogues[0].text = 'พิมพ์ “สวัสดีชาวโลก”';
+  const files = (slide, dialogue) => withLesson((j) => { j.slides[1].content = slide; j.dialogues[0].text = dialogue; });
+  // The same quoted string is in the source: program output kept as it is.
+  assert.deepEqual(run(files('Print "สวัสดีชาวโลก" on screen.', 'Print “สวัสดีชาวโลก” now'), { rows: sourced }), []);
+  // A quoted Thai sentence that is not in the source is an untranslated sentence.
+  const bad = run(files('Print "ยังไม่ได้แปล" on screen.', 'Print “ยังไม่ได้แปล” now'), { rows: sourced });
+  assert.deepEqual(checks(bad), ['stray-thai']);
+  assert.equal(bad.length, 2);
+  // With the default rows (no such string in the source) quoted Thai also fails.
+  assert.deepEqual(checks(run(withLesson((j) => { j.dialogues[0].text = 'Type print("สวัสดี") now'; }))), ['stray-thai']);
+  // A fill answer in quotes is allowed by check 3.
+  assert.deepEqual(run(withLesson((j) => { j.questions[1].text = 'Type "ราคารวม: 200 บาท" exactly'; })), []);
 });
 
 test('5 choice-key: a choices key must be the exact Thai choice_text', () => {
@@ -192,6 +209,18 @@ test('a story line and an exercise line may share a key; the story flag tells th
   // A story entry written without "story": true matches no story row's kind.
   const wrong = withLesson((j) => { delete j.dialogues[0].story; });
   assert.ok(run(wrong).some((p) => p.check === 'unknown-key'));
+});
+
+test('7 unknown-key: duplicate keys with different text', () => {
+  const twinQ = rows();
+  twinQ.questions.push({ ...twinQ.questions[0], text: 'คำถามอื่น' });
+  assert.ok(run(goodFiles(), { rows: twinQ }).some((p) => /two different questions/.test(p.message)));
+  const same = rows();
+  same.questions.push({ ...same.questions[0] });
+  assert.deepEqual(run(goodFiles(), { rows: same }), []);
+  const twinL = rows();
+  twinL.lessons.push({ lesson_id: 2, title: TITLE, content: 'เนื้อหา', file: 'lesson-1-2.json' });
+  assert.ok(run(goodFiles(), { rows: twinL }).some((p) => /two lessons share this Thai title/.test(p.message)));
 });
 
 test('rows that share one key are fine when identical, a problem when they differ', () => {
