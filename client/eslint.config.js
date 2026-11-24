@@ -5,7 +5,9 @@ import reactRefresh from 'eslint-plugin-react-refresh'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist', 'public/pyodide']),
+  // pixelfx's core and its arcane helpers are vendored as they are (MIT,
+  // src/fx/pixelfx/README.md); our own effects next to them are still linted.
+  globalIgnores(['dist', 'public/pyodide', 'src/fx/pixelfx/core', 'src/fx/pixelfx/fx/arcane/_lib.js']),
   {
     files: ['public/pyodideWorker.js'],
     languageOptions: {

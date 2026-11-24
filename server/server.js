@@ -7393,6 +7393,9 @@ const {
   createLevelRewardsMigration,
   createLevelSyncMigration,
   createEnglishNamesMigration,
+  createArcaneSetMigration,
+  createArcaneArtworkMigration,
+  createArcaneDescriptionMigration,
 } = require('./migrations/definitions');
 const { applyDataApiSecurity } = require('./security/data-api-security');
 const authProvisioningSchemaSql = fs.readFileSync(
@@ -7557,6 +7560,21 @@ const applicationMigrations = [
   createEnglishNamesMigration(
     () => require('./migrate-english-names').migrateEnglishNames(db),
     require('fs').readFileSync(require.resolve('./migrate-english-names'), 'utf8'),
+  ),
+  // The legendary Arcane Realm set, made with pixelfx (2026-11-23).
+  createArcaneSetMigration(
+    () => require('./migrate-arcane-set').migrateArcaneSet(db),
+    require('fs').readFileSync(require.resolve('./migrate-arcane-set'), 'utf8'),
+  ),
+  // The owner's artwork for the Arcane Realm theme (2026-11-23).
+  createArcaneArtworkMigration(
+    () => require('./migrate-arcane-artwork').migrateArcaneArtwork(db),
+    require('fs').readFileSync(require.resolve('./migrate-arcane-artwork'), 'utf8'),
+  ),
+  // ...and the set's description stops calling the whole set pixel art.
+  createArcaneDescriptionMigration(
+    () => require('./migrate-arcane-description').migrateArcaneDescription(db),
+    require('fs').readFileSync(require.resolve('./migrate-arcane-description'), 'utf8'),
   ),
 ];
 

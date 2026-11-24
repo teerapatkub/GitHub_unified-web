@@ -512,10 +512,93 @@ function cyberScene({ preview = false } = {}) {
   };
 }
 
+// ---------------------------------------------------------------- arcane ---
+// The legendary Arcane Realm theme (2026-11-23). Drawn on a 3px pixel grid to
+// match its pixel art (made with pixelfx, fx/pixelfx): motes rise and twinkle
+// all the time, and now and then a few wisps drift across shedding sparkles.
+const ARCANE_MOTES = ['#f0b424', '#a77bf0', '#7fe3ff', '#ff8fc7'];
+const PX = 3;
+const pixelCross = (ctx, color, arm) => {
+  ctx.fillStyle = color;
+  ctx.fillRect(-PX / 2, -PX / 2, PX, PX);
+  for (let d = 1; d <= arm; d += 1) {
+    ctx.fillRect(-PX / 2 + d * PX, -PX / 2, PX, PX);
+    ctx.fillRect(-PX / 2 - d * PX, -PX / 2, PX, PX);
+    ctx.fillRect(-PX / 2, -PX / 2 + d * PX, PX, PX);
+    ctx.fillRect(-PX / 2, -PX / 2 - d * PX, PX, PX);
+  }
+};
+
+function arcaneScene({ preview = false } = {}) {
+  const soon = preview ? 1 : undefined;
+  const motes = emitter(), sparkles = emitter();
+  const wisps = cycle([22, 40], [6, 8], soon);
+  let wave = null;
+  const mote = (env) => {
+    const color = pick(ARCANE_MOTES);
+    return ambient({
+      x: rand(0, env.w), y: rand(env.h * 0.35, env.h + 10), vy: rand(-34, -16), sway: rand(6, 16), swayFreq: rand(0.6, 1.4),
+      life: rand(9, 15), fadeIn: 0.15, fadeOut: 0.3, alpha: 0.9,
+      render: (ctx, p) => {
+        // snap to the pixel grid so it stays crisp, and twinkle into a cross now and then
+        ctx.translate(Math.round(p.x / PX) * PX - p.x, Math.round(p.y / PX) * PX - p.y);
+        const tw = Math.sin(p.age * 3 + p.phase);
+        pixelCross(ctx, color, tw > 0.85 ? 1 : 0);
+      },
+    });
+  };
+  return {
+    tick(dt, env, layer) {
+      motes(dt, 1.1, env, () => layer.add(mote(env)));
+      const progress = wisps.tick(dt);
+      if (progress < 0) { wave = null; return; }
+      if (!wave) {
+        // a wave of wisps from one side to the other, each on its own path
+        const fromLeft = Math.random() < 0.5;
+        wave = Array.from({ length: Math.round(rand(3, 5)) }, (_, i) => ({
+          y0: rand(env.h * 0.15, env.h * 0.7), amp: rand(20, 60), freq: rand(0.8, 1.6), delay: i * rand(0.5, 0.9),
+          dir: fromLeft ? 1 : -1, color: pick(ARCANE_MOTES), speed: rand(120, 190),
+        }));
+        for (const w of wave) {
+          layer.add(ambient({
+            x: w.dir > 0 ? -30 : env.w + 30, y: w.y0, vx: w.dir * w.speed, life: (env.w + 60) / w.speed, delay: w.delay,
+            fadeIn: 0.05, fadeOut: 0.05, cull: false, wisp: w,
+            onUpdate: (p) => {
+              p.y = w.y0 + Math.sin(p.age * w.freq * 2) * w.amp;
+              // the trail: sparkles left behind as it goes
+              sparkles(1 / 60, 14, env, () => layer.add(ambient({
+                x: p.x + rand(-6, 6), y: p.y + rand(-6, 6), vy: rand(-12, 12), vx: -w.dir * rand(5, 25), life: rand(0.6, 1.2),
+                fadeIn: 0, fadeOut: 0.6, alpha: 0.9,
+                render: (ctx) => pixelCross(ctx, pick([w.color, '#ffffff']), 0),
+              })));
+            },
+            render: (ctx, p) => {
+              const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, 22);
+              glow.addColorStop(0, `${w.color}99`);
+              glow.addColorStop(1, `${w.color}00`);
+              ctx.fillStyle = glow;
+              ctx.fillRect(-22, -22, 44, 44);
+              ctx.translate(Math.round(p.x / PX) * PX - p.x, Math.round(p.y / PX) * PX - p.y);
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(-PX * 1.5, -PX * 1.5, PX * 3, PX * 3);
+              ctx.fillStyle = w.color;
+              ctx.fillRect(-PX * 2.5, -PX * 0.5, PX, PX);
+              ctx.fillRect(PX * 1.5, -PX * 0.5, PX, PX);
+              ctx.fillRect(-PX * 0.5, -PX * 2.5, PX, PX);
+              ctx.fillRect(-PX * 0.5, PX * 1.5, PX, PX);
+            },
+          }));
+        }
+      }
+    },
+  };
+}
+
 // Each scene is matched by any of its words. The Sakura theme's art is a
 // hand-uploaded file with a numeric name, so its Thai item name is what
 // identifies it.
 const SCENES = [
+  [['arcane', 'เวทมนต์'], arcaneScene],
   [['monster'], monsterScene],
   [['forest'], forestScene],
   [['winter'], winterScene],

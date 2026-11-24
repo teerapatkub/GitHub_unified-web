@@ -17,6 +17,9 @@ const {
   LEVEL_CURVE_VERSION,
   LEVEL_REWARDS_VERSION,
   LEVEL_SYNC_VERSION,
+  ARCANE_SET_VERSION,
+  ARCANE_ARTWORK_VERSION,
+  ARCANE_DESCRIPTION_VERSION,
   CORE_SCHEMA_VERSION,
   DATA_API_SECURITY_VERSION,
   ENGLISH_NAMES_VERSION,
@@ -191,7 +194,31 @@ const createEnglishNamesMigration = (up, signature) => defineMigration({
   up,
 });
 
+const createArcaneSetMigration = (up, signature) => defineMigration({
+  version: ARCANE_SET_VERSION,
+  name: 'arcane_realm_set',
+  signature: signatureFor(up, signature),
+  up,
+});
+
+const createArcaneArtworkMigration = (up, signature) => defineMigration({
+  version: ARCANE_ARTWORK_VERSION,
+  name: 'arcane_theme_artwork',
+  signature: signatureFor(up, signature),
+  up,
+});
+
+const createArcaneDescriptionMigration = (up, signature) => defineMigration({
+  version: ARCANE_DESCRIPTION_VERSION,
+  name: 'arcane_set_description',
+  signature: signatureFor(up, signature),
+  up,
+});
+
 module.exports = {
+  createArcaneDescriptionMigration,
+  createArcaneArtworkMigration,
+  createArcaneSetMigration,
   createEnglishNamesMigration,
   createLevelSyncMigration,
   createLevelRewardsMigration,

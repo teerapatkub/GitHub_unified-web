@@ -692,7 +692,18 @@ function cyberScan(layer, x, y, { reduced }) {
   }));
 }
 
+// The Arcane Realm set's sigils are pixel art effects drawn with pixelfx
+// (fx/pixelfx). Its code downloads the first time someone clicks with the
+// effect on, not for every visitor.
+const lazyPixelfx = (name) => (layer, x, y, options) => {
+  import('./pixelfx/play.js')
+    .then((module) => module[name](layer, x, y, options))
+    .catch(() => {});
+};
+
 export const CLICK_FX = {
+  'arcane-sigil': lazyPixelfx('arcaneSigil'),
+  'arcane-sigil-triad': lazyPixelfx('arcaneSigilTriad'),
   monster,
   'monster-parade': monsterParade,
   leaves,

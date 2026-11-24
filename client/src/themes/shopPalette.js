@@ -25,6 +25,26 @@ export const getShopThemePalette = (source) => {
 
     // The four sets added 2026-11-17 (fix list item 8; ocean already had a
     // branch below). Each accent is dark enough for white button text.
+    // The legendary Arcane Realm set (2026-11-23): dusk lavender with a deep
+    // violet accent (white text on it is 8:1) and gold reserved for the art.
+    if (themeText.includes('arcane') || themeText.includes('เวทมนต์')) {
+        return {
+            bg: '#f8f4ff',
+            bgSoft: '#efe6ff',
+            text: '#2a1658',
+            textSoft: '#5a3f8f',
+            muted: '#9a88c4',
+            accent: '#6d28d9',
+            accentSoft: 'rgba(109, 40, 217, 0.12)',
+            accentHover: '#5b21b6',
+            border: 'rgba(109, 40, 217, 0.18)',
+            surface: 'rgba(248, 244, 255, 0.9)',
+            navbarOverlay: 'rgba(248, 244, 255, 0.74)',
+            navbarBorder: 'rgba(109, 40, 217, 0.2)',
+            navBg: 'rgba(255, 255, 255, 0.8)',
+        };
+    }
+
     if (themeText.includes('monster')) {
         return {
             bg: '#fbf8ff',

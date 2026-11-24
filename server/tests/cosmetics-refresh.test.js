@@ -18,13 +18,15 @@ test('cosmetic prices, new sets and tripled lesson coins', { timeout: 600_000 },
   db.on('error', () => {});
   t.after(() => db.end());
 
-  await t.test('every set costs its pieces less 20%, and the shop lists all nine', async () => {
+  await t.test('every set costs its pieces less 20%, and the shop lists all ten', async () => {
     const res = await server.call('/api/shop/sets', { method: 'GET' });
     assert.equal(res.status, 200, JSON.stringify(res.body));
     const keys = res.body.map(s => s.set_key).sort();
-    assert.deepEqual(keys, ['cyber', 'forest', 'lantern', 'monster', 'ocean', 'pixel', 'sakura', 'space', 'winter']);
+    // arcane: the legendary set made with pixelfx (migrate-arcane-set.js, 2026-11-23)
+    assert.deepEqual(keys, ['arcane', 'cyber', 'forest', 'lantern', 'monster', 'ocean', 'pixel', 'sakura', 'space', 'winter']);
     for (const set of res.body) {
-      assert.equal(set.items.length, 3, set.set_key);
+      // the legendary set has a profile picture as its fourth piece
+      assert.equal(set.items.length, set.set_key === 'arcane' ? 4 : 3, set.set_key);
       assert.equal(set.price, Math.round(set.individual_total * 0.8), set.set_key);
     }
   });
