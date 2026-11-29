@@ -73,13 +73,83 @@ const memoryLimitMb = () => {
     return configured === undefined || configured === '' ? DEFAULT_MEMORY_LIMIT_MB : Number(configured) || 0;
 };
 
-const pythonCommand = ({ pythonBin, filePath, platform = process.platform, prlimitPath = PRLIMIT_PATH, memoryLimitMb: limitMb = memoryLimitMb() }) => {
-    if (platform === 'linux' && prlimitPath && limitMb > 0) {
+// A learner's program runs on this server, so it must never see the server's
+// environment: DATABASE_URL, the Supabase secret key and the SMTP password all
+// live there. Until 2026-11-29 the child got `{ ...process.env }`, and a
+// submission that printed its answer only `if 'DATABASE_URL' in os.environ`
+// was graded correct (docs/bug-reports/2026-11-29-bug-hunt.md, C1). The child
+// now gets this allow-list - what Python and Windows need to start, nothing
+// that is a credential - plus the variables set below.
+const LEARNER_ENV_ALLOWED = new Set([
+    'PATH', 'PATHEXT', 'SYSTEMROOT', 'SYSTEMDRIVE', 'WINDIR', 'COMSPEC',
+    'HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA',
+    'LANG', 'LC_ALL', 'LC_CTYPE', 'VIRTUAL_ENV', 'MPLBACKEND',
+]);
+
+const learnerEnvironment = ({ source = process.env, tempDir }) => {
+    const env = {};
+    for (const [name, value] of Object.entries(source || {})) {
+        // Windows names are case-insensitive (Path, SystemRoot).
+        if (value !== undefined && LEARNER_ENV_ALLOWED.has(name.toUpperCase())) env[name] = String(value);
+    }
+    if (tempDir) {
+        env.TMPDIR = tempDir;
+        env.TEMP = tempDir;
+        env.TMP = tempDir;
+    }
+    // Without these, Python encodes stdout with the console codepage, and on
+    // Windows that cannot represent Thai: every problem whose answer prints
+    // Thai died with UnicodeEncodeError and produced empty output, which grades
+    // as a wrong answer. This project's problems are largely Thai.
+    env.PYTHONIOENCODING = 'utf-8';
+    env.PYTHONUTF8 = '1';
+    env.OPENBLAS_NUM_THREADS = '1';
+    return env;
+};
+
+// The Docker image sets PYTHON_SANDBOX_USER (an unprivileged account) and lets
+// the server run commands as it through sudo. A clean env alone is not enough
+// on Linux: a program running as the SAME user as the server can read the
+// server's environment from /proc/1/environ. As another user it cannot.
+const SUDO_PATH = ['/usr/bin/sudo', '/bin/sudo'].find((candidate) => {
+    try { return fs.existsSync(candidate); } catch { return false; }
+}) || null;
+
+const pythonCommand = ({
+    pythonBin,
+    filePath,
+    platform = process.platform,
+    prlimitPath = PRLIMIT_PATH,
+    memoryLimitMb: limitMb = memoryLimitMb(),
+    sandboxUser = process.env.PYTHON_SANDBOX_USER || '',
+    sudoPath = SUDO_PATH,
+    env = {},
+    timeoutMs = 4000,
+}) => {
+    const capped = platform === 'linux' && prlimitPath && limitMb > 0;
+    const python = capped
+        ? [prlimitPath, `--as=${Math.floor(limitMb * 1024 * 1024)}`, pythonBin, filePath]
+        : [pythonBin, filePath];
+
+    if (platform === 'linux' && sandboxUser && sudoPath) {
+        const childEnv = { ...env, HOME: process.env.PYTHON_SANDBOX_HOME || `/home/${sandboxUser}` };
         return {
-            command: prlimitPath,
-            args: [`--as=${Math.floor(limitMb * 1024 * 1024)}`, pythonBin, filePath],
-            env: { OPENBLAS_NUM_THREADS: '1' },
+            command: sudoPath,
+            args: [
+                '-n', '-u', sandboxUser, '--',
+                // env -i: start from nothing, whatever sudo's own policy keeps.
+                'env', '-i', ...Object.entries(childEnv).map(([name, value]) => `${name}=${value}`),
+                // The server cannot always signal a process sudo started, so the
+                // program carries its own deadline as well.
+                'timeout', '-s', 'KILL', String(Math.ceil(timeoutMs / 1000) + 2),
+                ...python,
+            ],
+            env: {},
+            sandboxed: true,
         };
+    }
+    if (capped) {
+        return { command: python[0], args: python.slice(1), env: { OPENBLAS_NUM_THREADS: '1' } };
     }
     return { command: pythonBin, args: [filePath], env: {} };
 };
@@ -106,22 +176,20 @@ const runPythonScript = ({ code, input = '', timeoutMs = 4000, files = {}, mainF
 
     let child;
     try {
-        const launch = pythonCommand({ pythonBin, filePath });
+        const env = learnerEnvironment({ tempDir });
+        const launch = pythonCommand({ pythonBin, filePath, env, timeoutMs });
+        if (launch.sandboxed) {
+            // The sandbox user reads the code and may write scratch files here;
+            // sudoers gives it umask 0 so the server can still delete them.
+            fs.chmodSync(tempDir, 0o777);
+        }
         child = spawn(launch.command, launch.args, {
             cwd: tempDir,
             stdio: ['pipe', 'pipe', 'pipe'],
             windowsHide: true,
-            env: {
-                ...process.env,
-                ...launch.env,
-                // Without this, Python encodes stdout with the console codepage,
-                // and on Windows that cannot represent Thai: every problem whose
-                // answer prints Thai died with UnicodeEncodeError and produced
-                // empty output, which grades as a wrong answer. This project's
-                // problems are largely Thai, so it is not an edge case.
-                PYTHONIOENCODING: 'utf-8',
-                PYTHONUTF8: '1',
-            },
+            // Sandboxed, the learner's variables travel on `env -i`; sudo itself
+            // needs only PATH.
+            env: launch.sandboxed ? { PATH: process.env.PATH || '/usr/bin:/bin' } : { ...env, ...launch.env },
         });
     } catch (error) {
         cleanup();
@@ -233,4 +301,4 @@ const runPythonCase = async ({ code, input, expected, timeoutMs = 4000, files, m
     };
 };
 
-module.exports = { normalizeOutput, matchesExpected, resolvePythonBin, runPythonScript, runPythonCase, pythonCommand, MEMORY_LIMIT_MESSAGE };
+module.exports = { normalizeOutput, matchesExpected, resolvePythonBin, runPythonScript, runPythonCase, pythonCommand, learnerEnvironment, MEMORY_LIMIT_MESSAGE };

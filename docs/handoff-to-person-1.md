@@ -1242,3 +1242,66 @@ Arcade ย้ายครบแล้ว (ticket 18) ตอนนี้สวม
 (ลงทะเบียน migration และเส้นทาง lessons/survey/mini-game ที่ส่ง `_en`) กับ `server/migrations/{versions,definitions}.js`
 - **ข้อควรรู้ตอน merge:** migration ใหม่ของ branch อื่นต้องใช้ version มากกว่า `202611240003`
   (ชุด arcane ที่ยังไม่ merge ใช้ `202611230001–0003` ซึ่งน้อยกว่า ลำดับยังถูกต้อง)
+
+---
+
+## 2026-11-29: โค้ดผู้เรียนที่ server รันไม่เห็นรหัสลับของ server แล้ว (`pythonRunner.js` + `Dockerfile`)
+
+**ปัญหาเดิม:** `server/pythonRunner.js` ส่ง `{ ...process.env }` ให้ Python ของผู้เรียน คำตอบแบบฝึกหัด มินิเกม Competitive Arcade และ Debug Lab
+เลยอ่าน `DATABASE_URL`, คีย์ Supabase และรหัส SMTP ได้ (ยืนยันแล้วในเครื่อง ดู `docs/bug-reports/2026-11-29-bug-hunt.md` ข้อ C1)
+
+**สิ่งที่เปลี่ยน:**
+- **ทุกระบบ:** Python ได้ตัวแปรแวดล้อมแค่ตาม allow-list (`learnerEnvironment()`) เช่น PATH, HOME, ภาษา และ `PYTHONIOENCODING`/`PYTHONUTF8`
+  ส่วน TMP/TEMP/TMPDIR ชี้ไปโฟลเดอร์ชั่วคราวของรอบนั้น
+- **Docker:** image มีผู้ใช้ `pyrunner` ที่ไม่มีสิทธิ์อะไร และ `ENV PYTHON_SANDBOX_USER=pyrunner`
+  - server (ผู้ใช้ `node`) รัน Python ผ่าน `sudo -n -u pyrunner -- env -i ... timeout -s KILL ... prlimit ... python`
+  - sudoers อนุญาตให้ `node` รันได้ในนาม `pyrunner` เท่านั้น
+  - เหตุผล: ถ้ารันเป็นผู้ใช้เดียวกับ server ผู้เรียนยังอ่าน `/proc/1/environ` ได้ แม้ล้าง env แล้ว
+- **ไฟล์ที่แตะ:** `server/pythonRunner.js`, `Dockerfile`, `server/tests/python-runner-sandbox.test.js` (ใหม่), `server/tests/python-runner-limits.test.js`, `server/package.json`
+
+**ผลต่อ Person 1:**
+- ตัวตรวจคำตอบทุกตัวยังเรียก `runPythonScript`/`runPythonCase` เหมือนเดิม ไม่ต้องแก้อะไร
+- โจทย์ที่อ่านตัวแปรแวดล้อม (`os.environ[...]`) จะไม่เห็นค่าของ server อีกแล้ว ซึ่งตั้งใจ
+- เครื่อง dev บน Windows ไม่มี sudo จึงได้แค่ชั้น allow-list
+
+**ยังไม่ได้ทำ:** ยังไม่ได้ตัดเครือข่ายของ Python ผู้เรียน (ยังเรียกเว็บข้างนอกและ Ollama ได้)
+เพราะต้องเพิ่มสิทธิ์ `CAP_SYS_ADMIN`/`NET_ADMIN` ให้ container ตอนนี้ไม่มีรหัสฐานข้อมูลให้ใช้แล้ว แต่ควรทำต่อ
+
+---
+
+## 2026-11-29: Competitive ปั๊มเหรียญไม่ได้แล้ว + โพสต์โจทย์ได้วันละ 3 ครั้ง (ส่วนของ Person 2)
+
+**ปัญหาเดิม:** ผู้เล่นมี 100 เหรียญ โพสต์โจทย์รางวัล 999,999 แล้วรับและทำเอง ได้เหรียญ 1,000,099 เพราะรางวัลจ่ายโดยระบบ
+และ route สร้างโจทย์รับค่าอะไรก็ได้ (`docs/bug-reports/2026-11-29-bug-hunt.md` ข้อ C2)
+ยังพบเพิ่มด้วยว่าผู้เล่นคนเดิมกดรับและส่งโจทย์เดิมซ้ำแล้วได้รางวัลซ้ำทุกครั้ง
+
+**กฎใหม่ (`server/competitivePosting.js`):**
+- **รางวัล:** จำนวนเต็ม 50–1,000 เหรียญ (แอดมินได้ถึง 10,000)
+- **เวลาทำ:** 60–7,200 วินาที
+- **ค่าที่ผิด:** ตอบ 400 พร้อมเหตุผล ไม่สร้างอะไรเลย
+- **วันปิดรับ:** ผู้เล่นกำหนด `expires_at` เองไม่ได้แล้ว เปิด 24 ชม. เสมอ แอดมินยังกำหนดได้
+- **จำนวนโพสต์:** ผู้เล่นโพสต์ได้**วันละ 3 ครั้ง** นับตามวันเวลาไทย แอดมินไม่จำกัด
+  - ครั้งที่ 4 ตอบ 429
+  - นับภายใต้ advisory lock ต่อผู้เล่น ยิงพร้อมกัน 5 ครั้งก็ผ่านแค่ 3
+- **โจทย์ของตัวเอง:** คนโพสต์รับหรือส่งโจทย์ของตัวเองไม่ได้ (403) รวมแอดมิน
+- **การจ่ายรางวัล:** ผู้เล่นได้รางวัลโจทย์ละครั้งเดียว และคนโพสต์ได้โบนัสครั้งเดียวต่อผู้แก้หนึ่งคน
+  - ส่งซ้ำหลังผ่านแล้ว จะไม่เขียนทับผลที่ผ่าน และไม่ส่งจดหมายรางวัล
+  - response มี `alreadyRewarded: true`
+- **endpoint ใหม่:** `GET /api/competitive/post-quota` บอก `limit`, `used`, `remaining`, `unlimited` และช่วงรางวัลกับเวลา
+
+**ฝั่ง client (`client/src/pages/CompetitiveArena.jsx`):**
+- ฟอร์มโพสต์โชว์ "วันนี้โพสต์ได้อีก X ครั้ง" และช่วงรางวัลกับเวลาที่อนุญาต
+- ปุ่มสร้างโพสต์ถูกปิดเมื่อครบโควตา
+- ข้อผิดพลาดจาก server แสดงในฟอร์ม แทน `alert()`
+- การ์ดโจทย์ของตัวเองขึ้นป้าย "โจทย์ของคุณ" แทนปุ่มรับคำท้า
+
+**ไฟล์ที่แตะ:**
+- `server/server.js` (route สร้าง, รับ และส่งโจทย์ Competitive + route quota)
+- `server/competitivePosting.js` (ใหม่)
+- `server/i18n/areas/competitive.js`
+- `server/tests/competitive-posting.test.js` (ใหม่)
+- `server/package.json`
+- `client/src/pages/CompetitiveArena.jsx`
+- `client/public/locales/{th,en}/translation.json`
+
+**ยังไม่ได้ทำ:** หน้าแอดมิน `admin/pages/CompetitiveChallengePage.jsx` ยังใช้ `alert()` ตามเดิม ยังไม่ได้โชว์ช่วงรางวัล 10,000

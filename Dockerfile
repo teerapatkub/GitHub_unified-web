@@ -81,6 +81,23 @@ COPY --from=client-build /build/client/dist /app/client/dist
 # The grader spawns `python`; Debian installs `python3` only.
 RUN ln -sf $VIRTUAL_ENV/bin/python /usr/local/bin/python
 
+# Learners' programs run as `pyrunner`, never as `node` (server/pythonRunner.js).
+# Running as the server's own user, a program could read the server's secrets
+# from /proc/1/environ even with a clean environment (docs/bug-reports/
+# 2026-11-29-bug-hunt.md, C1). `node` may run commands as `pyrunner` and as no
+# one else; pyrunner owns nothing and can log in nowhere. umask 0 lets the
+# server delete whatever scratch files a program leaves behind.
+RUN apt-get update && apt-get install -y --no-install-recommends sudo \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --system --create-home --home-dir /home/pyrunner --shell /usr/sbin/nologin pyrunner \
+    && printf '%s\n' \
+        'Defaults:node !use_pty, !lecture, !syslog, umask=0000, umask_override' \
+        'node ALL=(pyrunner) NOPASSWD: ALL' \
+        > /etc/sudoers.d/pysim-runner \
+    && chmod 0440 /etc/sudoers.d/pysim-runner \
+    && visudo -cf /etc/sudoers.d/pysim-runner
+ENV PYTHON_SANDBOX_USER=pyrunner
+
 # Outside the application directory on purpose, so a redeploy that replaces
 # /app leaves uploaded files untouched. Mount a volume here.
 ENV UPLOADS_DIR=/data/uploads

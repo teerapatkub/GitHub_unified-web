@@ -18,6 +18,22 @@ module.exports = {
     en: 'You need at least 2 test cases with different inputs, otherwise simply printing the answer would pass.',
   },
   'competitive.created': { th: 'สร้างโจทย์สำเร็จ', en: 'Challenge created successfully' },
+  'competitive.rewardOutOfRange': {
+    th: 'เหรียญรางวัลต้องเป็นจำนวนเต็มตั้งแต่ {min} ถึง {max}',
+    en: 'The coin reward must be a whole number from {min} to {max}.',
+  },
+  'competitive.timeLimitOutOfRange': {
+    th: 'เวลาทำโจทย์ต้องเป็นจำนวนเต็มตั้งแต่ {min} ถึง {max} วินาที',
+    en: 'The time limit must be a whole number of seconds from {min} to {max}.',
+  },
+  'competitive.dailyPostLimit': {
+    th: 'โพสต์โจทย์ได้วันละ {n} ครั้ง วันนี้ครบแล้ว ลองใหม่พรุ่งนี้นะ',
+    en: 'You can post {n} challenges a day and have used them all today. Try again tomorrow.',
+  },
+  'competitive.ownChallenge': {
+    th: 'ทำโจทย์ที่ตัวเองโพสต์ไม่ได้ ให้ผู้เล่นคนอื่นลองแทนนะ',
+    en: 'You cannot take a challenge you posted yourself. Let other players try it.',
+  },
   'competitive.needIds': {
     th: 'ต้องระบุ challengeId และ user_id',
     en: 'challengeId and user_id are required',

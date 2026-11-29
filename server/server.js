@@ -28,6 +28,7 @@ const { publicArcadeTask } = require('./arcade/public-task');
 const { gradeSubmission, screenUnverifiedSubmission } = require('./problemGrader');
 const { createCompetitiveAiRouter, generateChallenge, TOPICS: COMPETITIVE_TOPICS } = require('./competitiveAi');
 const { createCompetitivePool, migrateCompetitivePool } = require('./competitivePool');
+const { POSTS_PER_DAY, validateChallengeNumbers, countPostsToday, postingQuota } = require('./competitivePosting');
 const { gradeMiniGameSubmission } = require('./miniGameGrader');
 // The single definition of how far through a lesson a learner is - see the
 // header of server/lessonProgress.js for why it had to become one.
@@ -4679,13 +4680,34 @@ app.post('/api/competitive/challenges', async (req, res) => {
         return res.status(400).json({ error: msg(req, 'competitive.needTitleDesc') });
     }
 
+    const isAdmin = req.player?.role === 'admin';
+    const posterId = req.player?.user_id || createdBy || null;
+    // Bounded rewards, the creator unable to solve their own challenge, one
+    // payment per solver and 3 posts a day: see competitivePosting.js.
+    const numbers = validateChallengeNumbers({ reward, timeLimit, isAdmin });
+    if (!numbers.ok) {
+        return res.status(400).json({ error: msg(req, numbers.key, numbers.vars) });
+    }
+
+    // Count and insert under one lock per player, so posts sent at the same
+    // moment cannot all see "2 so far" and slip past the limit together.
+    let lockConnection = null;
+    const lockKey = `competitive-post:${posterId}`;
     try {
         const normalizedScope = normalizeCompetitiveChallengeScope(challengeScope);
-        if (normalizedScope !== 'standard' && req.player?.role !== 'admin') {
+        if (normalizedScope !== 'standard' && !isAdmin) {
             return res.status(403).json({ error: msg(req, 'competitive.adminOnlySpecial') });
         }
+        if (!isAdmin) {
+            lockConnection = await db.getConnection();
+            await lockConnection.execute('SELECT pg_advisory_lock(hashtext(?))', [lockKey]);
+            if (await countPostsToday(lockConnection, posterId) >= POSTS_PER_DAY) {
+                return res.status(429).json({ error: msg(req, 'competitive.dailyPostLimit', { n: POSTS_PER_DAY }) });
+            }
+        }
         const normalizedType = normalizeCompetitiveChallengeType(challengeType, normalizedScope);
-        const expires = expiresAt || new Date(Date.now() + 24 * 3600000).toISOString();
+        // Only an admin schedules a closing date; a player's challenge is open for a day.
+        const expires = (isAdmin && expiresAt) || new Date(Date.now() + 24 * 3600000).toISOString();
         const tests = testCases
             ? (typeof testCases === 'string' ? testCases : JSON.stringify(testCases))
             : '[]';
@@ -4707,15 +4729,15 @@ app.post('/api/competitive/challenges', async (req, res) => {
             testKind: 'stdio',
             testCases: postedCases,
             difficulty: difficulty || 'Easy',
-            coinReward: Number(reward || 500),
-            timeLimitSec: Number(timeLimit || 300),
+            coinReward: numbers.reward,
+            timeLimitSec: numbers.timeLimit,
             expiresAt: expires,
             extra: {
                 is_test: 0,
                 challenge_type: normalizedType,
                 challenge_scope: normalizedScope,
             },
-            createdBy: req.player?.user_id || createdBy || null,
+            createdBy: posterId,
         });
 
         res.status(201).json({
@@ -4724,6 +4746,22 @@ app.post('/api/competitive/challenges', async (req, res) => {
         });
     } catch (err) {
         console.error('Competitive challenge create error:', err.message);
+        res.status(500).json({ error: msg(req, 'common.serverError') });
+    } finally {
+        if (lockConnection) {
+            try { await lockConnection.execute('SELECT pg_advisory_unlock(hashtext(?))', [lockKey]); } catch { /* released with the session */ }
+            lockConnection.release();
+        }
+    }
+});
+
+// What the post form shows: how many posts are left today, and the allowed
+// reward and time ranges. Same numbers the post route enforces.
+app.get('/api/competitive/post-quota', async (req, res) => {
+    try {
+        res.json(await postingQuota(db, { userId: req.player?.user_id, isAdmin: req.player?.role === 'admin' }));
+    } catch (err) {
+        console.error('Competitive post quota error:', err.message);
         res.status(500).json({ error: msg(req, 'common.serverError') });
     }
 });
@@ -4738,12 +4776,18 @@ app.post('/api/competitive/challenges/:id/accept', async (req, res) => {
 
     try {
         const [challengeRows] = await db.execute(
-            'SELECT challenge_id, expires_at, is_test, challenge_scope FROM multiplayer_challenges WHERE challenge_id = ?',
+            'SELECT challenge_id, expires_at, is_test, challenge_scope, created_by FROM multiplayer_challenges WHERE challenge_id = ?',
             [challengeId]
         );
 
         if (challengeRows.length === 0) {
             return res.status(404).json({ error: msg(req, 'competitive.notFound') });
+        }
+
+        // The system pays the reward, so solving your own challenge would be
+        // paying yourself whatever you chose to post (bug report C2).
+        if (challengeRows[0].created_by != null && Number(challengeRows[0].created_by) === Number(userId)) {
+            return res.status(403).json({ error: msg(req, 'competitive.ownChallenge') });
         }
 
         if (String(challengeRows[0]?.challenge_scope || '').toLowerCase() === 'special') {
@@ -4878,6 +4922,9 @@ app.post('/api/competitive/challenges/:id/submit', async (req, res) => {
         if (challenges.length === 0) {
             return res.status(404).json({ error: msg(req, 'competitive.challengeNotFound') });
         }
+        if (challenges[0].created_by != null && Number(challenges[0].created_by) === Number(userId)) {
+            return res.status(403).json({ error: msg(req, 'competitive.ownChallenge') });
+        }
 
         const [acceptedRows] = await db.execute(
             'SELECT accepted_at FROM active_accepted_challenges WHERE user_id = ? AND challenge_id = ?',
@@ -4928,17 +4975,21 @@ app.post('/api/competitive/challenges/:id/submit', async (req, res) => {
         const breakdownJson = JSON.stringify(scored.breakdown);
         const feedbackJson = JSON.stringify({ review: scored.feedback });
 
-        const [existing] = await db.execute(
-            'SELECT submission_id FROM multiplayer_submissions WHERE user_id = ? AND challenge_id = ?',
-            [userId, challengeId]
-        );
-
-        if (existing.length > 0) {
-            await db.execute(`
-                UPDATE multiplayer_submissions
-                SET code = ?, score = ?, passed_cases = ?, total_cases = ?, efficiency_ms = ?, ai_feedback = ?, breakdown = ?, submitted_at = CURRENT_TIMESTAMP
-                WHERE submission_id = ?
-            `, [
+        // A solver is paid once per challenge. Accepting again after a correct
+        // answer and submitting again used to pay the full reward every time
+        // (bug report C2). Read-then-write runs under a lock per solver and
+        // challenge, so two submissions sent together cannot both be first.
+        const submitConnection = await db.getConnection();
+        let alreadySolved = false;
+        try {
+            await submitConnection.beginTransaction();
+            await submitConnection.execute('SELECT pg_advisory_xact_lock(hashtext(?))', [`competitive-submit:${userId}:${challengeId}`]);
+            const [existing] = await submitConnection.execute(
+                'SELECT submission_id, passed_cases, total_cases FROM multiplayer_submissions WHERE user_id = ? AND challenge_id = ?',
+                [userId, challengeId]
+            );
+            alreadySolved = existing.some((row) => Number(row.total_cases) > 0 && Number(row.passed_cases) >= Number(row.total_cases));
+            const values = [
                 code || '',
                 scored.score,
                 scored.passedCases,
@@ -4946,44 +4997,53 @@ app.post('/api/competitive/challenges/:id/submit', async (req, res) => {
                 Number(scored.breakdown.elapsedSeconds || 0) * 1000,
                 feedbackJson,
                 breakdownJson,
-                existing[0].submission_id,
-            ]);
-        } else {
-            await db.execute(`
-                INSERT INTO multiplayer_submissions
-                    (challenge_id, user_id, code, score, passed_cases, total_cases, efficiency_ms, ai_feedback, breakdown)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-            `, [
-                challengeId,
-                userId,
-                code || '',
-                scored.score,
-                scored.passedCases,
-                scored.totalCases,
-                Number(scored.breakdown.elapsedSeconds || 0) * 1000,
-                feedbackJson,
-                breakdownJson,
-            ]);
+            ];
+            // A solved (and paid) submission is kept as it is: overwriting it
+            // with a later wrong answer would let the next correct one be paid
+            // again.
+            if (alreadySolved) {
+                // nothing to write
+            } else if (existing.length > 0) {
+                await submitConnection.execute(`
+                    UPDATE multiplayer_submissions
+                    SET code = ?, score = ?, passed_cases = ?, total_cases = ?, efficiency_ms = ?, ai_feedback = ?, breakdown = ?, submitted_at = CURRENT_TIMESTAMP
+                    WHERE submission_id = ?
+                `, [...values, existing[0].submission_id]);
+            } else {
+                await submitConnection.execute(`
+                    INSERT INTO multiplayer_submissions
+                        (challenge_id, user_id, code, score, passed_cases, total_cases, efficiency_ms, ai_feedback, breakdown)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                `, [challengeId, userId, ...values]);
+            }
+            await submitConnection.commit();
+        } catch (writeError) {
+            try { await submitConnection.rollback(); } catch { /* the original error matters */ }
+            throw writeError;
+        } finally {
+            submitConnection.release();
         }
 
-        let rewardCoins = calculateCompetitiveSolverReward(challenges[0], scored);
+        let rewardCoins = 0;
         let creatorBonusCoins = 0;
 
-        rewardCoins = await sendCompetitiveResultMail({
-            challenge: challenges[0],
-            userId,
-            scored,
-            testResult,
-            timedOut,
-            lang: requestLang(req),
-        });
-
-        if (!timedOut && scored.breakdown?.aiApproved !== false) {
-            creatorBonusCoins = await sendCompetitiveCreatorBonusMail({
+        if (!alreadySolved) {
+            rewardCoins = await sendCompetitiveResultMail({
                 challenge: challenges[0],
-                solverUserId: userId,
+                userId,
                 scored,
+                testResult,
+                timedOut,
+                lang: requestLang(req),
             });
+
+            if (!timedOut && scored.breakdown?.aiApproved !== false) {
+                creatorBonusCoins = await sendCompetitiveCreatorBonusMail({
+                    challenge: challenges[0],
+                    solverUserId: userId,
+                    scored,
+                });
+            }
         }
 
         await db.execute(
@@ -5001,6 +5061,7 @@ app.post('/api/competitive/challenges/:id/submit', async (req, res) => {
             timeExpired: timedOut,
             rewardCoins,
             creatorBonusCoins,
+            alreadyRewarded: alreadySolved,
         });
     } catch (err) {
         console.error('Competitive challenge submit error:', err.message);

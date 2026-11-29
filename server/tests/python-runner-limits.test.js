@@ -7,7 +7,7 @@ const test = require('node:test');
 const { pythonCommand, runPythonScript, MEMORY_LIMIT_MESSAGE } = require('../pythonRunner');
 
 test('on Linux with prlimit a run is capped in memory and BLAS runs single-threaded', () => {
-  const linux = pythonCommand({ pythonBin: '/venv/bin/python3', filePath: '/tmp/x/solution.py', platform: 'linux', prlimitPath: '/usr/bin/prlimit', memoryLimitMb: 512 });
+  const linux = pythonCommand({ pythonBin: '/venv/bin/python3', filePath: '/tmp/x/solution.py', platform: 'linux', prlimitPath: '/usr/bin/prlimit', memoryLimitMb: 512, sandboxUser: '' });
   assert.equal(linux.command, '/usr/bin/prlimit');
   assert.deepEqual(linux.args, [`--as=${512 * 1024 * 1024}`, '/venv/bin/python3', '/tmp/x/solution.py']);
   assert.equal(linux.env.OPENBLAS_NUM_THREADS, '1');
@@ -16,7 +16,7 @@ test('on Linux with prlimit a run is capped in memory and BLAS runs single-threa
   assert.equal(windows.command, 'python');
   assert.deepEqual(windows.args, ['C:\\t\\solution.py']);
 
-  const off = pythonCommand({ pythonBin: 'python3', filePath: '/tmp/s.py', platform: 'linux', prlimitPath: '/usr/bin/prlimit', memoryLimitMb: 0 });
+  const off = pythonCommand({ pythonBin: 'python3', filePath: '/tmp/s.py', platform: 'linux', prlimitPath: '/usr/bin/prlimit', memoryLimitMb: 0, sandboxUser: '' });
   assert.equal(off.command, 'python3', 'a limit of 0 turns the cap off');
 });
 

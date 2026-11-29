@@ -228,6 +228,10 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
   const [postDesc, setPostDesc] = useState("");
   const [postReward, setPostReward] = useState(300);
   const [postTimeLimit, setPostTimeLimit] = useState(300);
+  // Posts left today and the allowed ranges, from the server (3 a day for a
+  // player; see server/competitivePosting.js). Null until loaded.
+  const [postQuota, setPostQuota] = useState(null);
+  const [postError, setPostError] = useState('');
   const [postTestCases, setPostTestCases] = useState(defaultPostTestCases);
   // Lesson topics for "Generated โจทย์": up to MAX_TOPICS together, e.g.
   // List + Loop (fix list item 5). They only steer generation - nothing about
@@ -582,9 +586,22 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
   };
 
   // Post a New Challenge from the Feed creator box
+  const fetchPostQuota = useCallback(async () => {
+    try {
+      setPostQuota(await requestJson('/api/competitive/post-quota'));
+    } catch {
+      // The form still works without it; the server enforces the limit anyway.
+    }
+  }, []);
+
+  useEffect(() => {
+    if (showPostForm) fetchPostQuota();
+  }, [showPostForm, fetchPostQuota]);
+
   const handleCreatePost = async (e) => {
     e.preventDefault();
     if (!postTitle || !postDesc) return;
+    setPostError('');
     let normalizedTestCases = postTestCases
       .map((testCase) => ({
         input: String(testCase.input || ''),
@@ -594,7 +611,7 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
 
     // The server refuses the same: with one input, printing the answer passes.
     if (new Set(normalizedTestCases.map((testCase) => testCase.input.trim())).size < 2) {
-      alert(t('competitiveArena.needTwoCases'));
+      setPostError(t('competitiveArena.needTwoCases'));
       return;
     }
     
@@ -621,9 +638,13 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
       setShowPostForm(false);
       setActionError('');
       fetchChallenges();
+      fetchPostQuota();
     } catch(e) {
       console.error("Error creating post:", e);
-      setActionError(getLoadErrorKey(e, 'actionFailed'));
+      // The server's own reason (out-of-range reward, daily limit reached) is
+      // already in the player's language; anything else gets the general text.
+      setPostError(e?.kind === 'http' && e.detail ? e.detail : t(`arena.${getLoadErrorKey(e, 'actionFailed')}`));
+      fetchPostQuota();
     }
   };
 
@@ -839,8 +860,12 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
                     <div className="grid grid-cols-2 gap-4">
                       <div>
                         <label className="block text-label font-black uppercase text-slate-400 mb-1">{t('arena.rewardCoins')}</label>
-                        <input 
-                          type="number" 
+                        <input
+                          type="number"
+                          min={postQuota?.reward?.min ?? 50}
+                          max={postQuota?.reward?.max ?? 1000}
+                          step={1}
+                          required
                           value={postReward}
                           onChange={(e) => setPostReward(Number(e.target.value))}
                           className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs text-slate-700 focus:outline-none"
@@ -848,14 +873,27 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
                       </div>
                       <div>
                         <label className="block text-label font-black uppercase text-slate-400 mb-1">{t('arena.timeRemaining')} (s)</label>
-                        <input 
-                          type="number" 
+                        <input
+                          type="number"
+                          min={postQuota?.timeLimit?.min ?? 60}
+                          max={postQuota?.timeLimit?.max ?? 7200}
+                          step={1}
+                          required
                           value={postTimeLimit}
                           onChange={(e) => setPostTimeLimit(Number(e.target.value))}
                           className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs text-slate-700 focus:outline-none"
                         />
                       </div>
                     </div>
+
+                    <p className="text-label font-semibold text-slate-500">
+                      {t('competitiveArena.postRanges', {
+                        rewardMin: postQuota?.reward?.min ?? 50,
+                        rewardMax: (postQuota?.reward?.max ?? 1000).toLocaleString(),
+                        timeMin: postQuota?.timeLimit?.min ?? 60,
+                        timeMax: (postQuota?.timeLimit?.max ?? 7200).toLocaleString(),
+                      })}
+                    </p>
 
                     <div className="rounded-2xl border border-amber-100 bg-amber-50/70 px-4 py-3 text-label font-bold leading-relaxed text-amber-800">
                       {t('competitiveArena.posterBonusPreview', { n: Math.max(10, Math.round(Number(postReward || 0) * 0.15)) })}
@@ -961,9 +999,22 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
                       </div>
                     </div>
 
-                    <button 
+                    {postError && (
+                      <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">{postError}</div>
+                    )}
+
+                    {postQuota && !postQuota.unlimited && (
+                      <p className={`text-center text-xs font-bold ${postQuota.remaining > 0 ? 'text-slate-500' : 'text-red-600'}`}>
+                        {postQuota.remaining > 0
+                          ? t('competitiveArena.postsLeftToday', { remaining: postQuota.remaining, limit: postQuota.limit })
+                          : t('competitiveArena.postsUsedUp', { limit: postQuota.limit })}
+                      </p>
+                    )}
+
+                    <button
                       type="submit"
-                      className="w-full flex items-center justify-center space-x-2 py-3 bg-blue-600 hover:bg-blue-500 active:scale-[0.98] text-white rounded-xl font-bold text-xs tracking-wider uppercase transition-all shadow-md shadow-blue-500/10"
+                      disabled={postQuota != null && !postQuota.unlimited && postQuota.remaining <= 0}
+                      className="w-full flex items-center justify-center space-x-2 py-3 bg-blue-600 hover:bg-blue-500 active:scale-[0.98] text-white rounded-xl font-bold text-xs tracking-wider uppercase transition-all shadow-md shadow-blue-500/10 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none disabled:active:scale-100"
                     >
                       <PlusCircle className="h-4 w-4" />
                       <span>{t('arena.postSubmit')}</span>
@@ -1081,7 +1132,13 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
                       
                       <div className="flex items-center space-x-3">
                         {/* ACCEPT CHALLENGE / ACCEPTED BUTTON */}
-                        {Number(c.is_submitted) === 1 ? (
+                        {c.created_by != null && Number(c.created_by) === Number(user?.user_id) ? (
+                          // The server refuses your own challenge (the reward is paid by the
+                          // system, so solving it would be paying yourself).
+                          <div className="px-4 py-2 bg-slate-100 text-slate-600 border border-slate-200 rounded-xl text-xs font-black select-none">
+                            {t('competitiveArena.ownChallenge')}
+                          </div>
+                        ) : Number(c.is_submitted) === 1 ? (
                           <div className="px-4 py-2 bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-xl text-xs font-black flex items-center space-x-1.5 select-none">
                             <CheckCircle className="h-3.5 w-3.5" />
                             <span>{t('arena.submitted')}</span>

@@ -1357,7 +1357,11 @@
       "aiNeedsFix": "ผลตรวจ AI: ต้องแก้ก่อนจึงจะได้รางวัล",
       "aiUnavailable": "ผลตรวจ AI: ใช้ไม่ได้ชั่วคราว ใช้เกณฑ์สำรองแทน",
       "scoreLine": "ถูกต้อง {{correctness}}/50 | ทำงานเร็ว {{efficiency}}/20 | อ่านง่าย {{clean}}/30 | โบนัสเวลา {{speed}}"
-    }
+    },
+    "postRanges": "เหรียญรางวัล {{rewardMin}}–{{rewardMax}} · เวลาทำ {{timeMin}}–{{timeMax}} วินาที",
+    "postsLeftToday": "วันนี้โพสต์ได้อีก {{remaining}} ครั้ง (วันละ {{limit}} ครั้ง)",
+    "postsUsedUp": "วันนี้โพสต์ครบ {{limit}} ครั้งแล้ว พรุ่งนี้โพสต์ใหม่ได้",
+    "ownChallenge": "โจทย์ของคุณ"
   },
   "competitiveGenerator": {
     "generate": "สร้างโจทย์อัตโนมัติ",

@@ -1357,7 +1357,11 @@
       "aiNeedsFix": "AI review: needs fixes before reward.",
       "aiUnavailable": "AI review: temporarily unavailable, fallback rubric used.",
       "scoreLine": "Correctness {{correctness}}/50 | Efficiency {{efficiency}}/20 | Clean {{clean}}/30 | Speed {{speed}}"
-    }
+    },
+    "postRanges": "Reward {{rewardMin}}–{{rewardMax}} coins · time {{timeMin}}–{{timeMax}} seconds",
+    "postsLeftToday": "{{remaining}} posts left today ({{limit}} a day)",
+    "postsUsedUp": "You have posted {{limit}} times today. You can post again tomorrow.",
+    "ownChallenge": "Your challenge"
   },
   "competitiveGenerator": {
     "generate": "Generate a problem automatically",

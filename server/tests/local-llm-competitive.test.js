@@ -38,6 +38,12 @@ test('Competitive scores and pays by the rubric whatever the model says', { time
   });
   assert.equal(created.status, 201, JSON.stringify(created.body));
   const challengeId = created.body.challenge_id;
+  // Nobody may solve their own challenge (tests/competitive-posting.test.js),
+  // and this test is about scoring, so the challenge is made system-posted.
+  await db.query(
+    "UPDATE problems SET created_by = NULL WHERE problem_id = (SELECT problem_id FROM problem_modes WHERE mode = 'competitive' AND entry_id = $1)",
+    [challengeId],
+  );
 
   const submit = async (code, lang) => {
     const accepted = await server.call(`/api/competitive/challenges/${challengeId}/accept`, { body: { user_id: server.userId } });
