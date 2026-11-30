@@ -86,6 +86,21 @@ test('creating a room answers with the host already seated', async t => {
   assert.match(row.password, /^\$2[aby]\$10\$/);
 });
 
+// 2026-11-30: a new room picks easy, medium or hard. The retired mixed
+// 'default', or no choice at all, starts an easy room.
+test('a new room is easy, medium or hard, never the retired default', async t => {
+  const { call } = await arcadeFixture(t);
+  await call('/api/arcade/rooms/1/leave', { body: { user_name: 'alice' } });
+  for (const [sent, kept] of [['medium', 'medium'], ['hard', 'hard'], ['default', 'easy'], [undefined, 'easy'], ['insane', 'easy']]) {
+    const created = await call('/api/arcade/rooms/create', {
+      body: { host_name: 'alice', room_name: `Room ${sent}`, difficulty: sent },
+    });
+    assert.equal(created.status, 200, String(sent));
+    assert.equal(created.body.room.difficulty, kept, String(sent));
+    await call(`/api/arcade/rooms/${created.body.room.room_id}/leave`, { body: { user_name: 'alice' } });
+  }
+});
+
 test('only the host can change settings', async t => {
   const { call } = await arcadeFixture(t);
   const res = await call('/api/arcade/rooms/1/settings', { user: 'bob', body: { host_name: 'bob', clear_password: true } });

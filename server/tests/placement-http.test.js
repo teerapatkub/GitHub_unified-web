@@ -1,7 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { arcadeFixture } = require('./helpers/arcade-fixture');
-const { createPlacementRouter } = require('../placementRoutes');
+const { createPlacementRouter, BASIC_PLACEMENT } = require('../placementRoutes');
 
 // Real PostgreSQL and the production Auth middleware in front of the router:
 // the session decides who is placed, the survey option decides the level, and
@@ -9,6 +9,7 @@ const { createPlacementRouter } = require('../placementRoutes');
 test('signup placement behind real Auth grades on the server and only moves a level-0 account', async t => {
   const { app, db, call, addUsers } = await arcadeFixture(t);
   await db.query('ALTER TABLE users ADD COLUMN xp integer DEFAULT 0');
+  await db.query('ALTER TABLE users ADD COLUMN lessons_unlocked smallint NOT NULL DEFAULT 0');
   // Same shape and experience options as the boot seed in db.js.
   await db.query(`
     CREATE TABLE survey_questions (id integer PRIMARY KEY, title text NOT NULL, question_key varchar(50), is_active smallint DEFAULT 1, "order" integer DEFAULT 0);
@@ -17,7 +18,7 @@ test('signup placement behind real Auth grades on the server and only moves a le
     CREATE TABLE advanced_validation_choices (id serial PRIMARY KEY, question_id integer NOT NULL, choice_text varchar(500) NOT NULL);
     INSERT INTO survey_questions (id, title, question_key, "order") VALUES (1, 'goal', 'goal', 1), (4, 'experience', 'experience', 4);
     INSERT INTO survey_options (id, question_id, option_text, option_key, level_value) VALUES
-      (1, 1, 'web', 'web', NULL), (12, 4, 'none', 'none', 1), (13, 4, 'some', 'some', 10), (14, 4, 'python', 'python', 10);
+      (1, 1, 'web', 'web', NULL), (12, 4, 'none', 'none', 1), (13, 4, 'some', 'some', 5), (14, 4, 'python', 'python', 10);
     INSERT INTO advanced_validation (id, question_text, correct_answer) VALUES
       (1, 'len("abc")', '3'), (2, 'type(1.0)', 'float'), (3, '2 ** 3', '8');
     INSERT INTO advanced_validation_choices (question_id, choice_text) VALUES
@@ -25,8 +26,8 @@ test('signup placement behind real Auth grades on the server and only moves a le
   `);
   const achieved = [];
   app.use('/api', createPlacementRouter(db, { evaluateAchievements: async id => { achieved.push(id); return []; } }));
-  await addUsers(['passer', 'failer', 'starter']);
-  await db.query("UPDATE users SET level = 0 WHERE username IN ('passer', 'failer', 'starter')");
+  await addUsers(['passer', 'failer', 'starter', 'dabbler']);
+  await db.query("UPDATE users SET level = 0 WHERE username IN ('passer', 'failer', 'starter', 'dabbler')");
   const idOf = async name => (await db.query('SELECT user_id FROM users WHERE username = ?', [name]))[0][0].user_id;
   const levelOf = async name => (await db.query('SELECT level FROM users WHERE username = ?', [name]))[0][0].level;
   const correct = { 1: '3', 2: 'float', 3: '8' };
@@ -53,7 +54,7 @@ test('signup placement behind real Auth grades on the server and only moves a le
   // Pass: the level comes from the survey option, not from what the client claims.
   const passed = await call('/api/assessment/submit', {
     user: 'passer',
-    body: { option_id: 13, answers: correct, score: 0, total_questions: 99, selected_level: 2, level: 3 },
+    body: { option_id: 14, answers: correct, score: 0, total_questions: 99, selected_level: 2, level: 3 },
   });
   assert.equal(passed.status, 200);
   assert.equal(passed.body.passed, true);
@@ -61,6 +62,8 @@ test('signup placement behind real Auth grades on the server and only moves a le
   assert.equal(passed.body.user.level, 10);
   assert.equal(await levelOf('passer'), 10);
   assert.deepEqual(achieved, [await idOf('passer')]);
+  const unlockedOf = async name => (await db.query('SELECT lessons_unlocked FROM users WHERE username = ?', [name]))[0][0].lessons_unlocked;
+  assert.equal(await unlockedOf('passer'), 1);
 
   // Fail: one of three right (needs two), a claimed perfect score is ignored.
   const failed = await call('/api/assessment/submit', {
@@ -89,8 +92,24 @@ test('signup placement behind real Auth grades on the server and only moves a le
   assert.equal(beginner.body.user.level, 1);
   assert.equal(await levelOf('starter'), 1);
 
-  const afterSignup = await call('/api/assessment/submit', { user: 'starter', body: { option_id: 13, answers: correct } });
+  assert.equal(await unlockedOf('starter'), 0);
+  const afterSignup = await call('/api/assessment/submit', { user: 'starter', body: { option_id: 14, answers: correct } });
   assert.equal(afterSignup.status, 409);
   assert.equal(await levelOf('starter'), 1);
   assert.equal(achieved.length, 1);
+
+  // "A little, in another language" (option 13): the five-question test,
+  // 3 of 5 to pass, level 5 with every lesson open.
+  const basic = await call('/api/advanced-validation?option_id=13', { user: 'dabbler' });
+  assert.equal(basic.status, 200);
+  assert.equal(basic.body.length, 5);
+  const threeRight = Object.fromEntries(BASIC_PLACEMENT.questions.map((q, i) => [
+    q.id, i < 3 ? q.answer : q.choices.find(c => c.th !== q.answer).th,
+  ]));
+  const dabbled = await call('/api/assessment/submit', { user: 'dabbler', body: { option_id: 13, answers: threeRight } });
+  assert.equal(dabbled.status, 200);
+  assert.equal(dabbled.body.passed, true);
+  assert.equal(dabbled.body.user.level, 5);
+  assert.equal(await levelOf('dabbler'), 5);
+  assert.equal(await unlockedOf('dabbler'), 1);
 });

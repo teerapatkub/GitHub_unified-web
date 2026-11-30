@@ -319,7 +319,7 @@ export default function LoginPage({ onLoginSuccess, sessionUser }) {
         updateUserLevel(level);
       } else {
         setSelectedLevelConfig(opt);
-        fetchAssessment();
+        fetchAssessment(opt.id);
       }
       return;
     }
@@ -333,10 +333,12 @@ export default function LoginPage({ onLoginSuccess, sessionUser }) {
     }
   };
 
-  const fetchAssessment = async () => {
+  // The option picks the test: "a little, in another language" gets a short
+  // 5-question one, "I already know Python" the full one (placementRoutes.js).
+  const fetchAssessment = async (optionId) => {
     setLoading(true);
     try {
-      const res = await fetch(`${API_BASE}/api/advanced-validation`);
+      const res = await fetch(`${API_BASE}/api/advanced-validation?option_id=${encodeURIComponent(optionId ?? "")}`);
       const data = await res.json();
       if (Array.isArray(data) && data.length > 0) {
         setAssessmentQuestions(data);

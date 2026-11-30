@@ -4,7 +4,7 @@
 // (bug A9). Five players and mixed rounds match the server's defaults for a
 // new room.
 export function newRoomForm() {
-  return { room_name: '', password: '', max_players: 5, round_duration_mode: 'standard', difficulty: 'default', round_format: 'mixed' };
+  return { room_name: '', password: '', max_players: 5, round_duration_mode: 'standard', difficulty: 'easy', round_format: 'mixed' };
 }
 
 // Whether a saved "active room" marker exists, read once at mount so the

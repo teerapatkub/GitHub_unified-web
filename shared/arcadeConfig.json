@@ -39,6 +39,12 @@
     "medium",
     "hard"
   ],
+  "_roomDifficultiesComment": "What a new room can pick (2026-11-30): easy, medium or hard. 'default' (the mixed easy-medium built-in set) is no longer offered, but it stays in 'difficulties' so rooms and match history from before still read and filter.",
+  "roomDifficulties": [
+    "easy",
+    "medium",
+    "hard"
+  ],
   "roundDurationModes": [
     "standard",
     "quick"

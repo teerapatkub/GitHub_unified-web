@@ -51,7 +51,9 @@ function installArcadeLobbyRoutes(app, db, sanitizeName) {
       // rather than trusted, since both end up in the room row that drives
       // match pacing and task selection for everyone in it.
       const durationMode = arcadeConfig.roundDurationModes.includes(roundDurationMode) ? roundDurationMode : 'standard';
-      const roomDifficulty = arcadeConfig.difficulties.includes(difficulty) ? difficulty : 'default';
+      // New rooms pick easy, medium or hard (roomDifficulties); anything else,
+      // including the retired 'default', starts an easy room.
+      const roomDifficulty = arcadeConfig.roomDifficulties.includes(difficulty) ? difficulty : 'easy';
       // Mixed by default: new rooms play the round kinds (round-kinds.js).
       const format = ROUND_FORMATS.includes(roundFormat) ? roundFormat : 'mixed';
       const roomCode = generateRoomCode();

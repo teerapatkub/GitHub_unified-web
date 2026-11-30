@@ -3,10 +3,11 @@ const assert = require('node:assert/strict');
 const express = require('express');
 const fs = require('node:fs');
 const path = require('node:path');
-const { createPlacementRouter, passScoreFor } = require('../placementRoutes');
+const { createPlacementRouter, passScoreFor, BASIC_PLACEMENT } = require('../placementRoutes');
 
-// Same rows db.js seeds: option 12 starts at level 1, 13/14 open the test.
-const OPTIONS = { 12: 1, 13: 10, 14: 10, 1: null };
+// Same rows db.js seeds: option 12 starts at level 1, 13 opens the short test
+// (level 5), 14 the full one (level 10).
+const OPTIONS = { 12: [1, 'none'], 13: [5, 'some'], 14: [10, 'python'], 1: [null, 'web'] };
 const QUESTIONS = [
   { id: 1, question_text: 'len([1, 2, 3])?', correct_answer: '3', choices: ['2', '3', '4'] },
   { id: 2, question_text: 'empty dict?', correct_answer: '{}', choices: ['[]', '{}', '()'] },
@@ -20,14 +21,16 @@ const startApp = async (t, { level = 0, playerId = 42 } = {}) => {
       if (sql.startsWith('SELECT user_id, username, level, xp, virtual_currency FROM users')) {
         return [[{ user_id: args[0], username: 'newbie', level: state.level, xp: 0, virtual_currency: 0 }]];
       }
-      if (sql.startsWith('UPDATE users SET level = ? WHERE user_id = ? AND level = ?')) {
+      if (sql.startsWith('UPDATE users SET level = ?, lessons_unlocked = ? WHERE user_id = ? AND level = ?')) {
         state.updates.push(args);
-        if (Number(args[1]) !== playerId || Number(args[2]) !== state.level) return [{ affectedRows: 0 }];
+        if (Number(args[2]) !== playerId || Number(args[3]) !== state.level) return [{ affectedRows: 0 }];
         state.level = args[0];
+        state.lessonsUnlocked = args[1];
         return [{ affectedRows: 1 }];
       }
-      if (sql.startsWith('SELECT o.level_value FROM survey_options o')) {
-        return [args[0] in OPTIONS ? [{ level_value: OPTIONS[args[0]] }] : []];
+      if (sql.startsWith('SELECT o.level_value, o.option_key FROM survey_options o')) {
+        const row = OPTIONS[args[0]];
+        return [row ? [{ level_value: row[0], option_key: row[1] }] : []];
       }
       if (sql.startsWith('SELECT id, question_text FROM advanced_validation')) {
         return [QUESTIONS.map(({ id, question_text }) => ({ id, question_text }))];
@@ -104,14 +107,14 @@ test('choices and questions come back in a fresh order each load', async t => {
   assert.ok(allFirstAreCorrect.length < sheets.length, 'the first choice was the right one on every load');
 
   const wrongSheet = sheets.find(sheet => !QUESTIONS.every(q => sheet[q.id] === q.correct_answer));
-  const graded = await (await post('/assessment/submit', { option_id: 13, answers: wrongSheet })).json();
+  const graded = await (await post('/assessment/submit', { option_id: 14, answers: wrongSheet })).json();
   assert.ok(graded.score < QUESTIONS.length);
 });
 
 test('a client-reported score, total or level is ignored', async t => {
   const { post, state } = await startApp(t);
   const response = await post('/assessment/submit', {
-    user_id: 42, option_id: 13, answers: answerSheet(0),
+    user_id: 42, option_id: 14, answers: answerSheet(0),
     score: 99, total_questions: 1, selected_level: 10, level: 10,
   });
   assert.equal(response.status, 200);
@@ -132,13 +135,14 @@ test('passing on the server places the new account at the survey option level', 
   assert.equal(result.score, passScore);
   assert.equal(result.user.level, 10);
   assert.equal(state.level, 10);
-  assert.deepEqual(state.updates, [[10, 42, 0]]);
+  assert.deepEqual(state.updates, [[10, 1, 42, 0]]);
+  assert.equal(state.lessonsUnlocked, 1);
 });
 
 test('one short of the pass score does not move the level', async t => {
   const { post, state } = await startApp(t);
   const result = await (await post('/assessment/submit', {
-    option_id: 13, answers: answerSheet(passScoreFor(QUESTIONS.length) - 1),
+    option_id: 14, answers: answerSheet(passScoreFor(QUESTIONS.length) - 1),
   })).json();
   assert.equal(result.passed, false);
   assert.equal(state.level, 0);
@@ -146,7 +150,7 @@ test('one short of the pass score does not move the level', async t => {
 
 test('placement only applies during signup: a player past level 0 cannot use it to level up', async t => {
   const { post, state } = await startApp(t, { level: 3 });
-  const response = await post('/assessment/submit', { option_id: 13, answers: answerSheet(QUESTIONS.length) });
+  const response = await post('/assessment/submit', { option_id: 14, answers: answerSheet(QUESTIONS.length) });
   assert.equal(response.status, 409);
   assert.equal(state.level, 3);
   assert.deepEqual(state.updates, []);
@@ -166,9 +170,71 @@ test('beginner path moves level 0 to 1 and nothing else', async t => {
   const placed = await (await fresh.post('/assessment/beginner', { level: 10 })).json();
   assert.equal(placed.user.level, 1);
   assert.equal(fresh.state.level, 1);
+  assert.equal(fresh.state.lessonsUnlocked, 0);
 
   const veteran = await startApp(t, { level: 5 });
   const kept = await (await veteran.post('/assessment/beginner', { level: 10 })).json();
   assert.equal(kept.user.level, 5);
   assert.deepEqual(veteran.state.updates, []);
+});
+
+// "A little, in another language" (option 13): a short test of its own, 3 of 5
+// to pass, placing at level 5 with every lesson open.
+const basicSheet = (correctCount) => Object.fromEntries(BASIC_PLACEMENT.questions.map((q, i) => [
+  q.id,
+  i < correctCount ? q.answer : q.choices.find(c => c.th !== q.answer).th,
+]));
+
+test('option 13 serves the five-question basic test without its answer key', async t => {
+  const { base } = await startApp(t);
+  const questions = await (await fetch(`${base}/advanced-validation?option_id=13`)).json();
+  assert.equal(questions.length, 5);
+  assert.deepEqual(questions.map(q => q.id).sort(), BASIC_PLACEMENT.questions.map(q => q.id).sort());
+  for (const q of questions) {
+    assert.ok(q.question_text && q.question_text_en);
+    assert.equal(q.choices.length, 4);
+  }
+  assert.doesNotMatch(JSON.stringify(questions), /"answer"/);
+  // Every other option, and no option, still gets the full test.
+  for (const query of ['?option_id=14', '?option_id=', '']) {
+    const full = await (await fetch(`${base}/advanced-validation${query}`)).json();
+    assert.equal(full.length, QUESTIONS.length, query);
+  }
+});
+
+test('every basic question has exactly one choice that is its answer', () => {
+  assert.equal(BASIC_PLACEMENT.questions.length, 5);
+  assert.equal(BASIC_PLACEMENT.passScore, 3);
+  for (const q of BASIC_PLACEMENT.questions) {
+    assert.equal(q.choices.filter(c => c.th === q.answer).length, 1, q.id);
+    assert.equal(new Set(q.choices.map(c => c.th)).size, q.choices.length, q.id);
+  }
+});
+
+test('3 of 5 on the basic test places the account at level 5 and opens every lesson', async t => {
+  const { post, state } = await startApp(t);
+  const result = await (await post('/assessment/submit', { option_id: 13, answers: basicSheet(3) })).json();
+  assert.equal(result.passed, true);
+  assert.equal(result.score, 3);
+  assert.equal(result.totalQuestions, 5);
+  assert.equal(result.passScore, 3);
+  assert.equal(result.user.level, 5);
+  assert.deepEqual(state.updates, [[5, 1, 42, 0]]);
+});
+
+test('2 of 5 on the basic test does not move the level', async t => {
+  const { post, state } = await startApp(t);
+  const result = await (await post('/assessment/submit', { option_id: 13, answers: basicSheet(2) })).json();
+  assert.equal(result.passed, false);
+  assert.equal(result.score, 2);
+  assert.equal(state.level, 0);
+  assert.deepEqual(state.updates, []);
+});
+
+test('answers to the full test do not count on the basic one', async t => {
+  const { post, state } = await startApp(t);
+  const result = await (await post('/assessment/submit', { option_id: 13, answers: answerSheet(QUESTIONS.length) })).json();
+  assert.equal(result.passed, false);
+  assert.equal(result.score, 0);
+  assert.equal(state.level, 0);
 });

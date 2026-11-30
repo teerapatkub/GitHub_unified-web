@@ -26,6 +26,8 @@ const {
   AI_TASK_LANG_VERSION,
   BILINGUAL_FEEDBACK_VERSION,
   CONTENT_EN_VERSION,
+  MINI_GAME_STARTERS_VERSION,
+  PLACEMENT_BASIC_VERSION,
   MINI_GAME_CHOICES_VERSION,
   SCHEMA_CLEANUP_VERSION,
   TUTORIALS_SEEN_VERSION,
@@ -239,7 +241,23 @@ const createContentEnMigration = (up, signature) => defineMigration({
   up,
 });
 
+const createMiniGameStartersMigration = (up, signature) => defineMigration({
+  version: MINI_GAME_STARTERS_VERSION,
+  name: 'mini_game_starters_not_the_answer',
+  signature: signatureFor(up, signature),
+  up,
+});
+
+const createPlacementBasicMigration = (up, signature) => defineMigration({
+  version: PLACEMENT_BASIC_VERSION,
+  name: 'placement_basic_test_and_lesson_unlock',
+  signature: signatureFor(up, signature),
+  up,
+});
+
 module.exports = {
+  createPlacementBasicMigration,
+  createMiniGameStartersMigration,
   createContentEnMigration,
   createBilingualFeedbackMigration,
   createAiTaskLangMigration,

@@ -187,7 +187,7 @@ export const TRANSLATIONS = {
     difficultyEasy: "Easy",
     difficultyMedium: "Medium",
     difficultyHard: "Hard",
-    difficultyHint: "Mixed easy–medium draws easy and medium problems from the bank. The others draw only that difficulty.",
+    difficultyHint: "Rounds 1–3 draw problems of the difficulty you pick. The final round is one step harder (it stays hard in a hard room).",
 
     // Phase 8.2 — chat & emoji reactions
     chatTitle: "Room Chat",
@@ -608,7 +608,7 @@ export const TRANSLATIONS = {
     difficultyEasy: "ง่าย",
     difficultyMedium: "ปานกลาง",
     difficultyHard: "ยาก",
-    difficultyHint: "ผสมง่าย-กลาง สุ่มโจทย์ง่ายและปานกลางคละกัน ระดับอื่นสุ่มเฉพาะโจทย์ระดับนั้น",
+    difficultyHint: "รอบ 1–3 สุ่มโจทย์ตามระดับที่เลือก ส่วนรอบสุดท้ายยากขึ้นหนึ่งขั้น (ห้องระดับยากยังเป็นยาก)",
 
     // Phase 8.2 — แชทและอีโมจิ
     chatTitle: "แชทในห้อง",

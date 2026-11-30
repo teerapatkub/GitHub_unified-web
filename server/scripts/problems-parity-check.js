@@ -15,6 +15,8 @@
  * structures, not as text.
  */
 const { Client } = require('pg');
+const { MINI_GAME_STARTERS } = require('../migrate-mini-game-starters');
+const MINI_GAME_STARTER_TEXTS = new Set(Object.values(MINI_GAME_STARTERS).map(({ starter }) => starter));
 
 const PAIRS = [
     { view: 'exercises', legacy: 'exercises_pre_merge', key: 'exercise_id' },
@@ -145,6 +147,14 @@ const DELIBERATE_RULES = [
         name: 'เหรียญบทเรียนและมินิเกม x3',
         applies: (view, col) => (view === 'exercises' || view === 'mini_game_exercises') && col === 'currency_reward',
         allowed: (nowValue, oldValue) => Number(nowValue) === Number(oldValue) * 3,
+    },
+    {
+        // migrate-mini-game-starters.js (bug report H2, 2026-11-30): 13 levels
+        // opened with the answer already written. Only the exact new starters
+        // are allowed, so any other change to a mini-game starter is reported.
+        name: 'โค้ดเริ่มต้นมินิเกมที่ไม่ใช่เฉลย',
+        applies: (view, col) => view === 'mini_game_exercises' && col === 'starter_code',
+        allowed: (nowValue) => MINI_GAME_STARTER_TEXTS.has(String(nowValue)),
     },
 ];
 const seenRules = new Set();

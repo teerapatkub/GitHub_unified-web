@@ -39,7 +39,7 @@ function createLessonContentRouter(db, { ensureQuizSchema = async () => {}, eval
       // The four reads are independent and go out together (2026-11-16): one
       // after another they were four round trips to the database in Tokyo, and
       // the learning page asks this again whenever the tab regains focus.
-      const [[modules], [lessons], [quizAttempts], [quizKindRows]] = await Promise.all([
+      const [[modules], [lessons], [quizAttempts], [quizKindRows], [learnerRows]] = await Promise.all([
       db.execute('SELECT module_id, title, title_en, order_index, required_level FROM modules ORDER BY order_index, module_id'),
       db.execute(`
         SELECT
@@ -69,7 +69,12 @@ function createLessonContentRouter(db, { ensureQuizSchema = async () => {}, eval
         [userId]
       ),
       db.execute('SELECT lesson_id, quiz_type FROM lesson_quizzes'),
+      // Passing the signup placement test opens every lesson (placementRoutes.js).
+      db.execute('SELECT lessons_unlocked FROM users WHERE user_id = ? LIMIT 1', [Number(userId) || 0]),
       ]);
+      // `placement_unlocked` on every module and lesson tells the learning page
+      // to skip both its level lock and its finish-the-previous-lesson lock.
+      const placementUnlocked = Number(learnerRows?.[0]?.lessons_unlocked || 0) === 1;
 
       const attemptByLesson = new Map();
       for (const a of quizAttempts) {
@@ -94,7 +99,8 @@ function createLessonContentRouter(db, { ensureQuizSchema = async () => {}, eval
         title_en: m.title_en || null,
         order_index: m.order_index,
         required_level: m.required_level || 0,
-        is_locked: currentLevel < Number(m.required_level || 0),
+        is_locked: !placementUnlocked && currentLevel < Number(m.required_level || 0),
+        placement_unlocked: placementUnlocked,
         lessons: lessonRows
           .filter(l => l.module_id === m.module_id)
           .map(l => {
@@ -117,7 +123,8 @@ function createLessonContentRouter(db, { ensureQuizSchema = async () => {}, eval
               title_en: l.title_en || null,
               order_index: l.order_index,
               required_level: l.required_level || 0,
-              is_locked: currentLevel < Number(l.required_level || 0),
+              is_locked: !placementUnlocked && currentLevel < Number(l.required_level || 0),
+              placement_unlocked: placementUnlocked,
               completed_count: progress.exercisesPassed,
               total_count: progress.exercisesTotal,
               attempted_count: progress.exercisesAttempted,

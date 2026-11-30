@@ -7,7 +7,7 @@ test('every create-room form starts with all six fields, including pacing, diffi
   const form = newRoomForm();
   assert.deepEqual(Object.keys(form).sort(), ['difficulty', 'max_players', 'password', 'room_name', 'round_duration_mode', 'round_format']);
   assert.equal(form.round_duration_mode, 'standard');
-  assert.equal(form.difficulty, 'default');
+  assert.equal(form.difficulty, 'easy');
   assert.equal(form.round_format, 'mixed');
 });
 

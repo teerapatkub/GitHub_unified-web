@@ -235,6 +235,13 @@ export default function MiNi_Game({ lessonId, user, onUserRefresh, onNavigate })
   const terminalRef = useRef(null);
   const chatEndRef = useRef(null);
   const inputResolverRef = useRef(null);
+  // The ref holds the pending input() resolver; the state re-renders the page so the
+  // input box appears even when the prompt is empty (bug H1: a bare input() froze the page).
+  const [isWaitingInput, setIsWaitingInput] = useState(false);
+  const setInputResolver = (resolve) => {
+    inputResolverRef.current = resolve;
+    setIsWaitingInput(Boolean(resolve));
+  };
   const runOutputRef = useRef("");
   const storyInputRef = useRef("");
   const dialogueAudioRef = useRef(null);
@@ -632,7 +639,7 @@ useEffect(() => {
     setCurrentPrompt(String(promptText || ""));
     setCurrentInput("");
     return new Promise((resolve) => {
-      inputResolverRef.current = resolve;
+      setInputResolver(resolve);
     });
   };
 
@@ -780,7 +787,7 @@ const loadGameData = async () => {
     setCurrentInput("");
     setCurrentPrompt("");
     setProgramDialogue(null);
-    inputResolverRef.current = null;
+    setInputResolver(null);
     // Reset branch key เป็น progress ที่บันทึกไว้ หรือ default
     setSelectedBranchKey(activeBranchKey);
     setChatHistory([{ role: "ai", text: greetingRef.current }]);
@@ -884,7 +891,7 @@ const loadGameData = async () => {
     setIsRunning(false);
     setCurrentPrompt("");
     setCurrentInput("");
-    inputResolverRef.current = null;
+    setInputResolver(null);
 
     if (!result.success && !result.interrupted && result.error && result.error !== "Timeout") {
       const explained = friendlyPyError(result.error, i18n.resolvedLanguage);
@@ -924,7 +931,7 @@ const loadGameData = async () => {
     setIsRunning(false);
     setCurrentPrompt("");
     setCurrentInput("");
-    inputResolverRef.current = null;
+    setInputResolver(null);
 
     if (!result.success && !result.interrupted && result.error && result.error !== "Timeout") {
       const explained = friendlyPyError(result.error, i18n.resolvedLanguage);
@@ -945,7 +952,7 @@ const loadGameData = async () => {
   const handleViewToggle = () => {
     if (showTerminal && isRunning) {
       stopRun();
-      inputResolverRef.current = null;
+      setInputResolver(null);
       setCurrentPrompt("");
       setCurrentInput("");
       setIsRunning(false);
@@ -1008,7 +1015,7 @@ const loadGameData = async () => {
       setProgramDialogue((prev) => prev ? { text: `${prev.text || ""}${currentPrompt}${value}\n` } : prev);
     }
     inputResolverRef.current(value);
-    inputResolverRef.current = null;
+    setInputResolver(null);
     setCurrentInput("");
     setCurrentPrompt("");
   };
@@ -1690,7 +1697,7 @@ if (result?.is_module_completed) {
                           </div>
                         ))
                       )}
-                      {inputResolverRef.current ? (
+                      {isWaitingInput ? (
                         <div className="mt-1 flex items-center text-blue-300">
                           <span>{currentPrompt}</span>
                           <input
@@ -1724,7 +1731,7 @@ if (result?.is_module_completed) {
     </div>
 
     {/* Input Section */}
-    {inputResolverRef.current && !showTerminal && (
+    {isWaitingInput && !showTerminal && (
       <div className="flex items-center gap-2 rounded-2xl border border-indigo-100 bg-slate-50 px-6 py-3 text-base text-slate-800">
         <span className="font-bold text-indigo-600">{currentPrompt}</span>
         <input

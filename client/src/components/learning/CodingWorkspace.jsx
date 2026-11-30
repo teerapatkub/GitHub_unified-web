@@ -72,6 +72,13 @@ export default function CodingWorkspace({
   const stopLumi = lumi.stop;
 
   const inputResolverRef = useRef(null);
+  // The ref holds the pending input() resolver; the state re-renders the page so the
+  // input box appears even when the prompt is empty (bug H1: a bare input() froze the page).
+  const [isWaitingInput, setIsWaitingInput] = useState(false);
+  const setInputResolver = (resolve) => {
+    inputResolverRef.current = resolve;
+    setIsWaitingInput(Boolean(resolve));
+  };
   const terminalRef = useRef(null);
   const chatEndRef = useRef(null);
 
@@ -120,7 +127,7 @@ export default function CodingWorkspace({
   const requestInputFromLearner = (promptText = '') => {
     setCurrentPrompt(promptText);
     return new Promise((resolve) => {
-      inputResolverRef.current = resolve;
+      setInputResolver(resolve);
     });
   };
 
@@ -246,7 +253,7 @@ export default function CodingWorkspace({
     if (event.key === 'Enter' && inputResolverRef.current) {
       appendLine(`${currentPrompt}${currentInput}`);
       inputResolverRef.current(currentInput);
-      inputResolverRef.current = null;
+      setInputResolver(null);
       setCurrentInput('');
       setCurrentPrompt('');
     }
@@ -451,7 +458,7 @@ export default function CodingWorkspace({
             lines={terminalLines}
             emptyText={isLoading ? t('codingWorkspace.loading') : t('codingWorkspace.empty')}
           >
-            {inputResolverRef.current ? (
+            {isWaitingInput ? (
               <InputPrompt
                 prompt={currentPrompt}
                 value={currentInput}

@@ -111,7 +111,7 @@ export default function LearningPage({ onNavigate, user }) {
       .filter(
         (lesson) =>
           !lesson.is_completed &&
-          currentLevel >= Number(lesson.required_level || 0)
+          (lesson.placement_unlocked || currentLevel >= Number(lesson.required_level || 0))
       )
       .sort(
         (a, b) =>
@@ -262,7 +262,9 @@ export default function LearningPage({ onNavigate, user }) {
             {modules.map((mod, index) => {
               const reqLevel = Number(mod.required_level || 0);
               const myLevel = currentLevel;
-              const isLocked = myLevel < reqLevel;
+              // Passing the signup placement test opens every chapter
+              // (placementRoutes.js); the server marks it on each row.
+              const isLocked = !mod.placement_unlocked && myLevel < reqLevel;
 
               return (
                 <ModuleAccordion
@@ -485,7 +487,7 @@ const ModuleAccordion = ({
               <ul className="space-y-2">
                 {lessons.map((lesson, index) => {
                   const lessonId = lesson.lesson_id || lesson.id;
-                  const levelLocked =
+                  const levelLocked = !lesson.placement_unlocked &&
                     userLevel < Number(lesson.required_level || 0);
 
                   // Sub-lessons open in order. Each one is written assuming the
@@ -502,7 +504,7 @@ const ModuleAccordion = ({
                   // at all - lesson 6 and all of lessons 8-9 - open the next one on
                   // their exercises instead, so they cannot become a dead end.
                   const previousLesson = index > 0 ? lessons[index - 1] : null;
-                  const sequenceLocked =
+                  const sequenceLocked = !lesson.placement_unlocked &&
                     Boolean(previousLesson) && !previousLesson.opens_next;
                   const isLessonLocked = levelLocked || sequenceLocked;
 

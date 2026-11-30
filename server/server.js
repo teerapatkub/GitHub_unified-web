@@ -7665,6 +7665,8 @@ const {
   createArcaneSetMigration,
   createArcaneArtworkMigration,
   createArcaneDescriptionMigration,
+  createMiniGameStartersMigration,
+  createPlacementBasicMigration,
   createAiTaskLangMigration,
   createBilingualFeedbackMigration,
   createContentEnMigration,
@@ -7868,6 +7870,16 @@ const applicationMigrations = [
   createContentEnMigration(
     () => require('./migrate-content-en').migrateContentEn(db),
     require('fs').readFileSync(require.resolve('./migrate-content-en'), 'utf8'),
+  ),
+  // Mini-game starters that are not already the answer (bug report H2).
+  createMiniGameStartersMigration(
+    () => require('./migrate-mini-game-starters').migrateMiniGameStarters(db),
+    require('fs').readFileSync(require.resolve('./migrate-mini-game-starters'), 'utf8'),
+  ),
+  // Short placement test at level 5 + lessons_unlocked (2026-11-30).
+  createPlacementBasicMigration(
+    () => require('./migrate-placement-basic').migratePlacementBasic(db),
+    require('fs').readFileSync(require.resolve('./migrate-placement-basic'), 'utf8'),
   ),
 ];
 

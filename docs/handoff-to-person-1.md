@@ -1305,3 +1305,32 @@ Arcade ย้ายครบแล้ว (ticket 18) ตอนนี้สวม
 - `client/public/locales/{th,en}/translation.json`
 
 **ยังไม่ได้ทำ:** หน้าแอดมิน `admin/pages/CompetitiveChallengePage.jsx` ยังใช้ `alert()` ตามเดิม ยังไม่ได้โชว์ช่วงรางวัล 10,000
+
+## 2026-11-30: `input()` ที่ไม่มีข้อความนำไม่ทำให้หน้าค้างแล้ว + โค้ดเริ่มต้นมินิเกมไม่ใช่เฉลยแล้ว (บั๊ก H1, H2)
+**ไฟล์ของ Person 1 ที่แก้:**
+- `client/src/components/learning/CodingWorkspace.jsx`, `client/src/pages/ExercisePage.jsx`, `client/src/pages/MiNi_Game.jsx`
+  - เพิ่ม state `isWaitingInput` และฟังก์ชัน `setInputResolver(resolve | null)` แทนการเขียน `inputResolverRef.current` ตรงๆ
+  - ช่องพิมพ์ค่าแสดงตาม `isWaitingInput` ไม่ใช่ตาม ref
+  - **ถ้าเพิ่มจุดที่ตั้งหรือล้าง resolver ใหม่ ให้เรียก `setInputResolver` เสมอ** ไม่งั้นช่องพิมพ์จะไม่ขึ้นอีก
+  - สาเหตุเดิม: `input()` ที่ prompt ว่าง เรียก `setCurrentPrompt('')` ซึ่งเท่าค่าเดิม React เลยไม่วาดหน้าใหม่ ช่องพิมพ์ไม่ขึ้น หน้าค้าง
+- **โจทย์มินิเกม 13 ด่าน** (entry_id 1, 8–19): `migrate-mini-game-starters.js` เปลี่ยน `starter_code` เป็นโค้ดที่ยังไม่เสร็จ (มี TODO)
+  - เปลี่ยนเฉพาะแถวที่ starter ยังเท่าเฉลยหรือยังเป็น starter เดิม ถ้าแอดมินแก้ไว้แล้วจะไม่ทับ
+  - `npm run test:grader` เพิ่มข้อ "โค้ดเริ่มต้นยังไม่ผ่านเทสของตัวเอง" สำหรับทุกข้อที่ตรวจอัตโนมัติ
+  - `test:problems` มีกฎยกเว้นใหม่ให้ starter มินิเกมต่างจาก `mini_game_exercises_pre_merge` ได้เฉพาะค่าใหม่นี้
+  - **`test:bilingual` จะเห็น 13 ข้อนี้ว่าโค้ดเปลี่ยน** ต้องรัน `node scripts/bilingual-check.js --snapshot` บนฐานอ้างอิงหลัง migration นี้รัน
+
+**เจอเพิ่มระหว่างทำ (ยังไม่ได้แก้):** แบบฝึกหัดบทเรียน 15 ข้อ (เช่น #54, #55, #77–79, #82–86, #91, #112, #115–117) มีเทสข้อเดียวที่คาดผลลัพธ์ว่าง
+จึงส่งโค้ดเริ่มต้นโดยไม่แก้อะไรก็ผ่าน ต้องเขียน test case ใหม่ให้ตรวจได้จริง
+
+## 2026-11-30: แบบวัดระดับตอนสมัครแบบ 5 ข้อ เริ่มที่เลเวล 5 และปลดล็อคบทเรียนทั้งหมด
+
+ไฟล์ของ Person 1 ที่แตะ: `client/src/pages/LearningPage.jsx`, `client/src/pages/FriendLogin.jsx`
+
+- ตัวเลือก "เคยเขียนภาษาอื่นมาบ้าง" (`option_key = 'some'`, id 13) มีแบบทดสอบชุดใหม่ 5 ข้อที่ง่ายลง
+  ผ่านที่ 3/5 ผ่านแล้วเริ่มที่เลเวล 5 (เดิม 10 ข้อชุดเดียวกับ "เขียน Python ได้แล้ว" และเริ่มที่ 10)
+  ชุดคำถามและเฉลยอยู่ใน `server/placementRoutes.js` (`BASIC_PLACEMENT`) ไม่ได้อยู่ในตาราง `advanced_validation`
+- `GET /api/advanced-validation?option_id=` เลือกชุดตามตัวเลือก ไม่ส่ง option มาได้ชุด 10 ข้อเหมือนเดิม
+  `FriendLogin.jsx` ส่ง `option_id` แล้ว
+- ผ่านแบบวัดระดับ (ทั้งสองชุด) ตั้ง `users.lessons_unlocked = 1` (คอลัมน์ใหม่ สร้างใน migration `202611300002` ไฟล์ `server/migrate-placement-basic.js`)
+  `GET /api/course-content` ส่ง `placement_unlocked: true` ในทุกบทและบทย่อย
+  `LearningPage.jsx` ข้ามทั้งล็อคเลเวลและล็อค "ทำบทก่อนหน้าให้เสร็จ" เมื่อค่านี้เป็น true

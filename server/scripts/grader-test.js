@@ -70,6 +70,28 @@ const check = (ok, label, detail) => {
         for (const b of broken.slice(0, 15)) console.log(`        ${b}`);
         if (broken.length > 15) console.log(`        ... อีก ${broken.length - 15} ข้อ`);
 
+        // --- the starter must not already be the answer ----------------------
+        // Bug report H2 (2026-11-29): 13 mini-game levels opened with the
+        // solution in the editor and paid out on an untouched submit.
+        // A problem whose every test expects no output cannot tell any two
+        // programs apart, so its starter passing says nothing about the
+        // starter; those are counted, not failed (they need real test cases).
+        const expectsNothing = (p) => p.test_kind === 'stdio'
+            && p.test_cases.every((tc) => !String(Array.isArray(tc.expected) ? tc.expected.join('') : tc.expected ?? '').trim());
+        const freebies = [];
+        let blindTests = 0;
+        for (const p of problems) {
+            if (!String(p.starter_code || '').trim()) continue;
+            if (expectsNothing(p)) { blindTests++; continue; }
+            const result = await gradeSubmission({ problem: p, code: p.starter_code });
+            if (result.allPassed) freebies.push(`#${p.problem_id} [${p.modes}] ${String(p.title_th).slice(0, 40)}`);
+        }
+        check(freebies.length === 0,
+            'โค้ดเริ่มต้นของทุกข้อที่ตรวจอัตโนมัติยังไม่ผ่านเทสของตัวเอง',
+            (freebies.length ? `ผ่านทั้งที่ยังไม่ได้เขียน ${freebies.length} ข้อ` : 'ไม่มีข้อไหนผ่านฟรี')
+            + ` · ข้าม ${blindTests} ข้อที่เทสคาดผลลัพธ์ว่างเปล่า`);
+        for (const f of freebies.slice(0, 15)) console.log(`        ${f}`);
+
         // --- and it must say no when the answer is wrong ---------------------
         const { rows: [stdioProblem] } = await c.query(
             `SELECT * FROM problems WHERE test_kind = 'stdio' AND jsonb_array_length(test_cases) > 0
