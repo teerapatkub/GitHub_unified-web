@@ -45,19 +45,28 @@ const OutputPanel = forwardRef(function OutputPanel(
 export default OutputPanel;
 
 // The prompt shown while input() waits; Enter sends the line.
+//
+// A bare input() has no prompt text, and the box used to be a borderless,
+// transparent field under an empty terminal: learners read the page as stuck
+// ("กำลังเตรียม Python" forever, 2026-11-30). The box now has a border and a
+// placeholder, with a line above it saying the program is waiting.
 export function InputPrompt({ prompt, value, onChange, onEnter }) {
   const { t } = useTranslation();
   return (
-    <label className="mt-1 flex items-center text-emerald-300">
-      <span className="whitespace-pre">{prompt}</span>
-      <input
-        autoFocus
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        onKeyDown={(event) => { if (event.key === 'Enter') onEnter(); }}
-        className="ml-1 min-w-0 flex-1 bg-transparent text-white outline-none"
-        aria-label={t('workbench.programInput')}
-      />
-    </label>
+    <div className="mt-1">
+      <p className="font-sans text-xs font-bold text-amber-300">{t('workbench.waitingInput')}</p>
+      <label className="mt-1 flex items-center gap-1 rounded-md border border-emerald-500/60 bg-slate-900/60 px-2 py-1 text-emerald-300">
+        <span className="whitespace-pre">{prompt || '>'}</span>
+        <input
+          autoFocus
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          onKeyDown={(event) => { if (event.key === 'Enter') onEnter(); }}
+          placeholder={t('workbench.inputPlaceholder')}
+          className="ml-1 min-w-0 flex-1 bg-transparent text-white outline-none placeholder:text-slate-500"
+          aria-label={t('workbench.programInput')}
+        />
+      </label>
+    </div>
   );
 }

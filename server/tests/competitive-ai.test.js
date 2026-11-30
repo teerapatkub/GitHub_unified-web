@@ -49,6 +49,31 @@ test('quotes the model wraps around a whole stdin line are removed before runnin
   assert.deepEqual(result.testCases.map(c => c.expected), words.map(w => String(w.length)));
 });
 
+test('a draft whose line breaks came back as a literal \\n is read as real line breaks', async () => {
+  // Seen 2026-11-30: about a third of local-model drafts escaped their newlines
+  // twice, so the solution was one line of "nums = []\nfor ..." and every input
+  // crashed with "unexpected character after line continuation character". The
+  // retry sent the same draft back and got the same mistake three times.
+  const asked = [];
+  const flattened = {
+    title: 'รวมตัวเลข', description: 'อ่านจำนวนตัวเลข n แล้วอ่านตัวเลขอีก n บรรทัด พิมพ์ผลรวม',
+    solution: 'n = int(input())\\ntotal = 0\\nfor _ in range(n):\\n    total += int(input())\\nprint(total)',
+    testCases: [[1, 5], [2, 1, 2], [3, 1, 2, 3], [2, -4, 4], [1, 0], [4, 1, 1, 1, 1], [2, 10, 20], [3, 7, 8, 9]]
+      .map(([n, ...xs]) => ({ input: [n, ...xs].join('\\n') })),
+  };
+  const result = await generateChallenge({ topic: 'Loop', scope: 'community' }, { ask: async (req) => { asked.push(req); return flattened; } });
+  assert.equal(asked.length, 1, 'no retry was needed');
+  assert.equal(result.testCases[1].input, '2\n1\n2');
+  assert.deepEqual(result.testCases.map(c => c.expected), ['5', '3', '6', '0', '0', '4', '30', '24']);
+});
+
+test('a solution that already has real line breaks keeps its \\n escapes', async () => {
+  // print("a\nb") is a real escape inside a string literal, not a flattened line.
+  const kept = { title: 'สองบรรทัด', description: 'พิมพ์ข้อความแล้วตามด้วยบรรทัดใหม่', solution: 'x = input()\nprint(x + "\\n" + x)', testCases: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map(input => ({ input })) };
+  const result = await generateChallenge({ topic: 'String', scope: 'community' }, { ask: async () => kept });
+  assert.equal(result.testCases[0].expected, 'a\na');
+});
+
 test('quotes inside a line, or only on one side, are kept', async () => {
   const lines = ['say "hi"', '"open', "it's", 'a "b" c', 'x', 'y', 'z', 'w'];
   const kept = { title: 'สะท้อน', description: 'พิมพ์ข้อความที่อ่านได้', solution: 'print(input()[::-1])', testCases: lines.map(input => ({ input })) };
@@ -90,6 +115,38 @@ test('generation enforces identity, level, admin scope and cooldown without publ
   assert.equal((await post({}, { 'x-role': 'user' })).status, 429);
   assert.equal((await post({ scope: 'weekly' }, { 'x-role': 'admin', 'x-id': '2' })).status, 200);
   assert.deepEqual(generated, [{ topic: 'Loop', scope: 'community' }, { topic: 'Python', scope: 'weekly' }]);
+});
+
+// 2026-11-30: the page shows a progress bar instead of "please wait 60 seconds".
+test('a streaming request hears each stage, then the draft; a second one is told how long to wait', async t => {
+  let clock = 1_000_000;
+  const app = express(); app.use(express.json());
+  app.use((req, _res, next) => { req.player = { user_id: '5', role: 'user', level: 10 }; next(); });
+  app.use(createCompetitiveAiRouter({
+    now: () => clock,
+    generate: async (_request, { onProgress }) => {
+      onProgress({ stage: 'writing', attempt: 1 });
+      onProgress({ stage: 'testing', attempt: 1 });
+      onProgress({ stage: 'writing', attempt: 2 });
+      onProgress({ stage: 'testing', attempt: 2 });
+      return { title: 'preview', verifiedCases: 8 };
+    },
+  }));
+  const server = app.listen(0, '127.0.0.1'); await new Promise(r => server.once('listening', r));
+  t.after(() => new Promise(r => { server.close(r); server.closeAllConnections(); }));
+  const post = (headers = {}) => fetch(`http://127.0.0.1:${server.address().port}/generate`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify({ topic: 'Loop' }) });
+
+  const streamed = await post({ Accept: 'text/event-stream' });
+  assert.equal(streamed.status, 200);
+  assert.match(streamed.headers.get('content-type'), /text\/event-stream/);
+  const events = (await streamed.text()).split('\n\n').filter(Boolean).map(block => JSON.parse(block.replace(/^data: /, '')));
+  assert.deepEqual(events.map(e => e.stage || (e.done ? 'done' : 'other')), ['queued', 'writing', 'testing', 'writing', 'testing', 'done']);
+  assert.deepEqual(events.at(-1).draft, { title: 'preview', verifiedCases: 8 });
+
+  clock += 15_000;
+  const again = await post({ Accept: 'text/event-stream' });
+  assert.equal(again.status, 429);
+  assert.equal((await again.json()).retryAfterMs, 45_000);
 });
 
 

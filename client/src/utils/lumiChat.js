@@ -52,11 +52,13 @@ export class LumiError extends Error {
  * Rejects with a LumiError (its `partial` holds whatever arrived) or, when the
  * learner pressed stop, with the AbortError from `signal`.
  */
-export async function streamLumi({ messages, onText = () => {}, signal, fetchImpl = fetch }) {
+// `context` rides along with the messages; { taskId } lets the server answer a
+// "write the code for me" on a Debug Lab or Challenge task itself.
+export async function streamLumi({ messages, context = {}, onText = () => {}, signal, fetchImpl = fetch }) {
   const response = await fetchImpl(`${API_BASE.replace(/\/+$/, '')}/api/ai/chat`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
-    body: JSON.stringify({ messages }),
+    body: JSON.stringify({ ...context, messages }),
     signal,
   });
 

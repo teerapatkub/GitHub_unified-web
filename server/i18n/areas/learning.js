@@ -7,6 +7,7 @@ module.exports = {
   'learning.rerollFailed': { th: 'สุ่มโจทย์ใหม่ไม่สำเร็จ', en: 'Failed to reroll AI task' },
   'learning.needUserAndTask': { th: 'ต้องระบุ userId และ taskId', en: 'userId and taskId are required' },
   'learning.needCode': { th: 'ต้องส่งโค้ดมาให้ตรวจก่อน', en: 'You need to send your code to be checked.' },
+  'learning.checkFailed': { th: 'ตรวจคำตอบไม่สำเร็จ กรุณาลองใหม่', en: 'Could not check your answer. Please try again.' },
   'learning.noActiveTask': { th: 'ไม่พบโจทย์ที่กำลังทำอยู่', en: 'Active task not found' },
   'learning.challengeRewarded': {
     th: 'ผ่าน Challenge และได้รับรางวัลแล้ว',

@@ -1347,3 +1347,24 @@ Arcade ย้ายครบแล้ว (ticket 18) ตอนนี้สวม
   - สอบผ่าน Beginner → เลเวล 5, Intermediate → เลเวล 10 (คำนวณจาก `tierForLevel` เหมือนเดิม ไม่ได้แก้ router)
   - `/api/user/profile` ส่ง `progression.promotionExamEligible` (true ที่เลเวล 4 และ 9) และ `promotionStage`
     ซึ่ง `LearningPage.jsx` อ่านอยู่แล้วแต่ไม่เคยได้ค่า การ์ดสอบเลื่อนขั้นจึงขึ้นได้แล้ว
+
+## 2026-11-30: Lumi ชี้บรรทัดที่ผิด + ส่งผลลัพธ์ที่ต้องการไปด้วย
+
+ไฟล์ของ Person 1 ที่แตะ: `client/src/utils/lumiPrompt.js`, `client/src/components/learning/CodingWorkspace.jsx`
+
+- คำสั่ง "อย่าเฉลยทั้งข้อ" เปลี่ยนเป็นให้ชี้บรรทัดที่ทำให้ผลลัพธ์ผิด บอกเหตุผลสั้นๆ และแนวทางแก้ (ทั้งไทยและอังกฤษ)
+  คำสั่งเดิมทำให้โมเดลตอบอ้อม หรือกลับไปเฉลยทั้งข้อ
+- `buildLumiPrompt` รับ `expected` (ผลลัพธ์ที่โจทย์ต้องการ) ถ้ามี `CodingWorkspace` ส่ง `example.output`
+  `ExercisePage` และ `MiNi_Game` ยังไม่ได้ส่ง (ถ้ารู้ผลลัพธ์ที่ต้องการก็ส่งเพิ่มได้)
+
+## 2026-11-30: ช่องพิมพ์ input ชัดขึ้น, Challenge เริ่มจากศูนย์, Lumi ให้โค้ดติดบั๊กเมื่อขอโค้ด
+
+ไฟล์ของ Person 1 ที่แตะ: `client/src/components/workbench/OutputPanel.jsx`, `client/src/components/learning/CodingWorkspace.jsx`,
+`client/src/utils/lumiChat.js`, `client/src/hooks/useLumiChat.js`, `server/debugLab.js`, `server/bug-mutator.py`
+(และของ Person 2: `client/src/components/CompetitiveGenerator.jsx`, `server/competitiveAi.js`)
+
+- `InputPrompt` (ใช้ใน CodingWorkspace และ ExercisePage) มีขอบ placeholder และบรรทัดบอกว่าโปรแกรมรอข้อมูล
+  — ก่อนหน้านี้ `input()` เปล่าทำให้ผู้เรียนคิดว่าหน้าค้างที่ "กำลังเตรียม Python"
+- Challenge ทุกข้อเริ่มด้วยคอมเมนต์บรรทัดเดียว (`challengeStarter` ใน server.js) ไม่ใช้ starter ของคลังโจทย์อีก
+- `plantBug({ extra: true })` เปิดบั๊กชนิดเพิ่ม (ตัวเลข, สตริง, list, in/not in) — Debug Lab ไม่ส่ง `extra` จึงไม่เปลี่ยน
+- `streamLumi` / `useLumiChat.ask` รับ `context` (ตอนนี้คือ `{ taskId }`) ส่งไปกับข้อความ

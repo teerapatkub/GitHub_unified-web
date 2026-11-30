@@ -17,9 +17,9 @@ const { gradeSubmission } = require('./problemGrader');
 
 const MUTATOR_SOURCE = fs.readFileSync(path.join(__dirname, 'bug-mutator.py'), 'utf8');
 
-const writeCandidateBugs = async (solution) => {
+const writeCandidateBugs = async (solution, extra = false) => {
     const marker = `__PYSIM_BUGS_${crypto.randomBytes(12).toString('hex')}__`;
-    const b64 = Buffer.from(JSON.stringify({ solution: String(solution || ''), marker }), 'utf8').toString('base64');
+    const b64 = Buffer.from(JSON.stringify({ solution: String(solution || ''), marker, extra }), 'utf8').toString('base64');
     const run = await runPythonScript({ code: `__PAYLOAD = "${b64}"\n${MUTATOR_SOURCE}`, timeoutMs: 5000 });
     const line = String(run.stdout || '').split('\n').filter((l) => l.startsWith(marker)).pop();
     try {
@@ -45,8 +45,9 @@ const shuffled = (items, random) => {
  * @returns {Promise<{code:string, kind:string}|null>} null when no bug of the
  *          kinds the mutator knows changes this problem's answer.
  */
-async function plantBug({ solution, testCases, random = Math.random, maxTries = 8 }) {
-    const planned = await writeCandidateBugs(solution);
+// `extra` adds kinds of bug Debug Lab does not use (bug-mutator.py extra_sites).
+async function plantBug({ solution, testCases, random = Math.random, maxTries = 8, extra = false }) {
+    const planned = await writeCandidateBugs(solution, extra);
     if (!planned || planned.mutants.length === 0) return null;
 
     const problem = { test_kind: 'stdio', test_cases: testCases };

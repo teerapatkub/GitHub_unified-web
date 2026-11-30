@@ -173,6 +173,17 @@ export default function AiTaskPage({ mode = 'exercise', user, onUserRefresh }) {
     return response.data;
   }, [clearCachedTask, fetchTask, mode, onUserRefresh, userId]);
 
+  // "ตรวจคำตอบ" asks the server too: the same grading as submit, nothing paid.
+  const handleCheckTask = useCallback(async ({ taskId, code }) => {
+    const response = await axios.post(`${API_BASE}/api/learning/ai-task/check`, {
+      userId,
+      taskId,
+      mode,
+      code,
+    });
+    return response.data;
+  }, [mode, userId]);
+
   const handleTaskSubmitted = useCallback((result) => {
     const nextQueue = [];
 
@@ -277,6 +288,7 @@ export default function AiTaskPage({ mode = 'exercise', user, onUserRefresh }) {
       onReroll={handleReroll}
       rerolling={rerolling}
       onSubmitTask={handleSubmitTask}
+      onCheckTask={handleCheckTask}
       onTaskSubmitted={handleTaskSubmitted}
       workspaceNotice={errorText}
     />

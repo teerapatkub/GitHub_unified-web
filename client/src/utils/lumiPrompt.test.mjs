@@ -10,7 +10,7 @@ test('Thai is the prompt it always was, byte for byte', () => {
   assert.equal(system.role, 'system');
   assert.equal(system.content, [
     'คุณคือ Lumi ผู้ช่วยสอน Python ของผู้เรียนที่เพิ่งเริ่มต้น ตอบเป็นภาษาไทย สั้น ตรงประเด็น',
-    'ตอบเรื่องโจทย์ข้อนี้โดยตรง ถ้าผู้เรียนขอให้เขียนโค้ดให้ อย่าเฉลยทั้งข้อ ให้บอกแนวทางและชี้จุดที่ต้องแก้แทน',
+    'ตอบเรื่องโจทย์ข้อนี้โดยตรง ถ้าผู้เรียนขอให้เขียนโค้ดให้ อย่าเฉลยทั้งข้อ แต่ให้ชี้บรรทัดในโค้ดของผู้เรียนที่ทำให้ผลลัพธ์ผิด บอกเหตุผลสั้นๆ และบอกแนวทางแก้',
     'โจทย์: Greeting',
     'คำอธิบายโจทย์:\nPrint Hello\nThen the name',
     'ระดับของผู้เรียน: 3',
@@ -53,4 +53,13 @@ test('lumiLanguage reads locales the way the server header does', () => {
   assert.equal(lumiLanguage('en-GB'), 'en');
   assert.equal(lumiLanguage('th'), 'th');
   assert.equal(lumiLanguage(undefined), 'th');
+});
+
+test('the expected output goes in when the page knows it, in either language', () => {
+  const [th] = buildLumiPrompt({ lang: 'th', ...question, expected: '43.98' });
+  assert.match(th.content, /ผลลัพธ์ที่โจทย์ต้องการ:\n43\.98/);
+  const [en] = buildLumiPrompt({ lang: 'en', ...question, expected: '43.98' });
+  assert.match(en.content, /The output the problem wants:\n43\.98/);
+  assert.doesNotMatch(en.content, THAI);
+  assert.doesNotMatch(buildLumiPrompt({ lang: 'th', ...question })[0].content, /ผลลัพธ์ที่โจทย์ต้องการ/);
 });

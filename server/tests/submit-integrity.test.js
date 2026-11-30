@@ -140,6 +140,18 @@ test('learning rewards are paid only for a correct answer', { timeout: 600_000 }
     await db.query('UPDATE learning_ai_tasks SET problem_id = $1, test_cases_json = $2 WHERE task_id = $3',
       [computed.problem_id, JSON.stringify(computed.test_cases), taskId]);
     const before = await wallet();
+
+    // "ตรวจคำตอบ" grades on the server too (2026-11-30): the page used to pass
+    // a printed answer in the browser and light up "ส่งคำตอบ". The check pays
+    // nothing and leaves the task open.
+    const checkCheat = await server.call('/api/learning/ai-task/check', { body: { userId, taskId, mode: 'exercise', code: printedAnswer() } });
+    assert.equal(checkCheat.status, 200, JSON.stringify(checkCheat.body));
+    assert.equal(checkCheat.body.accepted, false);
+    assert.match(checkCheat.body.hint, /ไม่ได้คำนวณจากข้อมูลของโจทย์/);
+    const checkHonest = await server.call('/api/learning/ai-task/check', { body: { userId, taskId, mode: 'exercise', code: computed.solution_code } });
+    assert.equal(checkHonest.body.accepted, true, JSON.stringify(checkHonest.body));
+    assert.deepEqual(await wallet(), before);
+
     const cheat = await server.call('/api/learning/ai-task/submit', { body: { userId, taskId, mode: 'exercise', code: printedAnswer() } });
     assert.equal(cheat.status, 400, JSON.stringify(cheat.body));
     assert.match(cheat.body.hint, /ไม่ได้คำนวณจากข้อมูลของโจทย์/);

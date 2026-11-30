@@ -17,7 +17,7 @@ export default function useLumiChat() {
    * answer, or the part that arrived before the learner stopped it or the
    * connection failed. `onText` is called with the answer so far as it grows.
    */
-  const ask = useCallback(async (messages, onText) => {
+  const ask = useCallback(async (messages, onText, context) => {
     controllerRef.current?.abort();
     const controller = new AbortController();
     controllerRef.current = controller;
@@ -26,6 +26,7 @@ export default function useLumiChat() {
     try {
       const text = await streamLumi({
         messages,
+        context,
         signal: controller.signal,
         onText: (answer) => {
           soFar = answer;

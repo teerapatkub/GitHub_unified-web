@@ -48,6 +48,7 @@ export default function CodingWorkspace({
   onReroll,
   rerolling = false,
   onSubmitTask,
+  onCheckTask,
   onTaskSubmitted,
   workspaceNotice = '',
 }) {
@@ -56,8 +57,11 @@ export default function CodingWorkspace({
   const [terminalLines, setTerminalLines] = useState([]);
   // Python runs in the shared Web Worker (usePyodide) so an infinite loop in a
   // learner's code is interrupted instead of freezing the tab.
-  const { status: pyStatus, runCode } = usePyodide();
+  const { status: pyStatus, runCode, stopRun } = usePyodide();
+  // 'running' is not loading: a program waiting on input() is running. Only
+  // 'loading' means Python is still being prepared.
   const isLoading = pyStatus !== 'ready';
+  const pythonLoading = pyStatus === 'loading';
   const [isRunning, setIsRunning] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
   const [hasPassedTests, setHasPassedTests] = useState(false);
@@ -163,7 +167,15 @@ export default function CodingWorkspace({
   };
 
   const handleRunTests = async () => {
-    if (pyStatus !== 'ready' || isRunning) return;
+    // "ตรวจคำตอบ" while a run waits on input(): stop that run first, so the
+    // check is never blocked behind a prompt the learner has not answered.
+    if (isWaitingInput) {
+      stopRun();
+      setInputResolver(null);
+      setCurrentPrompt('');
+      setCurrentInput('');
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    } else if (pyStatus !== 'ready' || isRunning) return;
     setIsRunning(true);
     setTerminalLines([t('codingWorkspace.grading')]);
     let allPassed = true;
@@ -197,7 +209,10 @@ export default function CodingWorkspace({
       let captured = '';
       const runResult = await runCode(gradingScript, [], {
         interactive: false,
-        onStdout: (t) => { captured += t; },
+        // Pyodide hands stdout over one line at a time with the newline
+        // removed; joined without one, "2\n4\n6" read as "246" and a correct
+        // multi-line answer failed the check (2026-11-30).
+        onStdout: (t) => { captured += captured ? `\n${t}` : t; },
         onStderr: (t) => { captured += t; },
       });
 
@@ -218,6 +233,25 @@ export default function CodingWorkspace({
         appendLine(`${t('terminal.got')}: ${actual}`);
         allPassed = false;
         break;
+      }
+    }
+
+    // The browser's run above shows the learner what their code printed. It
+    // cannot tell print("[1, 2, 3, 4]") from code that computes it, so before
+    // "ส่งคำตอบ" opens the server grades the same code (problemGrader.js, the
+    // check that also guards the reward). It used to open on the browser's word
+    // alone, and the submit was then refused (2026-11-30).
+    if (allPassed && onCheckTask) {
+      try {
+        const verdict = await onCheckTask({ taskId, code });
+        if (!verdict?.accepted) {
+          allPassed = false;
+          appendLine(t('codingWorkspace.serverRejected'));
+          if (verdict?.hint) appendLine(verdict.hint);
+        }
+      } catch {
+        allPassed = false;
+        appendLine(t('codingWorkspace.checkFailed'));
       }
     }
 
@@ -281,12 +315,14 @@ export default function CodingWorkspace({
       buildLumiMessages({
         title,
         description: instructions,
+        expected: example?.output,
         level: userLevel,
         code,
         history: chatHistory,
         userText: messageToSend,
       }),
       (text) => setChatHistory([...newHistory, { role: 'ai', text }]),
+      { taskId },
     );
 
     let text = result.text;
@@ -434,12 +470,12 @@ export default function CodingWorkspace({
             ) : (
               <>
                 <ToolButton
-                  icon={isRunning ? Loader2 : ListChecks}
-                  busy={isRunning}
+                  icon={isRunning && !isWaitingInput ? Loader2 : ListChecks}
+                  busy={isRunning && !isWaitingInput}
                   primary
                   accent={accent === 'rose' ? 'rose' : 'blue'}
                   onClick={handleRunTests}
-                  disabled={isRunning || isLoading}
+                  disabled={(isRunning || isLoading) && !isWaitingInput}
                   data-tour="ai-task-tests"
                 >
                   {t('codingWorkspace.runTests')}
@@ -456,7 +492,7 @@ export default function CodingWorkspace({
             ref={terminalRef}
             title={t('workbench.output')}
             lines={terminalLines}
-            emptyText={isLoading ? t('codingWorkspace.loading') : t('codingWorkspace.empty')}
+            emptyText={pythonLoading ? t('codingWorkspace.loading') : isRunning ? t('codingWorkspace.running') : t('codingWorkspace.empty')}
           >
             {isWaitingInput ? (
               <InputPrompt

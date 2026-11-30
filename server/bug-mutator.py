@@ -34,7 +34,29 @@ BOOL_SWAPS = {ast.And: ast.Or, ast.Or: ast.And}
 METHOD_SWAPS = {"upper": "lower", "lower": "upper", "max": "min", "min": "max", "startswith": "endswith", "endswith": "startswith"}
 
 
-def sites(tree):
+# Extra kinds, asked for only by Lumi's "write the code for me" answer
+# (lumiCodeRequest.js, payload "extra"): a short solution such as
+# print(colors.count("red")) has none of the slips above, so Lumi had no bug to
+# hide in it. Debug Lab does not ask for these, so what it hands out is unchanged.
+def extra_sites(tree):
+    found = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)) and not isinstance(node.value, bool):
+            found.append(("number", node, ("const_int",)))
+        elif isinstance(node, ast.Compare):
+            for i, op in enumerate(node.ops):
+                if isinstance(op, (ast.In, ast.NotIn)):
+                    found.append(("membership", node, ("in", i)))
+        elif isinstance(node, ast.Constant) and isinstance(node.value, str) and len(node.value) >= 2 and node.value[:1].isalpha():
+            # Any string: one that only crashes (a dict key read later) is
+            # dropped by debugLab.js, which keeps only bugs that run cleanly.
+            found.append(("text", node, ("const_str",)))
+        elif isinstance(node, ast.List) and len(node.elts) >= 2:
+            found.append(("list", node, ("drop_last",)))
+    return found
+
+
+def sites(tree, extra=False):
     """Every place one bug can go, as (kind, path to the node, change)."""
     found = []
     for node in ast.walk(tree):
@@ -62,6 +84,8 @@ def sites(tree):
         elif isinstance(node, ast.Subscript) and isinstance(node.slice, ast.Constant) \
                 and isinstance(node.slice.value, int) and not isinstance(node.slice.value, bool):
             found.append(("index", node, ("index",)))
+    if extra:
+        found.extend(extra_sites(tree))
     return found
 
 
@@ -94,6 +118,16 @@ def apply(node, change):
     elif what == "index":
         value = node.slice.value
         node.slice = ast.Constant(value + 1 if value >= 0 else value - 1)
+    elif what == "const_int":
+        node.value = node.value + 1
+    elif what == "const_str":
+        # Thai has no case, so a Thai string loses its last character instead.
+        flipped = node.value[:1].swapcase() + node.value[1:]
+        node.value = flipped if flipped != node.value else node.value[:-1]
+    elif what == "in":
+        node.ops[change[1]] = ast.NotIn() if isinstance(node.ops[change[1]], ast.In) else ast.In()
+    elif what == "drop_last":
+        node.elts.pop()
 
 
 try:
@@ -102,12 +136,13 @@ except SyntaxError:
     result = {"ok": False, "error": "solution does not parse"}
 else:
     original = ast.unparse(tree)
+    extra = bool(payload.get("extra"))
     mutants = []
     seen = {original}
-    for index, (kind, _node, change) in enumerate(sites(tree)):
+    for index, (kind, _node, change) in enumerate(sites(tree, extra)):
         copy_tree = copy.deepcopy(tree)
         # The same node in the copy: ast.walk visits both trees in one order.
-        site = sites(copy_tree)[index][1]
+        site = sites(copy_tree, extra)[index][1]
         apply(site, change)
         ast.fix_missing_locations(copy_tree)
         code = ast.unparse(copy_tree)

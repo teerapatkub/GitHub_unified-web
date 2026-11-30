@@ -764,7 +764,7 @@ const hasLearnerQuestion = (messages) => Array.isArray(messages)
     && messages.some(m => m?.role === 'user' && String(m?.content ?? '').trim());
 
 app.post('/api/ai/chat', async (req, res) => {
-    const { messages } = req.body || {};
+    const { messages, taskId } = req.body || {};
     if (!hasLearnerQuestion(messages)) {
         return res.status(400).json({
             error: 'messages must contain at least one user message',
@@ -774,11 +774,28 @@ app.post('/api/ai/chat', async (req, res) => {
     const lang = requestLang(req);
     const prompt = withLumiRules(messages, lang);
     const unavailable = msg(lang, 'lumi.unavailable');
+    const wantsStream = String(req.headers.accept || '').includes('text/event-stream');
+
+    // "Write the code for me" on a Debug Lab or Challenge task: the task's own
+    // solution with one planted bug, and no word about it (lumiCodeRequest.js).
+    // Anything else, or a task with no solution to bug, goes to the model.
+    const lastQuestion = [...messages].reverse().find(m => m?.role === 'user')?.content;
+    if (taskId && isCodeRequest(lastQuestion)) {
+        const reply = await buggyCodeReply(db, { userId: req.player?.user_id, taskId, lang })
+            .catch((error) => { console.error('❌ Lumi buggy code:', error.message); return null; });
+        if (reply) {
+            if (!wantsStream) return res.json({ reply });
+            res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-transform' });
+            res.write(`data: ${JSON.stringify({ text: reply })}\n\n`);
+            res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
+            return res.end();
+        }
+    }
 
     // A browser that asks for text/event-stream gets the answer as it is
     // written (see ai/llm.js stream): on the CPU-only host a full answer takes
     // tens of seconds, the first words a few. Anyone else gets one JSON reply.
-    if (!String(req.headers.accept || '').includes('text/event-stream')) {
+    if (!wantsStream) {
         try {
             const reply = await callAiChat({
                 messages: prompt,
@@ -1163,6 +1180,17 @@ async function evaluateAchievements(userId, username = null) {
     }
 }
 
+// A Hard Challenge is written from an empty editor. Banked problems carry the
+// starter code their own mode uses - for most of them a nearly finished
+// program - so a Challenge drawn from the bank opened with code to fix, the
+// same as a Debug Lab (2026-11-30). Every Challenge, new or already stored,
+// starts from this instead.
+const CHALLENGE_STARTER = {
+    th: '# เขียนโค้ดของคุณตั้งแต่บรรทัดแรกที่นี่\n',
+    en: '# Write your code from scratch here\n',
+};
+const challengeStarter = (lang) => CHALLENGE_STARTER[lang === 'en' ? 'en' : 'th'];
+
 const getLearningModeConfig = (mode = 'exercise') => {
     const normalizedMode = String(mode || 'exercise').trim().toLowerCase();
     if (normalizedMode === 'challenge') {
@@ -1474,6 +1502,7 @@ const DEBUG_LAB_INSTRUCTION = {
     en: 'The code below has 1 bug: it runs but prints the wrong output. Find it and fix it so the output matches the example.',
 };
 const { plantBug } = require('./debugLab');
+const { isCodeRequest, buggyCodeReply } = require('./lumiCodeRequest');
 
 // A bank problem's title and instruction lines in one language. The bank carries
 // both languages on every problem; a problem with no text in the asked language
@@ -1609,7 +1638,9 @@ const drawLearningTaskFromBank = async ({ userId, mode, level, lang = 'th' }) =>
             input: String(cases[0]?.input ?? ''),
             output: String(cases[0]?.expected ?? ''),
         },
-        starterCode: bug ? bug.code : (row.starter_code || ''),
+        starterCode: bug
+            ? bug.code
+            : config.mode === 'challenge' ? challengeStarter(lang) : (row.starter_code || ''),
         testCases: cases,
         // Server-side only (ai_payload); never sent to the page.
         ...(bug ? { plantedBug: bug.kind } : {}),
@@ -1640,7 +1671,9 @@ const serializeLearningTask = (row) => {
             input: row.example_input || '',
             output: row.example_output || '',
         },
-        starterCode: row.starter_code || '',
+        starterCode: getLearningModeConfig(row.mode).mode === 'challenge'
+            ? challengeStarter(row.lang)
+            : (row.starter_code || ''),
         rewardXp: Number(row.reward_xp || 0),
         rewardCoins: Number(row.reward_coins || 0),
         rerollsUsed: Number(row.rerolls_used || 0),
@@ -2369,15 +2402,19 @@ app.post('/api/learning/ai-task/reroll', async (req, res) => {
     }
 });
 
-app.post('/api/learning/ai-task/submit', async (req, res) => {
-    const { userId, taskId, mode = 'exercise', code } = req.body || {};
-    if (!userId || !taskId) return res.status(400).json({ error: msg(req, 'learning.needUserAndTask') });
+// Reads the learner's active task and grades `code` against it on the server:
+// the stored test cases, plus the "printed the answer instead of computing it"
+// check (problemGrader.js) whenever the task has a reference solution. Used by
+// both "ตรวจคำตอบ" (/check) and "ส่งคำตอบ" (/submit), so the two can never
+// disagree. The page used to check in the browser, where print("[1, 2, 3, 4]")
+// passed and lit up "ส่งคำตอบ" for a submission the server then refused
+// (2026-11-30). Returns { error: [status, body] } or { task, verdict, failure }.
+const gradeLearningTask = async (req, { userId, taskId, mode, code }) => {
+    if (!userId || !taskId) return { error: [400, { error: msg(req, 'learning.needUserAndTask') }] };
     // `passed` used to come from the request body, so posting {passed:true}
     // collected the reward without writing any code. The submitted code is
     // graded below instead, against the task's own stored test cases.
-    if (!String(code || '').trim()) {
-        return res.status(400).json({ error: msg(req, 'learning.needCode') });
-    }
+    if (!String(code || '').trim()) return { error: [400, { error: msg(req, 'learning.needCode') }] };
 
     const normalizedMode = getLearningModeConfig(mode).mode;
 
@@ -2392,14 +2429,12 @@ app.post('/api/learning/ai-task/submit', async (req, res) => {
          LIMIT 1`,
         [taskId, userId, normalizedMode]
     );
-    if (preTaskRows.length === 0) {
-        return res.status(404).json({ error: msg(req, 'learning.noActiveTask') });
-    }
+    if (preTaskRows.length === 0) return { error: [404, { error: msg(req, 'learning.noActiveTask') }] };
 
     // A task drawn from the bank keeps its problem_id; with that problem's
     // reference solution the grader can tell computing the answer from
-    // printing it (problemGrader.js). Generated tasks have none, but they are
-    // only kept with at least three different inputs, which already catch it.
+    // printing it (problemGrader.js). A generated task keeps its own
+    // solution in ai_payload, which serves the same check.
     let solutionCode = '';
     if (preTaskRows[0].problem_id) {
         const [solutionRows] = await db.execute(
@@ -2408,7 +2443,10 @@ app.post('/api/learning/ai-task/submit', async (req, res) => {
         );
         solutionCode = solutionRows[0]?.solution_code || '';
     }
-    const gradedVerdict = await judgeLearnerSubmission({
+    if (!String(solutionCode).trim()) {
+        solutionCode = String(safeJsonParse(preTaskRows[0].ai_payload, {})?.solutionCode || '');
+    }
+    const verdict = await judgeLearnerSubmission({
         problem: {
             ...learningTaskProblem(safeJsonParse(preTaskRows[0].test_cases_json, [])),
             solution_code: solutionCode,
@@ -2416,15 +2454,40 @@ app.post('/api/learning/ai-task/submit', async (req, res) => {
         code,
         lang: requestLang(req),
     });
-    if (!gradedVerdict.accepted) {
-        return res.status(400).json({
-            error: msg(req, 'exercise.notAllPassed'),
-            detail: msg(req, 'exercise.passedOf', { passed: gradedVerdict.passedCount ?? 0, total: gradedVerdict.totalCount ?? 0 }),
-            passed: gradedVerdict.passedCount ?? 0,
-            total: gradedVerdict.totalCount ?? 0,
-            ...publicFailureFeedback(gradedVerdict, requestLang(req)),
+    const failure = verdict.accepted ? null : {
+        error: msg(req, 'exercise.notAllPassed'),
+        detail: msg(req, 'exercise.passedOf', { passed: verdict.passedCount ?? 0, total: verdict.totalCount ?? 0 }),
+        passed: verdict.passedCount ?? 0,
+        total: verdict.totalCount ?? 0,
+        ...publicFailureFeedback(verdict, requestLang(req)),
+    };
+    return { task: preTaskRows[0], verdict, failure, normalizedMode };
+};
+
+// "ตรวจคำตอบ": grade only. Nothing is paid and the task stays open.
+app.post('/api/learning/ai-task/check', async (req, res) => {
+    try {
+        const { userId, taskId, mode = 'exercise', code } = req.body || {};
+        const graded = await gradeLearningTask(req, { userId, taskId, mode, code });
+        if (graded.error) return res.status(graded.error[0]).json(graded.error[1]);
+        if (graded.failure) return res.json({ accepted: false, ...graded.failure });
+        return res.json({
+            accepted: true,
+            passed: graded.verdict.passedCount ?? 0,
+            total: graded.verdict.totalCount ?? 0,
         });
+    } catch (error) {
+        console.error('❌ /api/learning/ai-task/check error:', describeError(error));
+        res.status(500).json({ error: msg(req, 'learning.checkFailed') });
     }
+});
+
+app.post('/api/learning/ai-task/submit', async (req, res) => {
+    const { userId, taskId, mode = 'exercise', code } = req.body || {};
+    const graded = await gradeLearningTask(req, { userId, taskId, mode, code });
+    if (graded.error) return res.status(graded.error[0]).json(graded.error[1]);
+    if (graded.failure) return res.status(400).json(graded.failure);
+    const normalizedMode = graded.normalizedMode;
 
     const connection = await db.getConnection();
     try {

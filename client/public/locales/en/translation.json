@@ -515,7 +515,9 @@
     "programInput": "Type input for the program",
     "passed": "Passed",
     "allProblems": "All problems",
-    "moreTools": "More tools"
+    "moreTools": "More tools",
+    "waitingInput": "The program is waiting for input. Type it below and press Enter.",
+    "inputPlaceholder": "Type here and press Enter"
   },
   "terminal": {
     "passed": "Passed",
@@ -846,7 +848,10 @@
     "solvedMeta": "Submitted, loading the next task",
     "lumiReading": "Lumi is reading the task and your code...",
     "lumiStopped": "Answer stopped. Ask again any time.",
-    "lumiFailed": "Lumi cannot answer right now. Please try again."
+    "lumiFailed": "Lumi cannot answer right now. Please try again.",
+    "running": "Running your code…",
+    "serverRejected": "✗ The output matches, but the code did not pass the full check",
+    "checkFailed": "Could not check your answer. Press check again."
   },
   "aiTask": {
     "submit": "Submit",
@@ -1383,7 +1388,14 @@
     "none": "(none)",
     "verified": "The solution passed {{n}} test cases · not posted yet",
     "otherTopic": "This problem was made from topic {{topic}}, not the topic selected now. You can use it as it is, or generate a new one.",
-    "apply": "Use this problem in the form"
+    "apply": "Use this problem in the form",
+    "stage": {
+      "queued": "Joining the queue…",
+      "writing": "The AI is writing the problem…",
+      "rewriting": "The AI is fixing the problem (try {{n}}/3)…",
+      "testing": "Running the solution against the test cases…",
+      "waiting": "Your turn in {{s}} s; it will start by itself"
+    }
   },
   "celebration": {
     "continue": "Continue",
