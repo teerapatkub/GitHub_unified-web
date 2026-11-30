@@ -92,4 +92,31 @@ const currentLevel = (level, xp) => {
     return progressFor(level, xp).level;
 };
 
-module.exports = { MAX_LEVEL, BASE_XP, STEP_XP, xpToNext, xpForLevel, levelForXp, effectiveXp, addXp, progressFor, currentLevel };
+// Skill tiers (bug M2, 2026-11-30). The tier used to be Beginner at level 1,
+// Intermediate at 2 and Advanced from 3, which made sense when there were three
+// levels but labelled a learner halfway through chapter 3 "Advanced" and took
+// the promotion exams away from everyone past level 2.
+//
+// Now the tiers follow the course: Beginner covers chapters 1-6 (levels 1-4),
+// Intermediate starts at 5, where signup placement puts someone who has written
+// a little code, and Advanced starts at 10, where Competitive and Arcade open
+// and where placement puts someone who already knows Python.
+const TIERS = Object.freeze([
+    { tier: 'Beginner', from: 1, to: 4 },
+    { tier: 'Intermediate', from: 5, to: 9 },
+    { tier: 'Advanced', from: 10, to: MAX_LEVEL },
+]);
+
+/** 'Beginner' | 'Intermediate' | 'Advanced' for a level (below 1 counts as 1). */
+const tierForLevel = (level) => {
+    const n = Math.max(1, Math.floor(Number(level) || 1));
+    return (TIERS.find(t => n >= t.from && n <= t.to) || TIERS[TIERS.length - 1]).tier;
+};
+
+/** The last level of a tier that has a promotion exam above it (4 and 9). */
+const isPromotionLevel = (level) => {
+    const n = Math.floor(Number(level) || 0);
+    return TIERS.slice(0, -1).some(t => n === t.to);
+};
+
+module.exports = { MAX_LEVEL, BASE_XP, STEP_XP, xpToNext, xpForLevel, levelForXp, effectiveXp, addXp, progressFor, currentLevel, TIERS, tierForLevel, isPromotionLevel };

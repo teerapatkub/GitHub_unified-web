@@ -266,4 +266,4 @@ function createPromotionExamRouter(db, {
     return router;
 }
 
-module.exports = { PROMOTION_STAGES, createPromotionExamRouter, examIdFor, gradeExam, publicExam };
+module.exports = { PROMOTION_STAGES, createPromotionExamRouter, examIdFor, gradeExam, publicExam, stageForTier };

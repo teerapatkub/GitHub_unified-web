@@ -107,7 +107,7 @@ const { createLessonAdminRouter } = require('./lessonAdminRoutes');
 const { createLessonContentRouter } = require('./lessonContentRoutes');
 const { enSelect } = require('./contentEnColumns');
 const { createStudentProgressRouter } = require('./studentProgressRoutes');
-const { createPromotionExamRouter } = require('./promotionExamRoutes');
+const { createPromotionExamRouter, stageForTier } = require('./promotionExamRoutes');
 const { createDiskAssetStore, createSupabaseAssetStore } = require('./assetStore');
 const { createUploadRouter, redirectUploadsToStore } = require('./uploadRoutes');
 const { AVATAR_SOURCE, avatarOptions: avatarPickerOptions, resolveAvatar } = require('./avatar');
@@ -862,12 +862,10 @@ const callAiChat = async ({ messages, systemInstruction = '', temperature = 1, m
 );
 
 
+// A number is a level and its tier comes from levels.tierForLevel (bug M2:
+// this used to call every level from 3 up Advanced).
 const normalizePlayerLevel = (level) => {
-    if (typeof level === 'number') {
-        if (level <= 1) return 'Beginner';
-        if (level === 2) return 'Intermediate';
-        return 'Advanced';
-    }
+    if (typeof level === 'number') return levels.tierForLevel(level);
     const value = String(level || '').trim().toLowerCase();
     if (value === 'intermediate' || value === 'medium' || value === '2') return 'Intermediate';
     if (value === 'advanced' || value === 'hard' || value === '3') return 'Advanced';
@@ -1762,6 +1760,10 @@ app.get('/api/user/profile/:userId', async (req, res) => {
                 xpNeededThisLevel: progress.xp_needed_this_level,
                 xpProgressPercent: progress.xp_percent,
                 maxLevel: progress.max_level,
+                // The learning page's "promotion exam" card (bug M2): shown on
+                // the last level of Beginner or Intermediate.
+                promotionExamEligible: levels.isPromotionLevel(progress.level),
+                promotionStage: stageForTier(levels.tierForLevel(progress.level)),
             },
             avatar: resolveAvatar(user),
             tutorials_seen: Array.isArray(user.tutorials_seen) ? user.tutorials_seen : [],
@@ -1819,8 +1821,13 @@ app.get('/api/profile/:userId', async (req, res) => {
         const [modules] = await db.execute(
             'SELECT module_id, title, title_en, order_index, required_level FROM modules ORDER BY order_index, module_id'
         );
+        // Chapter order first: order_index restarts at 1 in every chapter, so
+        // sorting on it alone interleaved the chapters (1, 5, 8, 11, ...) and the
+        // "currently studying" card skipped from lesson 1 to lesson 5 (bug M1).
         const [lessons] = await db.execute(
-            'SELECT lesson_id, module_id, title, title_en, order_index FROM lessons ORDER BY order_index, lesson_id'
+            `SELECT l.lesson_id, l.module_id, l.title, l.title_en, l.order_index
+               FROM lessons l LEFT JOIN modules m ON m.module_id = l.module_id
+              ORDER BY COALESCE(m.order_index, 0), l.module_id, l.order_index, l.lesson_id`
         );
         const [exerciseCounts] = await db.execute(
             'SELECT lesson_id, COUNT(*) AS total FROM exercises GROUP BY lesson_id'
@@ -7063,8 +7070,10 @@ app.get('/api/mini-game/modules', async (_req, res) => {
                     1 AS is_active
              FROM lessons l
              JOIN mini_game_exercises e ON e.lesson_id = l.lesson_id AND e.is_active = 1
-             GROUP BY l.lesson_id, l.title, l.order_index
-             ORDER BY l.order_index ASC, l.lesson_id ASC`
+             LEFT JOIN modules m ON m.module_id = l.module_id
+             GROUP BY l.lesson_id, l.title, l.order_index, l.module_id, m.order_index
+             -- Chapter order first: order_index restarts in every chapter (bug M1).
+             ORDER BY COALESCE(m.order_index, 0) ASC, l.module_id ASC, l.order_index ASC, l.lesson_id ASC`
         );
         res.json(rows);
     } catch (err) {

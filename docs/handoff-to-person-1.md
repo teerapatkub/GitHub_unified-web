@@ -1334,3 +1334,16 @@ Arcade ย้ายครบแล้ว (ticket 18) ตอนนี้สวม
 - ผ่านแบบวัดระดับ (ทั้งสองชุด) ตั้ง `users.lessons_unlocked = 1` (คอลัมน์ใหม่ สร้างใน migration `202611300002` ไฟล์ `server/migrate-placement-basic.js`)
   `GET /api/course-content` ส่ง `placement_unlocked: true` ในทุกบทและบทย่อย
   `LearningPage.jsx` ข้ามทั้งล็อคเลเวลและล็อค "ทำบทก่อนหน้าให้เสร็จ" เมื่อค่านี้เป็น true
+
+## 2026-11-30: ลำดับบทเรียนในโปรไฟล์ + ช่วงเลเวลของแต่ละระดับ (บั๊ก M1, M2)
+
+ไฟล์ส่วนของ Person 1 ที่แตะ: `server/levels.js`, `server/promotionExamRoutes.js` (export `stageForTier` อย่างเดียว)
+
+- **M1** `/api/profile` และ `/api/mini-game/modules` เรียงบทเรียนตามลำดับหมวดก่อน `order_index`
+  (`order_index` เริ่มที่ 1 ใหม่ทุกหมวด การ์ด "กำลังเรียน" เลยชี้ไปบท 5 หลังเรียนบท 1 จบ)
+- **M2** ระดับมาจาก `levels.tierForLevel()` ที่เดียว: Beginner 1–4, Intermediate 5–9, Advanced 10+
+  - `normalizePlayerLevel(number)` ใน `server.js` เรียกฟังก์ชันนี้ ทั้งป้ายในโปรไฟล์ ข้อสอบเลื่อนขั้น และ prompt สร้างโจทย์ Challenge
+    จึงใช้ช่วงเดียวกัน (โจทย์ AI ของเลเวล 3–9 จะง่ายลงกว่าเดิมที่ถือว่าเป็น Advanced)
+  - สอบผ่าน Beginner → เลเวล 5, Intermediate → เลเวล 10 (คำนวณจาก `tierForLevel` เหมือนเดิม ไม่ได้แก้ router)
+  - `/api/user/profile` ส่ง `progression.promotionExamEligible` (true ที่เลเวล 4 และ 9) และ `promotionStage`
+    ซึ่ง `LearningPage.jsx` อ่านอยู่แล้วแต่ไม่เคยได้ค่า การ์ดสอบเลื่อนขั้นจึงขึ้นได้แล้ว
