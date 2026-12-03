@@ -48,6 +48,7 @@ const AddLesson = lazy(() => import('./admin/pages/AddLesson'));
 const StudentProgressPage = lazy(() => import('./admin/pages/StudentProgressPage'));
 const Leaderboard = lazy(() => import('./admin/pages/Leaderboard'));
 const CompetitiveChallengePage = lazy(() => import('./admin/pages/CompetitiveChallengePage'));
+const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
 
 // An authError that starts with this is a translation key, not text, so it is
 // translated at render time and follows a language switch.
@@ -569,6 +570,9 @@ function AppContent() {
                   path="/admin/competitive-challenge"
                   element={requireAdmin(<CompetitiveChallengePage />)}
                 />
+                {/* Any other address (bug report M5: it showed a blank page). Open
+                    to everyone, signed in or not; "/" then sends each to their home. */}
+                <Route path="*" element={<NotFoundPage />} />
               </Routes>
             </Suspense>
         </PageArea>

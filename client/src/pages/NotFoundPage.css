@@ -1,0 +1,115 @@
+/* The 404 page (NotFoundPage.jsx). The terminal keeps fixed dark colours like
+   every console on the site: themes leave consoles alone. */
+.nf-page {
+  display: grid;
+  place-items: center;
+  min-height: calc(100vh - 140px);
+  padding: 32px 16px 48px;
+}
+.nf-wrap { width: min(720px, 100%); }
+
+/* Room above the terminal for the cat lying on its top edge. */
+.nf-stage { position: relative; padding-top: 86px; }
+.nf-cat {
+  position: absolute;
+  top: 0;
+  right: 48px;
+  z-index: 1;
+  width: 132px;
+  height: 132px;
+  transform-origin: 50% 74%;
+  animation: nf-cat 6s ease-in-out infinite;
+  pointer-events: none;
+  user-select: none;
+}
+
+.nf-term {
+  background: rgb(var(--c-inverse-surface));
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 18px 40px rgba(15, 23, 32, 0.25);
+}
+.nf-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 11px 14px;
+  background: rgb(var(--c-inverse-outline));
+}
+.nf-head i { display: block; width: 11px; height: 11px; border-radius: 50%; }
+.nf-head i:nth-child(1) { background: #f87171; }
+.nf-head i:nth-child(2) { background: #fbbf24; }
+.nf-head i:nth-child(3) { background: #34d399; }
+.nf-head span {
+  margin-left: 8px;
+  font-family: var(--font-code);
+  font-size: 12px;
+  color: rgb(var(--c-on-inverse-muted));
+}
+.nf-body {
+  min-height: 236px;
+  padding: 20px 22px 24px;
+  font-family: var(--font-code);
+  font-size: 15px;
+  line-height: 1.75;
+  color: rgb(var(--c-on-inverse));
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.nf-body .nf-muted { color: rgb(var(--c-on-inverse-muted)); }
+.nf-body .nf-fn { color: #7dd3fc; }
+.nf-body .nf-kw { color: #c4b5fd; }
+.nf-body .nf-str { color: #fde68a; }
+.nf-body .nf-err { color: #fca5a5; font-weight: 600; }
+.nf-body .nf-ok { color: rgb(var(--c-inverse-code)); }
+.nf-cursor {
+  display: inline-block;
+  width: 9px;
+  height: 18px;
+  vertical-align: -3px;
+  background: rgb(var(--c-on-inverse));
+  animation: nf-blink 1s steps(1) infinite;
+}
+
+.nf-under { margin-top: 22px; text-align: center; }
+.nf-under h1 { margin: 0 0 6px; font-size: 26px; font-weight: 700; color: rgb(var(--c-on-surface)); }
+.nf-under p { margin: 0; color: rgb(var(--c-on-surface-variant)); }
+.nf-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 20px; }
+.nf-btn {
+  min-height: var(--target-primary, 2.75rem);
+  padding: 0 20px;
+  border-radius: 12px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.nf-primary { border: 0; background: rgb(var(--c-primary)); color: rgb(var(--c-on-primary)); }
+.nf-primary:hover { filter: brightness(1.1); }
+.nf-ghost {
+  border: 1px solid rgb(var(--c-outline-variant));
+  background: rgb(var(--c-card));
+  color: rgb(var(--c-on-surface));
+}
+.nf-ghost:hover { background: rgb(var(--c-surface-low)); }
+.nf-btn:focus-visible { outline: 3px solid rgb(var(--c-primary)); outline-offset: 2px; }
+
+/* Breathes, and now and then leans over to look at the screen. */
+@keyframes nf-cat {
+  0%, 100% { transform: scale(1, 1) rotate(0deg); }
+  20% { transform: scale(1.02, 0.97) rotate(0deg); }
+  40% { transform: scale(1, 1) rotate(0deg); }
+  55%, 70% { transform: scale(1, 1) rotate(-7deg) translateX(-4px); }
+  85% { transform: scale(1.02, 0.97) rotate(0deg); }
+}
+@keyframes nf-blink { 50% { opacity: 0; } }
+
+@media (max-width: 720px) {
+  .nf-stage { padding-top: 65px; }
+  .nf-cat { width: 100px; height: 100px; right: 24px; }
+  .nf-body { min-height: calc(7 * 1.75em + 32px); font-size: 13px; padding: 16px; }
+  .nf-under h1 { font-size: 22px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nf-cat, .nf-cursor { animation: none; }
+}

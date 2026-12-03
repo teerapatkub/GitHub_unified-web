@@ -886,6 +886,14 @@
     "starterChallenge": "Hi, I’m Lumi, your helper for this Challenge. Ask me for a hint, or have me look for bugs in your code. ✨",
     "starterExercise": "Hi, I’m Lumi, your helper in this Debug Lab. If you’re stuck on a bug or want a hint, just ask. ✨"
   },
+  "notFound": {
+    "title": "Page not found (404)",
+    "body": "The address may be mistyped, or the page has moved.",
+    "error": "no such page",
+    "print": "Let's get back to learning",
+    "home": "Back to the lessons",
+    "back": "Go back"
+  },
   "lessonLock": {
     "title": "This lesson is still locked",
     "level": "Reach level {{n}} to open this lesson.",
