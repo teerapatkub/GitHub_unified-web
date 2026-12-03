@@ -1368,3 +1368,16 @@ Arcade ย้ายครบแล้ว (ticket 18) ตอนนี้สวม
 - Challenge ทุกข้อเริ่มด้วยคอมเมนต์บรรทัดเดียว (`challengeStarter` ใน server.js) ไม่ใช้ starter ของคลังโจทย์อีก
 - `plantBug({ extra: true })` เปิดบั๊กชนิดเพิ่ม (ตัวเลข, สตริง, list, in/not in) — Debug Lab ไม่ส่ง `extra` จึงไม่เปลี่ยน
 - `streamLumi` / `useLumiChat.ask` รับ `context` (ตอนนี้คือ `{ taskId }`) ส่งไปกับข้อความ
+
+## 2026-12-03: โค้ดผู้เรียนต่อเครือข่ายและเรียกโปรแกรมอื่นไม่ได้แล้ว (ส่วนที่เหลือของ C1)
+
+ไฟล์ที่แตะ (ตัวรันที่ทุกโหมดใช้ร่วมกัน): `server/pythonRunner.js` + ไฟล์ใหม่ `server/learner-guard.py`
+
+- ทุกครั้งที่รันโค้ดผู้เรียนบนเซิร์ฟเวอร์ (บทเรียน, มินิเกม, Debug Lab, Challenge, Competitive, Arcade)
+  จะเริ่มด้วย `python learner-guard.py <ไฟล์ผู้เรียน>` แทน `python <ไฟล์ผู้เรียน>`
+- โค้ดผู้เรียนจะเปิด socket, ค้นชื่อโดเมน, ใช้ `subprocess` / `os.system` หรือส่ง signal ให้ process อื่นไม่ได้
+  ได้ `PermissionError` ที่มีข้อความไทย
+- **ไม่ต้องแก้ฝั่ง client** — Pyodide ในเบราว์เซอร์ไม่ผ่านตัวนี้ ไม่มีอะไรเปลี่ยน
+- ผลที่ผู้เรียนเห็นเหมือนเดิม: `__name__ == "__main__"`, `sys.argv[0]`, import ไฟล์ข้างเคียง, เลขบรรทัดใน traceback
+  (traceback ไม่มีบรรทัดของตัวกันโผล่มา)
+- ถ้าเพิ่มโจทย์ที่ต้องใช้เครือข่ายหรือ subprocess จริง โจทย์นั้นต้องเป็น `is_auto_gradable = 0`

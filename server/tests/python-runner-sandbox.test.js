@@ -77,11 +77,14 @@ test('on Linux with a sandbox user the run goes through sudo as that user, with 
   const timeoutAt = args.indexOf('timeout');
   assert.ok(timeoutAt > 0, 'timeout kills a runaway program even if the server cannot signal sudo');
   assert.deepEqual(args.slice(timeoutAt, timeoutAt + 4), ['timeout', '-s', 'KILL', '6']);
-  assert.deepEqual(args.slice(-4), ['/usr/bin/prlimit', `--as=${512 * 1024 * 1024}`, '/opt/venv/bin/python', '/tmp/run-1/solution.py']);
+  assert.deepEqual(args.slice(-5, -2), ['/usr/bin/prlimit', `--as=${512 * 1024 * 1024}`, '/opt/venv/bin/python']);
+  assert.match(args.at(-2), /learner-guard\.py$/, 'the guard starts the program (python-runner-network.test.js)');
+  assert.equal(args.at(-1), '/tmp/run-1/solution.py');
 });
 
 test('without a sandbox user (or off Linux) the run starts Python directly, as before', () => {
   const plain = pythonCommand({ pythonBin: 'python', filePath: 'C:\\t\\solution.py', platform: 'win32', prlimitPath: null, memoryLimitMb: 512, sandboxUser: 'pyrunner', sudoPath: null });
   assert.equal(plain.command, 'python');
-  assert.deepEqual(plain.args, ['C:\\t\\solution.py']);
+  assert.match(plain.args[0], /learner-guard\.py$/);
+  assert.deepEqual(plain.args.slice(1), ['C:\\t\\solution.py']);
 });

@@ -64,7 +64,8 @@ test('practice problems come from the local model only when they check out', { t
     ollama.respond(() => ({ content: JSON.stringify(greetingTask()) }));
     const { task, row } = await draw();
     assert.equal(task.title, 'Fix the Greeting');
-    assert.equal(task.starterCode, 'name = input()\nprint("Hello" + name)');
+    // Challenge starts from an empty editor (2026-11-30), never the model's starter.
+    assert.equal(task.starterCode, '# เขียนโค้ดของคุณตั้งแต่บรรทัดแรกที่นี่\n');
     assert.deepEqual(JSON.parse(row.test_cases_json), greetingTask().testCases);
     assert.doesNotMatch(JSON.stringify(row.ai_payload), /solutionCode|print\("Hello " \+ name\)/, 'the solution must never be stored with the task');
     const [sent] = ollama.chatRequests();
@@ -94,9 +95,11 @@ test('practice problems come from the local model only when they check out', { t
     assert.equal(thai.row.lang, 'th', 'a missing header is Thai, as before');
     assert.match(thai.prompt, /Write the title and instructions in Thai/);
 
-    // Tests, starter code and expected output are the model's code, never translated.
+    // Tests and expected output are the model's, never translated. Challenge's
+    // empty-editor comment is the one thing that follows the language.
     assert.deepEqual(JSON.parse(english.row.test_cases_json), JSON.parse(thai.row.test_cases_json));
-    assert.equal(english.task.starterCode, thai.task.starterCode);
+    assert.equal(english.task.starterCode, '# Write your code from scratch here\n');
+    assert.equal(thai.task.starterCode, '# เขียนโค้ดของคุณตั้งแต่บรรทัดแรกที่นี่\n');
   });
 
   await t.test('the built-in problem is written in the request language, with the same code and tests', async () => {

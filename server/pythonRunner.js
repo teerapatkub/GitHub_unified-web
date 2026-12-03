@@ -115,6 +115,13 @@ const SUDO_PATH = ['/usr/bin/sudo', '/bin/sudo'].find((candidate) => {
     try { return fs.existsSync(candidate); } catch { return false; }
 }) || null;
 
+// Every program starts through learner-guard.py, which closes the network and
+// the ability to start other programs before running the learner's file as
+// __main__ (seccomp on Linux, an audit hook everywhere). A submission used to
+// be able to open a connection to the database port (docs/bug-reports/
+// 2026-11-29-bug-hunt.md, C1).
+const LEARNER_GUARD_PATH = path.join(__dirname, 'learner-guard.py');
+
 const pythonCommand = ({
     pythonBin,
     filePath,
@@ -123,13 +130,15 @@ const pythonCommand = ({
     memoryLimitMb: limitMb = memoryLimitMb(),
     sandboxUser = process.env.PYTHON_SANDBOX_USER || '',
     sudoPath = SUDO_PATH,
+    guardPath = LEARNER_GUARD_PATH,
     env = {},
     timeoutMs = 4000,
 }) => {
     const capped = platform === 'linux' && prlimitPath && limitMb > 0;
+    const program = [pythonBin, guardPath, filePath];
     const python = capped
-        ? [prlimitPath, `--as=${Math.floor(limitMb * 1024 * 1024)}`, pythonBin, filePath]
-        : [pythonBin, filePath];
+        ? [prlimitPath, `--as=${Math.floor(limitMb * 1024 * 1024)}`, ...program]
+        : program;
 
     if (platform === 'linux' && sandboxUser && sudoPath) {
         const childEnv = { ...env, HOME: process.env.PYTHON_SANDBOX_HOME || `/home/${sandboxUser}` };
@@ -151,7 +160,7 @@ const pythonCommand = ({
     if (capped) {
         return { command: python[0], args: python.slice(1), env: { OPENBLAS_NUM_THREADS: '1' } };
     }
-    return { command: pythonBin, args: [filePath], env: {} };
+    return { command: pythonBin, args: program.slice(1), env: {} };
 };
 
 /**
