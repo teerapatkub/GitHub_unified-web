@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import "./NotFoundPage.css";
@@ -7,7 +7,8 @@ import "./NotFoundPage.css";
 // A terminal types a short Python session that fails with a 404 and then
 // suggests going back, over and over; the cat from the logo lies on its top
 // edge watching it. Option B of docs/mockups/404-options.html, chosen
-// 2026-12-03, with the cat added.
+// 2026-12-03, with the cat added. The page stands alone: onShown(true) tells
+// the app to hide its menu bar, onShown(false) brings it back on leaving.
 
 const TYPE_MS = 45;
 const AFTER_TYPED_MS = 300;
@@ -42,10 +43,14 @@ function Line({ segments }) {
   );
 }
 
-export default function NotFoundPage() {
+export default function NotFoundPage({ onShown }) {
   const { t, i18n } = useTranslation();
   const location = useLocation();
   const navigate = useNavigate();
+  useLayoutEffect(() => {
+    onShown?.(true);
+    return () => onShown?.(false);
+  }, [onShown]);
   const path = shortPath(location.pathname);
   const lines = sessionLines(t, path);
   const reduceMotion = typeof window !== "undefined"

@@ -22,6 +22,8 @@ import { createAuthRestorer } from './auth/restore-state.js';
 import SkeletonLoading from './components/ui/Skeleton.jsx';
 import { titleForPath } from './config/routeTitles.js';
 import ToastHost from './components/ui/ToastHost.jsx';
+// Not lazy: loading it would show the menu bar for a moment before it hides it.
+import NotFoundPage from './pages/NotFoundPage';
 
 // Route components load only when visited, keeping the initial bundle small.
 const LearningPage = lazy(() => import('./pages/LearningPage'));
@@ -48,7 +50,6 @@ const AddLesson = lazy(() => import('./admin/pages/AddLesson'));
 const StudentProgressPage = lazy(() => import('./admin/pages/StudentProgressPage'));
 const Leaderboard = lazy(() => import('./admin/pages/Leaderboard'));
 const CompetitiveChallengePage = lazy(() => import('./admin/pages/CompetitiveChallengePage'));
-const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
 
 // An authError that starts with this is a translation key, not text, so it is
 // translated at render time and follows a language switch.
@@ -156,6 +157,8 @@ function AppContent() {
   // Cached cosmetics are presentation only; access starts closed until /auth/me verifies it.
   const [user, setUser] = useState(null);
   const [authReady, setAuthReady] = useState(false);
+  // The 404 page stands alone, without the menu bar; it says so while shown.
+  const [notFoundShown, setNotFoundShown] = useState(false);
   const [authError, setAuthError] = useState('');
   const isAuthenticated = Boolean(user && !user.isGuest);
 
@@ -396,14 +399,14 @@ function AppContent() {
   const isGameRoute = ['/online', '/competitive-arena', '/matchmaking'].includes(location.pathname);
   const isSimulationMode = isGameRoute && canEnterGameModes(user);
   const isAdminRoute = location.pathname === '/admin' || location.pathname.startsWith('/admin/');
-  const hideNavbar = location.pathname === '/login' || isAdminRoute;
+  const hideNavbar = location.pathname === '/login' || isAdminRoute || notFoundShown;
   const isLearningRoute = ['/learn', '/lesson', '/exercise', '/mini-game', '/challenge', '/debug', '/promotion-exam']
     .some(route => location.pathname === route || location.pathname.startsWith(`${route}/`));
   const isCodingWorkspace = ['/exercise', '/mini-game', '/challenge', '/debug', '/promotion-exam']
     .some(route => location.pathname.startsWith(route));
   // No falling leaves or snow over the code, its output or a lesson quiz
   // (UI review 2026-11-18); the theme's background art stays.
-  usePauseThemeScene(isCodingWorkspace || location.pathname.startsWith('/lesson'));
+  usePauseThemeScene(isCodingWorkspace || location.pathname.startsWith('/lesson') || notFoundShown);
   // Lessons / Debug Lab / Challenge, shown as the header's second row on every
   // learning page - the coding pages included (สิ่งที่ต้องแก้ไข.md ข้อ 4).
   const learningSubnav = isLearningRoute ? [
@@ -571,8 +574,9 @@ function AppContent() {
                   element={requireAdmin(<CompetitiveChallengePage />)}
                 />
                 {/* Any other address (bug report M5: it showed a blank page). Open
-                    to everyone, signed in or not; "/" then sends each to their home. */}
-                <Route path="*" element={<NotFoundPage />} />
+                    to everyone, signed in or not, with no menu bar; "/" then sends
+                    each to their home. */}
+                <Route path="*" element={<NotFoundPage onShown={setNotFoundShown} />} />
               </Routes>
             </Suspense>
         </PageArea>
