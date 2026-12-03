@@ -5,5 +5,20 @@
       "maxFindings": 5,
       "maxChars": 8000
     }
+  },
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "border-accent-on-rounded",
+        "value": "*",
+        "files": [
+          "server/auth/authEmails.js"
+        ],
+        "createdAt": "2026-12-03T20:55:49.665Z",
+        "reason": "Intentional raised-key email button (3px darker bottom edge) from design B, which the user picked from docs/mockups/email; email clients drop box-shadow so the edge is drawn as a border"
+      }
+    ]
   }
 }

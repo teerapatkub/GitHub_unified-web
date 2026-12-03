@@ -1,3 +1,5 @@
+const { buildAuthEmailTemplates, matchesAppliedEmailTemplates } = require('./authEmails');
+
 function exactHttpsOrigin(raw, name) {
   const text = String(raw || '').trim();
   let url;
@@ -75,6 +77,8 @@ function buildProductionAuthSettings(env) {
     smtp_pass: smtpPass,
     smtp_admin_email: sender,
     smtp_sender_name: 'PyArena',
+    // Sign-up and reset emails in Thai and English, with Lumi from this site.
+    ...buildAuthEmailTemplates(siteUrl),
   };
   const google = googleProvider(env);
   if (google) {
@@ -98,6 +102,7 @@ function matchesAppliedAuthSettings(actual, expected) {
     && actual.smtp_host === expected.patch.smtp_host
     && Number(actual.smtp_port) === expected.smtpPort
     && actual.smtp_admin_email === expected.patch.smtp_admin_email
+    && matchesAppliedEmailTemplates(actual, buildAuthEmailTemplates(expected.siteUrl))
     && (!expected.patch.external_google_enabled
       || (actual.external_google_enabled === true
         && actual.external_google_client_id === expected.patch.external_google_client_id));
