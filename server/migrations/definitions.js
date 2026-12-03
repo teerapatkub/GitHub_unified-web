@@ -28,6 +28,7 @@ const {
   CONTENT_EN_VERSION,
   MINI_GAME_STARTERS_VERSION,
   PLACEMENT_BASIC_VERSION,
+  FIRST_LESSON_ACHIEVEMENT_VERSION,
   MINI_GAME_CHOICES_VERSION,
   SCHEMA_CLEANUP_VERSION,
   TUTORIALS_SEEN_VERSION,
@@ -255,7 +256,15 @@ const createPlacementBasicMigration = (up, signature) => defineMigration({
   up,
 });
 
+const createFirstLessonAchievementMigration = (up, signature) => defineMigration({
+  version: FIRST_LESSON_ACHIEVEMENT_VERSION,
+  name: 'first_lesson_achievement_description',
+  signature: signatureFor(up, signature),
+  up,
+});
+
 module.exports = {
+  createFirstLessonAchievementMigration,
   createPlacementBasicMigration,
   createMiniGameStartersMigration,
   createContentEnMigration,

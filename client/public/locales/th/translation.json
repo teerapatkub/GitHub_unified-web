@@ -430,7 +430,8 @@
       "hideNotStarted": "ซ่อนบทที่ยังไม่เริ่ม",
       "showAll": "แสดงทั้งหมด ({{count}} บท)",
       "none": "ยังไม่ได้เริ่มบทเรียนไหนเลย",
-      "exercises": "แบบฝึกหัด {{passed}}/{{total}}"
+      "exercises": "แบบฝึกหัด {{passed}}/{{total}}",
+      "practiceLeft": "ฝึกเพิ่มได้อีก {{left}} ข้อ"
     },
     "achievements": {
       "title": "ความสำเร็จ",

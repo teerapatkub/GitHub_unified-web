@@ -1400,3 +1400,16 @@ locale ส่วนใหม่ `lessonLock.*`, เทส `server/tests/lesson-q
 - ถ้าเปลี่ยนกฎล็อก ให้แก้ที่ `lessonAccess.js` ที่เดียว ห้ามเขียนกฎซ้ำฝั่ง client
 - endpoint ใหม่ที่แสดงหรือจ่ายรางวัลของบทใด ต้องเรียก `refuseLockedLesson` ก่อน
 - เทสที่ stub `db` ของ router บทเรียน ต้องตอบ query ของ `loadCourse` (ดู `lesson-quiz-secrecy.test.js`)
+
+## 2026-12-03: ความสำเร็จ "บทแรกผ่านแล้ว" บอกเงื่อนไขตรงกับกฎจริง (bug M4)
+
+ไฟล์ของ Person 1 ที่แตะ: `client/src/pages/ProfilePage.jsx`, locale `profile.lessons.practiceLeft`
++ migration ใหม่ `server/migrate-first-lesson-achievement.js` (ลงทะเบียนใน `server.js`, `migrations/versions.js`, `migrations/definitions.js`)
+
+- **กฎไม่เปลี่ยน:** บทนับว่า "เรียนจบ" เมื่อผ่านแบบทดสอบหลังเรียน แบบฝึกหัดเป็นส่วนฝึกเพิ่ม (`lessonProgress.js`)
+- **คำอธิบายความสำเร็จ `first_lesson` เดิมบอกว่าต้องทำแบบฝึกหัดครบด้วย ตอนนี้แก้เป็น:**
+  - th: "เรียนจบบทเรียนแรก โดยผ่านแบบทดสอบหลังเรียน"
+  - en: "Finish your first lesson by passing its post-lesson quiz"
+- **ทำไมไม่แก้ใน `db.js`:** ข้อความ seed อยู่ใน core schema และ `migrate-english-names.js` ซึ่งถูก checksum แล้ว จึงแก้ด้วย migration ใหม่แทน
+- **โปรไฟล์:** บทที่จบแล้วแต่แบบฝึกหัดยังไม่ครบ ขึ้น "เรียนจบแล้ว · ฝึกเพิ่มได้อีก N ข้อ"
+

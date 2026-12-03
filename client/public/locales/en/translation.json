@@ -430,7 +430,8 @@
       "hideNotStarted": "Hide lessons not started",
       "showAll": "Show all ({{count}} lessons)",
       "none": "No lessons started yet",
-      "exercises": "exercises {{passed}}/{{total}}"
+      "exercises": "exercises {{passed}}/{{total}}",
+      "practiceLeft": "{{left}} practice exercises left"
     },
     "achievements": {
       "title": "Achievements",

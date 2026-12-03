@@ -65,6 +65,17 @@ const StatTile = ({ icon, label, value, hint }) => (
     </div>
 );
 
+// A lesson is finished once its post-test is passed (server/lessonProgress.js):
+// its exercises are practice. A finished lesson with practice left therefore
+// says so, instead of "เรียนจบแล้ว · แบบฝึกหัด 2/5", which read as a
+// contradiction next to its percent (bug report M4).
+function lessonExercisesText(p, lesson) {
+    const passed = Number(lesson.exercises_passed) || 0;
+    const total = Number(lesson.exercises_total) || 0;
+    if (lesson.status === 'done' && passed < total) return p('lessons.practiceLeft', { left: total - passed });
+    return p('lessons.exercises', { passed, total });
+}
+
 export default function ProfilePage({ user: propUser }) {
     const navigate = useNavigate();
     const params = useParams();
@@ -558,7 +569,7 @@ export default function ProfilePage({ user: propUser }) {
                                         <span className="min-w-0 flex-1">
                                             <span className="block truncate text-sm font-bold text-pysim-on-surface">{l.title}</span>
                                             <span className="block text-xs text-pysim-outline">
-                                                {p(`status.${STATUS_META[l.status] ? l.status : 'not_started'}`)} · {p('lessons.exercises', { passed: l.exercises_passed, total: l.exercises_total })}
+                                                {p(`status.${STATUS_META[l.status] ? l.status : 'not_started'}`)} · {lessonExercisesText(p, l)}
                                             </span>
                                         </span>
                                         <span className="w-28 shrink-0">

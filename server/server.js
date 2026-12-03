@@ -7749,6 +7749,7 @@ const {
   createArcaneDescriptionMigration,
   createMiniGameStartersMigration,
   createPlacementBasicMigration,
+  createFirstLessonAchievementMigration,
   createAiTaskLangMigration,
   createBilingualFeedbackMigration,
   createContentEnMigration,
@@ -7962,6 +7963,11 @@ const applicationMigrations = [
   createPlacementBasicMigration(
     () => require('./migrate-placement-basic').migratePlacementBasic(db),
     require('fs').readFileSync(require.resolve('./migrate-placement-basic'), 'utf8'),
+  ),
+  // The first-lesson achievement says what unlocks it (bug report M4).
+  createFirstLessonAchievementMigration(
+    () => require('./migrate-first-lesson-achievement').migrateFirstLessonAchievement(db),
+    require('fs').readFileSync(require.resolve('./migrate-first-lesson-achievement'), 'utf8'),
   ),
 ];
 
