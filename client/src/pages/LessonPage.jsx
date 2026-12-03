@@ -21,6 +21,8 @@ import WebTutorialModal from "../components/WebTutorialModal";
 import { getWebTutorial } from "../data/webTutorials";
 import SkeletonLoading from "../components/ui/Skeleton";
 import SlideImage from "../components/learning/SlideImage";
+import LessonLocked from "../components/learning/LessonLocked";
+import { readLessonLock } from "../utils/lessonLock.js";
 
 const Motion = motion;
 
@@ -64,6 +66,8 @@ export default function LessonPage({
   const [currentSlide, setCurrentSlide] = useState(0);
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState("");
+  // Set when the server says this lesson is still locked (LessonLocked.jsx).
+  const [lessonLock, setLessonLock] = useState(null);
   const [isRunning, setIsRunning] = useState(false);
   const [terminalOutput, setTerminalOutput] = useState([]);
   const [answersByQuiz, setAnswersByQuiz] = useState({ pre: {}, post: {} });
@@ -141,6 +145,7 @@ export default function LessonPage({
       try {
         setLoading(true);
         setFetchError("");
+        setLessonLock(null);
 
         const shouldLoadQuizAttempts = Boolean(user?.user_id && !user?.isGuest);
 
@@ -152,6 +157,13 @@ export default function LessonPage({
             : Promise.resolve(null),
           fetch(`${API_BASE}/api/lessons/${resolvedLessonId}`, options),
         ]);
+
+        const lock = await readLessonLock(detailsRes);
+        if (lock) {
+          setSlides([]);
+          setLessonLock(lock);
+          return;
+        }
 
         if (!slidesRes.ok || !quizRes.ok) {
           const [slidesText, quizText] = await Promise.all([
@@ -422,6 +434,14 @@ export default function LessonPage({
     return (
       <div className="min-h-screen bg-pysim-surface px-4 py-8">
         <SkeletonLoading variant="article" label={t("lesson.loading")} className="mx-auto max-w-5xl" />
+      </div>
+    );
+  }
+
+  if (lessonLock) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-pysim-surface px-6">
+        <LessonLocked lock={lessonLock} onBack={() => onNavigate("learn")} />
       </div>
     );
   }

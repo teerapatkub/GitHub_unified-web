@@ -3,6 +3,8 @@ import Editor from "@monaco-editor/react";
 import { EDITOR_FONT_FAMILY } from '../utils/editorFont.js';
 import { useParams } from "react-router-dom";
 import { Trans, useTranslation } from "react-i18next";
+import LessonLocked from "../components/learning/LessonLocked";
+import { lessonLockFrom } from "../utils/lessonLock.js";
 import {
   RotateCcw,
   Play,
@@ -88,6 +90,8 @@ export default function ExercisePage({ lessonId, user, onUserRefresh, onNavigate
   const [currentExIdx, setCurrentExIdx] = useState(0);
   const [loadingList, setLoadingList] = useState(true);
   const [fetchError, setFetchError] = useState("");
+  // Set when the server says this lesson is still locked (LessonLocked.jsx).
+  const [lessonLock, setLessonLock] = useState(null);
   const [progressError, setProgressError] = useState("");
   const [code, setCode] = useState("");
   const [terminalLines, setTerminalLines] = useState([]);
@@ -247,6 +251,12 @@ const loadExercises = async () => {
     setCode(processed[0].starter_code);
     await hydrateProgress(processed);
   } catch (error) {
+    // A lesson the learning page shows locked, opened by typing its address.
+    const lock = lessonLockFrom(error.status, error.body);
+    if (lock) {
+      setLessonLock(lock);
+      return;
+    }
     setFetchError(error.kind === 'unauthorized' ? 'exercise.loadExpired'
       : error.kind === 'server' ? 'exercise.loadServer'
         : error.kind === 'network' ? 'exercise.loadOffline'
@@ -487,6 +497,10 @@ const handleSubmit = async () => {
         <SkeletonLoading variant="workspace" label={t("exercise.loadingList")} className="mx-auto max-w-6xl" />
       </div>
     );
+  }
+
+  if (lessonLock) {
+    return <LessonLocked lock={lessonLock} onBack={() => onNavigate?.("learn")} />;
   }
 
   if (fetchError || !currentEx) {

@@ -7,6 +7,9 @@ test('lesson quiz HTTP hides answers and grades the signed-in player on the serv
   const writes = [];
   const db = {
     execute: async (sql, args = []) => {
+      // The course the lesson lock reads (lessonAccess.js): empty, so lesson 3 is not locked.
+      if (sql.includes('FROM modules') || sql.includes('FROM lessons l') || sql.includes('lessons_unlocked')
+        || (sql.includes('FROM lesson_quiz_attempts') && !sql.includes('INSERT'))) return [[]];
       if (sql.includes('FROM lesson_quizzes') && !sql.includes('JOIN')) return [[{ quiz_id: 7, quiz_type: 'post' }]];
       if (sql.includes('FROM quiz_questions') || sql.includes('JOIN quiz_questions')) return [[
         { question_id: 11, question_text: 'Two plus two?', question_type: 'fill', correct_answer: '4' },

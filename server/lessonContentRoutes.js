@@ -1,6 +1,6 @@
 const { msg } = require('./i18n/messages');
 const express = require('express');
-const { evaluateLesson } = require('./lessonProgress');
+const { loadCourse, refuseLockedLesson } = require('./lessonAccess');
 const { enSelect } = require('./contentEnColumns');
 
 // Shared production reader used by the learner UI and publishing integration tests.
@@ -29,68 +29,11 @@ function createLessonContentRouter(db, { ensureQuizSchema = async () => {}, eval
   router.get('/course-content', async (req, res) => {
     try {
       const currentLevel = Number(req.query.user_level || req.query.userLevel || 0);
-      const userId = req.query.user_id || req.query.userId || 0; // รับค่า userId จาก query
-
-      // ปรับ Query โดยใช้ JOIN เพื่อดึงสถิติแบบฝึกหัดในคราวเดียว
-      //
-      // COUNT(DISTINCT ...) on both sides, not COUNT(*): the join fans out one
-      // row per submission, so a learner who submits the same exercise twice
-      // would otherwise be shown "ภาคปฏิบัติ 2/9" for a lesson that has five.
-      // The four reads are independent and go out together (2026-11-16): one
-      // after another they were four round trips to the database in Tokyo, and
-      // the learning page asks this again whenever the tab regains focus.
-      const [[modules], [lessons], [quizAttempts], [quizKindRows], [learnerRows]] = await Promise.all([
-      db.execute('SELECT module_id, title, title_en, order_index, required_level FROM modules ORDER BY order_index, module_id'),
-      db.execute(`
-        SELECT
-          l.lesson_id,
-          l.module_id,
-          l.title,
-          l.title_en,
-          l.order_index,
-          l.required_level,
-          COUNT(DISTINCT e.exercise_id) as total_count,
-          COUNT(DISTINCT CASE WHEN es.is_passed = 1 THEN es.exercise_id END) as completed_count,
-          COUNT(DISTINCT es.exercise_id) as attempted_count
-        FROM lessons l
-        LEFT JOIN exercises e ON l.lesson_id = e.lesson_id
-        LEFT JOIN exercise_submissions es ON e.exercise_id = es.exercise_id AND es.user_id = ?
-        GROUP BY l.lesson_id, l.module_id, l.title, l.title_en, l.order_index, l.required_level
-        ORDER BY l.order_index, l.lesson_id
-      `, [userId]),
-
-      // What this learner has done in each lesson's quizzes, and - separately -
-      // which quizzes each lesson even has. The learning page's badge and its
-      // sub-lesson unlocking both hang off these, and until now the endpoint
-      // returned neither, so every lesson on screen read "ยังไม่เริ่ม".
-      db.execute(
-        `SELECT lesson_id, quiz_type, score, total_questions
-         FROM lesson_quiz_attempts WHERE user_id = ?`,
-        [userId]
-      ),
-      db.execute('SELECT lesson_id, quiz_type FROM lesson_quizzes'),
-      // Passing the signup placement test opens every lesson (placementRoutes.js).
-      db.execute('SELECT lessons_unlocked FROM users WHERE user_id = ? LIMIT 1', [Number(userId) || 0]),
-      ]);
-      // `placement_unlocked` on every module and lesson tells the learning page
-      // to skip both its level lock and its finish-the-previous-lesson lock.
-      const placementUnlocked = Number(learnerRows?.[0]?.lessons_unlocked || 0) === 1;
-
-      const attemptByLesson = new Map();
-      for (const a of quizAttempts) {
-        const key = Number(a.lesson_id);
-        if (!attemptByLesson.has(key)) attemptByLesson.set(key, {});
-        attemptByLesson.get(key)[String(a.quiz_type).toLowerCase()] = a;
-      }
-      const quizKinds = new Map();
-      for (const row of quizKindRows) {
-        const key = Number(row.lesson_id);
-        if (!quizKinds.has(key)) quizKinds.set(key, new Set());
-        quizKinds.get(key).add(String(row.quiz_type).toLowerCase());
-      }
-
-      const moduleRows = Array.isArray(modules) ? modules : [];
-      const lessonRows = Array.isArray(lessons) ? lessons : [];
+      const userId = req.query.user_id || req.query.userId || 0;
+      // One read of the course, shared with the server-side lesson lock
+      // (lessonAccess.js), so what the page shows locked and what the server
+      // refuses cannot drift apart.
+      const { placementUnlocked, modules: moduleRows } = await loadCourse(db, userId);
 
       const data = moduleRows.map((m) => ({
         module_id: m.module_id,
@@ -101,21 +44,9 @@ function createLessonContentRouter(db, { ensureQuizSchema = async () => {}, eval
         required_level: m.required_level || 0,
         is_locked: !placementUnlocked && currentLevel < Number(m.required_level || 0),
         placement_unlocked: placementUnlocked,
-        lessons: lessonRows
-          .filter(l => l.module_id === m.module_id)
+        lessons: m.lessons
           .map(l => {
-            const id = Number(l.lesson_id);
-            const attempts = attemptByLesson.get(id) || {};
-            const kinds = quizKinds.get(id) || new Set();
-            const progress = evaluateLesson({
-              pre: attempts.pre || null,
-              post: attempts.post || null,
-              hasPreQuiz: kinds.has('pre'),
-              hasPostQuiz: kinds.has('post'),
-              exercisesTotal: Number(l.total_count || 0),
-              exercisesPassed: Number(l.completed_count || 0),
-              exercisesAttempted: Number(l.attempted_count || 0),
-            });
+            const { kinds, progress } = l;
             return {
               lesson_id: l.lesson_id,
               id: l.lesson_id,
@@ -153,6 +84,7 @@ function createLessonContentRouter(db, { ensureQuizSchema = async () => {}, eval
 
   router.get('/lessons/:lessonId', async (req, res) => {
     try {
+      if (await refuseLockedLesson(db, req, res, req.params.lessonId)) return;
       const en = await enSelect(db, 'lessons', ['content_en']);
       const [rows] = await db.execute(`SELECT lesson_id, module_id, title, description, title_en, description_en, order_index, required_level, content${en} FROM lessons WHERE lesson_id = ?`, [req.params.lessonId]);
       if (!rows.length) return res.status(404).json({ error: msg(req, 'lesson.notFound') });
@@ -162,6 +94,7 @@ function createLessonContentRouter(db, { ensureQuizSchema = async () => {}, eval
 
   router.get('/lessons/:lessonId/slides', async (req, res) => {
     try {
+      if (await refuseLockedLesson(db, req, res, req.params.lessonId)) return;
       const en = await enSelect(db, 'lesson_slides', ['slide_title_en', 'slide_content_en']);
       const [rows] = await db.execute(
         `SELECT slide_id, slide_order, slide_title AS title, slide_content, slide_src, slide_type${en} FROM lesson_slides WHERE lesson_id = ? ORDER BY slide_order, slide_id`,
@@ -176,6 +109,7 @@ function createLessonContentRouter(db, { ensureQuizSchema = async () => {}, eval
   // --- Lesson Quizzes ---
   router.get('/lessons/:lessonId/quizzes', async (req, res) => {
     try {
+      if (await refuseLockedLesson(db, req, res, req.params.lessonId)) return;
       const [quizRows] = await db.execute('SELECT quiz_id, quiz_type FROM lesson_quizzes WHERE lesson_id = ? ORDER BY quiz_type, quiz_id', [req.params.lessonId]);
       const quizzes = [];
       const questionEn = await enSelect(db, 'quiz_questions', ['question_text_en']);
@@ -210,6 +144,8 @@ function createLessonContentRouter(db, { ensureQuizSchema = async () => {}, eval
       if (!userId || !['pre', 'post'].includes(quizType) || !answers || typeof answers !== 'object' || Array.isArray(answers)) {
         return res.status(400).json({ error: msg(req, 'lesson.quizBadPayload') });
       }
+      // A passed post-test opens the next lesson and counts for achievements.
+      if (await refuseLockedLesson(db, req, res, req.params.lessonId)) return;
       const questions = await quizQuestions(req.params.lessonId, quizType);
       if (!questions.length || questions.length > 100 || Object.keys(answers).length !== questions.length
         || questions.some((_, index) => !Object.hasOwn(answers, index))) {

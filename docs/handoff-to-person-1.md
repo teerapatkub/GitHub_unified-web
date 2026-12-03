@@ -1381,3 +1381,22 @@ Arcade ย้ายครบแล้ว (ticket 18) ตอนนี้สวม
 - ผลที่ผู้เรียนเห็นเหมือนเดิม: `__name__ == "__main__"`, `sys.argv[0]`, import ไฟล์ข้างเคียง, เลขบรรทัดใน traceback
   (traceback ไม่มีบรรทัดของตัวกันโผล่มา)
 - ถ้าเพิ่มโจทย์ที่ต้องใช้เครือข่ายหรือ subprocess จริง โจทย์นั้นต้องเป็น `is_auto_gradable = 0`
+
+## 2026-12-03: บทที่ยังล็อกเปิด เรียน หรือรับรางวัลผ่าน URL ไม่ได้แล้ว (bug M3)
+
+ไฟล์ของ Person 1 ที่แตะ: `client/src/pages/ExercisePage.jsx`, `client/src/pages/LessonPage.jsx`, `client/src/pages/MiNi_Game.jsx`,
+`server/lessonContentRoutes.js`, `server/server.js` (endpoint แบบฝึกหัดและมินิเกม), `server/i18n/areas/lesson.js`,
+locale ส่วนใหม่ `lessonLock.*`, เทส `server/tests/lesson-quiz-secrecy.test.js` (stub ตอบ query ของตัวล็อก)
++ ไฟล์ใหม่ `server/lessonAccess.js`, `client/src/components/learning/LessonLocked.jsx`, `client/src/utils/lessonLock.js`
+
+- กฎล็อกบท (เลเวลของหมวด/บท, บทก่อนหน้า `opensNext`, ผ่าน placement เปิดหมด, admin ไม่ล็อก)
+  ย้ายจาก `/api/course-content` มาอยู่ใน `lessonAccess.js` — `loadCourse()` อ่าน, `lessonLock()` ตัดสิน,
+  `refuseLockedLesson(db, req, res, lessonId)` ตอบ 403 ผลของ `/api/course-content` เหมือนเดิมทุกฟิลด์
+- endpoint ที่ตอบ **403** `{ code: 'lesson_locked', reason: 'level' | 'previous', requiredLevel | previousLessonId }`:
+  - แบบฝึกหัด: `GET /api/exercises/:lessonId`, `GET /api/exercises/list/:lessonId`, `GET /api/lessons/:lessonId/exercise`, `POST /api/exercises/:exerciseId/submit`
+  - บทเรียน: `GET /api/lessons/:lessonId`, `/slides`, `/quizzes`, `POST /api/lessons/:lessonId/quiz-results`
+  - มินิเกม: `GET /api/mini-game/modules/:moduleId`, `POST /api/mini-game/modules/:moduleId/progress`
+- ทั้งสามหน้าเห็น 403 นี้แล้วแสดง `<LessonLocked>` ("บทนี้ยังล็อกอยู่" + เหตุผล + ปุ่มกลับหน้าบทเรียน)
+- ถ้าเปลี่ยนกฎล็อก ให้แก้ที่ `lessonAccess.js` ที่เดียว ห้ามเขียนกฎซ้ำฝั่ง client
+- endpoint ใหม่ที่แสดงหรือจ่ายรางวัลของบทใด ต้องเรียก `refuseLockedLesson` ก่อน
+- เทสที่ stub `db` ของ router บทเรียน ต้องตอบ query ของ `loadCourse` (ดู `lesson-quiz-secrecy.test.js`)

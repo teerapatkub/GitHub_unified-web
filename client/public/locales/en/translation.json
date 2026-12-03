@@ -885,6 +885,12 @@
     "starterChallenge": "Hi, I’m Lumi, your helper for this Challenge. Ask me for a hint, or have me look for bugs in your code. ✨",
     "starterExercise": "Hi, I’m Lumi, your helper in this Debug Lab. If you’re stuck on a bug or want a hint, just ask. ✨"
   },
+  "lessonLock": {
+    "title": "This lesson is still locked",
+    "level": "Reach level {{n}} to open this lesson.",
+    "previous": "Finish the lesson before this one first, and this one will open.",
+    "back": "Back to the course"
+  },
   "exercise": {
     "passTitle": "Passed",
     "passBody": "You completed this exercise.",

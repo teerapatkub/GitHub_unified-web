@@ -27,6 +27,8 @@ import usePyodide from "../hooks/usePyodide";
 import friendlyPyError from "../utils/friendlyPyError";
 import { authMessage } from "../auth/session.js";
 import SkeletonLoading from "../components/ui/Skeleton";
+import LessonLocked from "../components/learning/LessonLocked";
+import { readLessonLock } from "../utils/lessonLock.js";
 // เปลี่ยนจากการโหลดใน useEffect แบบเดิม ให้มาใช้ฟังก์ชันช่วย
 const loadConfetti = () => {
   return new Promise((resolve) => {
@@ -195,6 +197,8 @@ export default function MiNi_Game({ lessonId, user, onUserRefresh, onNavigate })
   const [moduleData, setModuleData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  // Set when the server says this lesson is still locked (LessonLocked.jsx).
+  const [lessonLock, setLessonLock] = useState(null);
   const [code, setCode] = useState('print("Hello")');
   // ไฟล์เสริมของด่านปัจจุบัน (เช่น data.txt, math_util.py) ดึงมาจาก mini_game_exercises_files
   // เหมือนกับที่ ExercisePage.jsx ใช้ fileContents/activeFile
@@ -674,9 +678,15 @@ const loadGameData = async () => {
   try {
     setLoading(true);
     setError(null);
+    setLessonLock(null);
 
     // 1. ดึงข้อมูลโครงสร้างหลักจากโมดูล
     const res = await fetch(`${API_BASE}/api/mini-game/modules/${moduleId}`);
+    const lock = await readLessonLock(res);
+    if (lock) {
+      if (active) setLessonLock(lock);
+      return;
+    }
     if (!res.ok) throw new Error("i18n:miniGame.loadStructureFailed");
     const data = await res.json();
 
@@ -1276,6 +1286,10 @@ if (result?.is_module_completed) {
         <SkeletonLoading variant="workspace" label={t("miniGame.loadingLabel")} className="mx-auto max-w-6xl" />
       </div>
     );
+  }
+
+  if (lessonLock) {
+    return <LessonLocked lock={lessonLock} onBack={() => onNavigate?.("learn")} />;
   }
 
   if (error || !moduleData) {

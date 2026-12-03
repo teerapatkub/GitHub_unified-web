@@ -105,6 +105,9 @@ const db = require('./db');
 const { createThemeRouter } = require('./themeRoutes');
 const { createLessonAdminRouter } = require('./lessonAdminRoutes');
 const { createLessonContentRouter } = require('./lessonContentRoutes');
+const { refuseLockedLesson: refuseLocked } = require('./lessonAccess');
+// 403 when `lessonId` is locked for this learner (lessonAccess.js, bug M3).
+const refuseLockedLesson = (req, res, lessonId) => refuseLocked(db, req, res, lessonId);
 const { enSelect } = require('./contentEnColumns');
 const { createStudentProgressRouter } = require('./studentProgressRoutes');
 const { createPromotionExamRouter, stageForTier } = require('./promotionExamRoutes');
@@ -6862,6 +6865,7 @@ app.get('/api/exercises/:lessonId', async (req, res) => {
         if (lessonId === 'list' || lessonId === 'progress') {
             return res.status(404).json({ error: msg(req, 'exercise.routeNotFound') });
         }
+        if (await refuseLockedLesson(req, res, lessonId)) return;
 
         const [rows] = await db.execute(
             `SELECT exercise_id, lesson_id, title, description, title_en, description_en, starter_code, xp_reward, currency_reward
@@ -6901,6 +6905,7 @@ app.get('/api/exercises/:lessonId', async (req, res) => {
 
 app.get('/api/exercises/list/:lessonId', async (req, res) => {
     try {
+        if (await refuseLockedLesson(req, res, req.params.lessonId)) return;
         const [rows] = await db.execute(
             `SELECT e.exercise_id, e.lesson_id, e.title, e.description, e.title_en, e.description_en,
                     e.starter_code, e.xp_reward, e.currency_reward
@@ -6984,6 +6989,7 @@ app.post('/api/exercises/:exerciseId/submit', async (req, res) => {
             [exerciseId]
         );
         if (exerciseLessonRows.length > 0) {
+            if (await refuseLockedLesson(req, res, exerciseLessonRows[0].lesson_id)) return;
             await ensureLessonExerciseExists(exerciseLessonRows[0].lesson_id);
         }
         const [exerciseRows] = await db.execute(
@@ -7101,6 +7107,7 @@ app.post('/api/exercises/:exerciseId/submit', async (req, res) => {
 
 app.get('/api/lessons/:lessonId/exercise', async (req, res) => {
     try {
+        if (await refuseLockedLesson(req, res, req.params.lessonId)) return;
         await ensureLessonExercisesSeeded();
         await ensureLessonExerciseExists(req.params.lessonId);
         const [rows] = await db.execute(
@@ -7151,6 +7158,7 @@ app.get('/api/mini-game/modules/:moduleId', async (req, res) => {
         if (!lessonId) {
             return res.status(400).json({ error: msg(req, 'minigame.badLessonId') });
         }
+        if (await refuseLockedLesson(req, res, lessonId)) return;
 
         const [miniGameRows] = await db.execute(
             `SELECT exercise_id
@@ -7430,6 +7438,8 @@ app.post('/api/mini-game/modules/:moduleId/progress', async (req, res) => {
     }
 
     try {
+        // The mini-game pays XP and coins: a locked lesson's must not (bug M3).
+        if (await refuseLockedLesson(req, res, lessonId)) return;
         const [exerciseRows] = await db.execute(
             `SELECT exercise_id, lesson_id, xp_reward, currency_reward, test_cases_json, solution_code
              FROM mini_game_exercises
