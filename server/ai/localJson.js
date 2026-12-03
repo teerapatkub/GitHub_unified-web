@@ -38,7 +38,10 @@ function createLocalJsonAsker(env = process.env, { createCaller = createLlmCalle
   // goes into the instruction and every caller validates the result itself.
   return async function askLocalJson({ instruction, data, schema, maxTokens = 4096, priority = 'normal' }) {
     if (!llm.enabled) {
-      throw fail(503, 'ยังไม่ได้ตั้งค่าโมเดลในเครื่อง (LLM_BASE_URL และ LLM_CHAT_MODEL) จึงสร้างด้วย AI ไม่ได้');
+      // The setting names are for whoever runs the server, not for the
+      // learner who sees this message (bug report L9).
+      console.warn('AI generation asked for, but LLM_BASE_URL / LLM_CHAT_MODEL are not set');
+      throw fail(503, 'ระบบ AI ยังไม่พร้อมใช้งาน จึงสร้างโจทย์ด้วย AI ไม่ได้ในตอนนี้');
     }
     const shape = schema ? `\nReturn ONLY one JSON object matching this JSON Schema:\n${JSON.stringify(schema)}` : '\nReturn ONLY one JSON object.';
     let raw;

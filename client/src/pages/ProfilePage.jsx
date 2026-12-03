@@ -110,8 +110,15 @@ export default function ProfilePage({ user: propUser }) {
         }
     }, []);
     const userId = Number(params.userId || propUser?.user_id || storedUser?.user_id || 0);
+    // /profile/abc, /profile/0: an address that names no one (bug report L5).
+    const badId = params.userId !== undefined && !(Number.isInteger(userId) && userId > 0);
 
     const load = useCallback(async () => {
+        if (badId) {
+            setError('profile.errors.notFound');
+            setLoading(false);
+            return;
+        }
         if (!userId) {
             setError('profile.errors.signInToView');
             setLoading(false);
@@ -132,7 +139,7 @@ export default function ProfilePage({ user: propUser }) {
         } finally {
             setLoading(false);
         }
-    }, [userId]);
+    }, [userId, badId]);
 
     useEffect(() => { load(); }, [load]);
 

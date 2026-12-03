@@ -253,7 +253,7 @@ async function gradeStdioProblem({ problem, code, timeoutMs, files = {}, lang = 
     const verdict = { passed, total: results.length, allPassed: passed === results.length, results, error: '', runtimeMs: totalMs(results) };
     if (verdict.allPassed && casesCannotTellPrintingFromComputing(cases)
         && await printsAnswerWithoutComputing({ problem, code, input: cases[0].input ?? '', actual: results[0].actual, files, timeoutMs })) {
-        const hardcodedMessage = msg(lang, 'grader.hardcoded');
+        const hardcodedMessage = printCallMessage({ problem, code, lang }) || msg(lang, 'grader.hardcoded');
         return {
             ...verdict,
             passed: 0,
@@ -287,6 +287,25 @@ async function gradeStdioProblem({ problem, code, timeoutMs, files = {}, lang = 
 // whose reference solution is known can be checked; without one, nothing
 // changes.
 // ---------------------------------------------------------------------------
+// A task like "print these two lines, one print each" answered with a single
+// print("...\n...") is caught above as printing a constant, which reads as an
+// accusation of copying the answer. When the answer has fewer print() calls
+// than the reference solution, that is what the learner is told instead (bug
+// report L15). Comments and string contents are not counted.
+const countPrintCalls = (source) => (String(source || '')
+    .replace(/("""|''')[\s\S]*?\1|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|#[^\n]*/g, '""')
+    .match(/\bprint\s*\(/g) || []).length;
+// Only for a solution that is a straight run of prints: with branches or loops
+// (`if ...: print("Pass") else: print("Fail")`) the count of print() in the
+// source says nothing about how many times it prints.
+const isStraightLinePrinting = (source) => !/\b(?:if|for|while|def|lambda|input)\b/.test(String(source || ''));
+const printCallMessage = ({ problem, code, lang }) => {
+    if (!isStraightLinePrinting(problem?.solution_code)) return '';
+    const expected = countPrintCalls(problem?.solution_code);
+    const actual = countPrintCalls(code);
+    return expected > actual ? msg(lang, 'grader.printCount', { expected, actual }) : '';
+};
+
 // Kept as an export for callers that compare against the Thai text; the grader
 // itself says it through msg(lang, 'grader.hardcoded').
 const HARDCODED_MESSAGE = MESSAGES['grader.hardcoded'].th;

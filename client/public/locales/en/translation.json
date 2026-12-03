@@ -273,7 +273,8 @@
       "rare": "Rare",
       "epic": "Epic",
       "legendary": "Legendary"
-    }
+    },
+    "getFree": "Get it free"
   },
   "leaderboard": {
     "title": "Hall of fame",
@@ -1319,7 +1320,9 @@
       "inputShort": "Input",
       "expectedShort": "Expected",
       "empty": "(empty)",
-      "footer": "#{{id}} • {{active}} accepted • {{done}} submitted"
+      "footer": "#{{id}} • {{active}} accepted • {{done}} submitted",
+      "tryAgain": "Try again",
+      "notPassedYet": "Submitted, not passed yet"
     },
     "scope": {
       "daily": "Daily",

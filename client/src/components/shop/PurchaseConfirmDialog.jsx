@@ -86,7 +86,7 @@ export default function PurchaseConfirmDialog({ purchase, wallet, busy = false, 
             ref={confirmRef}
             type="button"
             onClick={onConfirm}
-            disabled={busy}
+            disabled={busy || after < 0}
             className="min-h-11 rounded-xl python-gradient px-5 text-sm font-bold text-white hover:opacity-90 disabled:opacity-50"
           >
             {busy ? t('shop.confirm.buying') : t('shop.confirm.buy')}

@@ -34,7 +34,7 @@ export default function MatchHistoryRow({ match: m, open, onToggle, t, lang }) {
             </span>
             <span className="rounded-xl bg-pysim-warning-container px-2 py-1 text-center text-xs font-bold text-pysim-warning-strong">
               {t('rewardHistoryLabel')}<br />
-              <b className="text-sm">+{m.coins_awarded ?? 0} 🪙</b>
+              <b className="text-sm">{t('rewardCoins', { n: m.coins_awarded ?? 0 })}</b>
             </span>
           </div>
           <span aria-hidden="true" className={`text-pysim-label text-xs transition-transform ${open ? 'rotate-180' : ''}`}>▼</span>

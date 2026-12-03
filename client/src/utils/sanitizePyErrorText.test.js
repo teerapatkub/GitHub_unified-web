@@ -49,3 +49,24 @@ NameError: name 'ana' is not defined`;
   assert.equal(result.includes('await CodeRunner'), false);
   assert.equal(result.includes('await coroutine'), false);
 });
+
+// Bug report L1: Pyodide's own frames come with their source lines underneath
+// ("await CodeRunner(", "coroutine = eval(...)"); those used to stay in the
+// terminal ahead of the learner's line.
+test('sanitizePyErrorText drops the source lines under Pyodide internal frames', () => {
+  const raw = `Traceback (most recent call last):
+  File "/lib/python312.zip/_pyodide/_base.py", line 597, in eval_code_async
+    await CodeRunner(
+  File "/lib/python312.zip/_pyodide/_base.py", line 411, in run_async
+    coroutine = eval(self.code, globals, locals)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<exec>", line 2, in <module>
+    print(x)
+NameError: name 'x' is not defined`;
+
+  const result = sanitizePyErrorText(raw);
+
+  assert.equal(result, `Traceback (most recent call last):
+    print(x)
+NameError: name 'x' is not defined`);
+});

@@ -86,7 +86,8 @@ test('Competitive scores and pays by the rubric whatever the model says', { time
     assert.equal(scolded.feedback, 'ลองใช้ .upper() กับข้อความ');
     assert.equal(scolded.breakdown.aiReviewed, true);
     for (const body of [unreachable, slow, garbled]) {
-      assert.match(body.feedback, /correctness/i);
+      // The rubric's own advice, in the request's language (Thai here; bug report L8).
+      assert.match(body.feedback, /ความถูกต้อง \d+\/50/);
       assert.equal(body.breakdown.aiReviewed, false, 'the page must say the model was unavailable, not that it reviewed the code');
       assert.equal(body.breakdown.aiUnavailable, true);
       assert.equal(body.breakdown.aiVerdict, 'fallback');

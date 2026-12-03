@@ -1425,3 +1425,34 @@ locale ส่วนใหม่ `lessonLock.*`, เทส `server/tests/lesson-q
   - ปุ่มหลักไป `/` ซึ่งส่งต่อไปหน้าของแต่ละคนเอง
 - **ลำดับไม่สำคัญ:** React Router ให้ `*` แพ้ทุก path ที่ตรงกว่าเสมอ route ใหม่จะวางก่อนหรือหลังก็ได้
   - ถ้าลืมเพิ่ม route ของหน้าใหม่ ผู้ใช้จะเห็นหน้า 404 แทนหน้าว่าง
+
+## 2026-12-03: แก้บัคระดับต่ำ L1–L18 (`docs/bug-reports/2026-11-29-bug-hunt.md`)
+
+ไฟล์ของ Person 1 ที่แตะ:
+- `client/src/utils/sanitizePyErrorText.js` (L1): ตัดบรรทัดโค้ดใต้ frame ภายในของ Pyodide (`/lib/`, `_pyodide/`) ทิ้งไปพร้อมกับ frame
+- `client/src/pages/LessonPage.jsx`:
+  - L2: เนื้อสไลด์ คำถาม และตัวเลือก render ผ่าน `components/learning/InlineMarkdown.jsx` (ใหม่) รองรับแค่ `**ตัวหนา**` กับ `` `โค้ด` ``
+  - L3: error จาก server แสดงเฉพาะข้อความใน `{"error": ...}`
+- `client/src/pages/ExercisePage.jsx` (L17): เก็บโค้ดที่พิมพ์ไว้ใน `sessionStorage` key `exercise-draft:<user>:<exercise>` และโหลดกลับเมื่อเปิดข้อเดิม
+- `server/problemGrader.js` + `server/i18n/areas/grader.js` (L15):
+  - ถ้าเฉลยเป็น print เรียงกันโดยไม่มี if/for/while/def/input และคำตอบใช้ print น้อยกว่า ข้อความจะบอกจำนวน print ที่ขาด (`grader.printCount`) แทน "เหมือนพิมพ์คำตอบไว้ตรงๆ"
+  - ผลตัดสินไม่เปลี่ยน ยังไม่ผ่านเหมือนเดิม
+
+ไฟล์ของ Person 2 ที่แตะ:
+- `client/src/pages/CompetitiveArena.jsx`:
+  - L6: ส่งผิดแล้วการ์ดมีปุ่ม "ส่งใหม่" ใช้ค่า `is_solved` ใหม่จาก `GET /api/competitive/challenges`
+  - L7: โจทย์ทดสอบไม่แสดงวันปิดรับ วันที่ต่างปีแสดงปีด้วย
+- `server/server.js` ส่วน Competitive:
+  - `is_solved` ในรายการโจทย์
+  - L8: คำแนะนำจาก rubric เป็นภาษาของผู้ขอ ชื่อโจทย์ทดสอบในจดหมายไทยใช้ชื่อไทย (`competitiveTitles`)
+
+อื่นๆ:
+- **L5** `ProfilePage.jsx`: id ที่ไม่ใช่ตัวเลขขึ้น "ไม่พบผู้ใช้"
+- **L9** `server/ai/localJson.js`: ไม่บอกชื่อตัวแปร `.env` กับผู้เรียนแล้ว
+- **L11/L12** ร้านค้า:
+  - ปุ่มซื้อเซ็ตปิดเมื่อเงินไม่พอ และ dialog ยืนยันกดไม่ได้ถ้ายอดติดลบ
+  - ของราคา 0 ขึ้น "รับฟรี"
+  - migration ใหม่ `server/migrate-heart-cursor-name.js` เปลี่ยนชื่อไทยของ "Heart" เป็น "หัวใจ" และเติมคำอธิบาย
+- **L13** Arcade: รางวัลในประวัติแมตช์เขียนเป็น "เหรียญ" ส่วน 🪙 ใช้กับเงินในแมตช์เท่านั้น
+- **L16** `utils/coins.js`: เกิน 99,999 แสดง "99,999+" และ tooltip บนแถบด้านบนบอกจำนวนจริง (`exactCoins`)
+- **L18** `/api/ai/chat`: ตอบ 503 แทน 500 เมื่อ AI ไม่พร้อม

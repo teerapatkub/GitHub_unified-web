@@ -798,6 +798,12 @@ app.post('/api/ai/chat', async (req, res) => {
     // A browser that asks for text/event-stream gets the answer as it is
     // written (see ai/llm.js stream): on the CPU-only host a full answer takes
     // tens of seconds, the first words a few. Anyone else gets one JSON reply.
+    // No model set up, or the model failing, is "AI unavailable" (503), not a
+    // fault in the server (500) (bug report L18).
+    if (!chatLlm.enabled) {
+        return res.status(503).json({ reply: unavailable });
+    }
+
     if (!wantsStream) {
         try {
             const reply = await callAiChat({
@@ -809,12 +815,8 @@ app.post('/api/ai/chat', async (req, res) => {
             return res.json({ reply });
         } catch (error) {
             console.error('❌ Lumi Error:', error.message);
-            return res.status(500).json({ reply: unavailable });
+            return res.status(503).json({ reply: unavailable });
         }
-    }
-
-    if (!chatLlm.enabled) {
-        return res.status(500).json({ reply: unavailable });
     }
 
     // `no-transform` keeps the compression middleware from buffering the
@@ -3864,7 +3866,7 @@ const runCompetitivePythonTests = async ({ code, testCases, lang = 'th' }) => {
     };
 };
 
-const scoreCompetitiveSubmission = ({ code = '', testCases = [], acceptedAt = null, testResult = null }) => {
+const scoreCompetitiveSubmission = ({ code = '', testCases = [], acceptedAt = null, testResult = null, lang = 'th' }) => {
     const source = String(code || '');
     const trimmed = source.trim();
     const lines = trimmed ? trimmed.split(/\r?\n/) : [];
@@ -3925,7 +3927,11 @@ const scoreCompetitiveSubmission = ({ code = '', testCases = [], acceptedAt = nu
             speedBonus,
             elapsedSeconds,
         },
-        feedback: `Rubric score: correctness ${correctness}/50, complexity ${complexity}/20, clean code ${cleanCode}/30. ${speedBonus ? `Speed tie-breaker +${speedBonus}.` : 'No speed bonus.'}`,
+        // In the learner's language: it becomes the advice line of the result
+        // mail when the model gives none (bug report L8).
+        feedback: lang === 'en'
+            ? `Rubric score: correctness ${correctness}/50, complexity ${complexity}/20, clean code ${cleanCode}/30. ${speedBonus ? `Speed tie-breaker +${speedBonus}.` : 'No speed bonus.'}`
+            : `คะแนนตามเกณฑ์: ความถูกต้อง ${correctness}/50 ความซับซ้อน ${complexity}/20 โค้ดสะอาด ${cleanCode}/30 ${speedBonus ? `โบนัสความเร็ว +${speedBonus}` : 'ไม่มีโบนัสความเร็ว'}`,
     };
 };
 
@@ -4079,7 +4085,23 @@ const createCompetitiveMailbox = async ({ userId, title, content, titleEn = null
 // `lang` is the language of scored.feedback (it is written once, in the
 // language of the request that was scored), so the advice line goes only into
 // the matching side of the mail.
-const sendCompetitiveResultMail = async ({ challenge, userId, scored, testResult, timedOut, lang = 'th' }) => {
+// The two built-in test challenges are stored with English titles; their Thai
+// names are the ones the arena shows (bug report L8).
+const COMPETITIVE_TEST_TITLES_TH = [
+    ['Hello World', 'โจทย์ทดสอบ 1: การแสดงผลข้อความ'],
+    ['Number Adder', 'โจทย์ทดสอบ 2: การบวกเลข'],
+];
+const competitiveTitles = (challenge) => {
+    const stored = String(challenge?.title || '');
+    const testTitle = Number(challenge?.is_test) === 1
+        ? COMPETITIVE_TEST_TITLES_TH.find(([marker]) => stored.includes(marker))?.[1]
+        : null;
+    return { th: testTitle || stored, en: String(challenge?.title_en || '').trim() || stored };
+};
+
+const sendCompetitiveResultMail = async ({ challenge: storedChallenge, userId, scored, testResult, timedOut, lang = 'th' }) => {
+    const titles = competitiveTitles(storedChallenge);
+    const challenge = { ...storedChallenge, title: titles.th };
     const rewardCoins = timedOut ? 0 : calculateCompetitiveSolverReward(challenge, scored);
     const passed = Number(testResult?.passed || scored?.passedCases || 0);
     const total = Number(testResult?.total || scored?.totalCases || 0);
@@ -4095,15 +4117,15 @@ const sendCompetitiveResultMail = async ({ challenge, userId, scored, testResult
             ? `ตรวจโค้ดโจทย์ "${challenge.title}" แล้ว คะแนนรวม ${scored.score}/100 ผ่าน test cases ${passed}/${total} ยังไม่ผ่านเกณฑ์รับรางวัล (ต้องผ่าน test cases ครบ) จึงได้รับ 0 เหรียญ\n\nคำแนะนำ: ${scored.feedback}`
         : `คุณส่งโจทย์ "${challenge.title}" แล้ว คะแนนรวม ${scored.score}/100 ผ่าน test cases ${passed}/${total} ได้รับรางวัล ${rewardCoins} เหรียญ`;
     const titleEn = timedOut
-        ? `Challenge not completed: ${challenge.title}`
+        ? `Challenge not completed: ${titles.en}`
         : !approved
-            ? `Not yet eligible for the reward: ${challenge.title}`
-        : `Challenge completed: ${challenge.title}`;
+            ? `Not yet eligible for the reward: ${titles.en}`
+        : `Challenge completed: ${titles.en}`;
     const contentEn = timedOut
-        ? `You did not finish the challenge "${challenge.title}" in time, so you got a score of 0 and 0 coins.`
+        ? `You did not finish the challenge "${titles.en}" in time, so you got a score of 0 and 0 coins.`
         : !approved
-            ? `Your code for "${challenge.title}" was checked: total score ${scored.score}/100, test cases passed ${passed}/${total}. It is not yet eligible for the reward (all test cases must pass), so you received 0 coins.${lang === 'en' && scored.feedback ? `\n\nAdvice: ${scored.feedback}` : ''}`
-        : `You submitted the challenge "${challenge.title}": total score ${scored.score}/100, test cases passed ${passed}/${total}. You received ${rewardCoins} coins.`;
+            ? `Your code for "${titles.en}" was checked: total score ${scored.score}/100, test cases passed ${passed}/${total}. It is not yet eligible for the reward (all test cases must pass), so you received 0 coins.${lang === 'en' && scored.feedback ? `\n\nAdvice: ${scored.feedback}` : ''}`
+        : `You submitted the challenge "${titles.en}": total score ${scored.score}/100, test cases passed ${passed}/${total}. You received ${rewardCoins} coins.`;
     // The Thai text above holds the advice only when it was written in Thai.
     const contentTh = !timedOut && !approved && lang === 'en'
         ? content.replace(/\n\nคำแนะนำ: [\s\S]*$/, '')
@@ -4712,12 +4734,18 @@ app.get('/api/competitive/challenges', async (req, res) => {
             const acceptedIds = new Set(accepted.map((item) => item.challenge_id));
             const acceptedMap = Object.fromEntries(accepted.map((item) => [item.challenge_id, item]));
             const submittedIds = new Set(submitted.map((item) => item.challenge_id));
+            // A wrong answer can be sent again (accept, then submit); the card
+            // needs to know which submissions passed (bug report L6).
+            const solvedIds = new Set(submitted
+                .filter((item) => Number(item.total_cases) > 0 && Number(item.passed_cases) >= Number(item.total_cases))
+                .map((item) => item.challenge_id));
 
             for (const challenge of challenges) {
                 challenge.is_accepted = acceptedIds.has(challenge.challenge_id) ? 1 : 0;
                 challenge.code_state = acceptedMap[challenge.challenge_id]?.code_state || '';
                 challenge.accepted_at = acceptedMap[challenge.challenge_id]?.accepted_at || null;
                 challenge.is_submitted = submittedIds.has(challenge.challenge_id) ? 1 : 0;
+                challenge.is_solved = solvedIds.has(challenge.challenge_id) ? 1 : 0;
             }
         } else {
             for (const challenge of challenges) {
@@ -4725,6 +4753,7 @@ app.get('/api/competitive/challenges', async (req, res) => {
                 challenge.code_state = '';
                 challenge.accepted_at = null;
                 challenge.is_submitted = 0;
+                challenge.is_solved = 0;
             }
         }
 
@@ -5032,6 +5061,7 @@ app.post('/api/competitive/challenges/:id/submit', async (req, res) => {
                 testCases: parsedTestCases,
                 acceptedAt: acceptedRows[0]?.accepted_at,
                 testResult,
+                lang: requestLang(req),
             });
         const scored = timedOut
             ? preliminaryScore
@@ -7750,6 +7780,7 @@ const {
   createMiniGameStartersMigration,
   createPlacementBasicMigration,
   createFirstLessonAchievementMigration,
+  createHeartCursorNameMigration,
   createAiTaskLangMigration,
   createBilingualFeedbackMigration,
   createContentEnMigration,
@@ -7968,6 +7999,11 @@ const applicationMigrations = [
   createFirstLessonAchievementMigration(
     () => require('./migrate-first-lesson-achievement').migrateFirstLessonAchievement(db),
     require('fs').readFileSync(require.resolve('./migrate-first-lesson-achievement'), 'utf8'),
+  ),
+  // The free heart cursor gets a Thai name and a description (bug report L12).
+  createHeartCursorNameMigration(
+    () => require('./migrate-heart-cursor-name').migrateHeartCursorName(db),
+    require('fs').readFileSync(require.resolve('./migrate-heart-cursor-name'), 'utf8'),
   ),
 ];
 

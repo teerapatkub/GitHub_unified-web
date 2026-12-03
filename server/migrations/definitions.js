@@ -29,6 +29,7 @@ const {
   MINI_GAME_STARTERS_VERSION,
   PLACEMENT_BASIC_VERSION,
   FIRST_LESSON_ACHIEVEMENT_VERSION,
+  HEART_CURSOR_NAME_VERSION,
   MINI_GAME_CHOICES_VERSION,
   SCHEMA_CLEANUP_VERSION,
   TUTORIALS_SEEN_VERSION,
@@ -263,7 +264,15 @@ const createFirstLessonAchievementMigration = (up, signature) => defineMigration
   up,
 });
 
+const createHeartCursorNameMigration = (up, signature) => defineMigration({
+  version: HEART_CURSOR_NAME_VERSION,
+  name: 'heart_cursor_thai_name',
+  signature: signatureFor(up, signature),
+  up,
+});
+
 module.exports = {
+  createHeartCursorNameMigration,
   createFirstLessonAchievementMigration,
   createPlacementBasicMigration,
   createMiniGameStartersMigration,

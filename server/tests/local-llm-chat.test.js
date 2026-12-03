@@ -113,6 +113,7 @@ test('Lumi answers through the local model, and falls back politely when it fail
     ollama.respond(() => ({ status: 500, body: { error: 'model crashed' } }));
     const res = await ask(server);
     assert.match(res.body.reply, new RegExp(POLITE));
+    assert.equal(res.status, 503);
   });
 
   // 2026-11-12: two pages sent `message` instead of `messages`; the model got
@@ -201,5 +202,7 @@ test('without LLM_BASE_URL the server still boots and never calls a model', { ti
 
   const res = await ask(server);
   assert.match(res.body.reply, new RegExp(POLITE));
+  // Not set up is "unavailable", not a server fault (bug report L18).
+  assert.equal(res.status, 503);
   assert.equal(ollama.requests.length, 0);
 });

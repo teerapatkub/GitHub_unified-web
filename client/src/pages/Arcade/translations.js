@@ -230,7 +230,9 @@ export const TRANSLATIONS = {
     statsWinRate: "Win Rate",
     statsBestRank: "Best Rank",
     statsTotalScore: "Total Score",
-    statsTotalCash: "Cash Earned",
+    statsTotalCash: "In-match cash earned",
+    // Site coins, not in-match cash: no 🪙 here (bug report L13).
+    rewardCoins: "+{{n}} coins",
 
     // Lobby / Matchmaking
     publicRoomsTitle: "Coding survival, up to 5 players",
@@ -651,7 +653,9 @@ export const TRANSLATIONS = {
     statsWinRate: "อัตราชนะ",
     statsBestRank: "อันดับดีสุด",
     statsTotalScore: "คะแนนรวม",
-    statsTotalCash: "เงินที่หาได้",
+    statsTotalCash: "เงินในแมตช์ที่หาได้",
+    // เหรียญจริงของเว็บ ไม่ใช่เงินในแมตช์ จึงไม่ใช้ 🪙 (bug report L13)
+    rewardCoins: "+{{n}} เหรียญ",
 
     // Lobby / Matchmaking
     publicRoomsTitle: "แข่งเขียนโค้ดเอาตัวรอด สูงสุด 5 คน",

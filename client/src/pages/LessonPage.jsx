@@ -14,6 +14,7 @@ import {
 import usePyodide from "../hooks/usePyodide";
 import friendlyPyError from "../utils/friendlyPyError";
 import { sanitizePyErrorText } from "../utils/sanitizePyErrorText.js";
+import InlineMarkdown from "../components/learning/InlineMarkdown";
 import { authMessage } from "../auth/session.js";
 import { API_BASE, assetUrl } from '../config/api.js';
 import { splitCodeSlide } from '../utils/codeSlide.js';
@@ -35,6 +36,16 @@ const buildSlideCodeKey = (slide, index) =>
 // without reloading it. `title` stays the Thai text: it also keys the editable code.
 const slideTitle = (t, slide, lang) =>
   slide?.titleKey ? t(slide.titleKey) : contentSlideTitle(slide, lang);
+
+const errorTextOf = (body) => {
+  if (!body) return "";
+  try {
+    const parsed = JSON.parse(body);
+    return typeof parsed?.error === "string" ? parsed.error : "";
+  } catch {
+    return body.trim().startsWith("<") ? "" : body;
+  }
+};
 
 export default function LessonPage({
   onNavigate,
@@ -170,7 +181,9 @@ export default function LessonPage({
             slidesRes.text(),
             quizRes.text(),
           ]);
-          throw new Error(slidesText || quizText || "i18n:lesson.loadFailed");
+          // The server answers {"error": "..."}: show its message, not the
+          // raw JSON (bug report L3).
+          throw new Error(errorTextOf(slidesText) || errorTextOf(quizText) || "i18n:lesson.loadFailed");
         }
 
         const slidesData = await slidesRes.json();
@@ -526,7 +539,7 @@ export default function LessonPage({
                   {slideBody && (
                     <div className="rounded-2xl border border-pysim-outline-variant/10 bg-pysim-surface-low p-6">
                       <p className="whitespace-pre-line text-lg leading-8 text-pysim-on-surface">
-                        {slideBody}
+                        <InlineMarkdown text={slideBody} />
                       </p>
                     </div>
                   )}
@@ -541,7 +554,7 @@ export default function LessonPage({
               {slide.code && codeParts?.intro && (
                 <div className="rounded-2xl border border-pysim-outline-variant/10 bg-pysim-surface-low p-6">
                   <p className="whitespace-pre-line text-lg leading-8 text-pysim-on-surface">
-                    {codeParts.intro}
+                    <InlineMarkdown text={codeParts.intro} />
                   </p>
                 </div>
               )}
@@ -621,7 +634,7 @@ export default function LessonPage({
                     }`}
                   >
                     <p id={`q-${quizId}-${index}`} className="mb-3 font-bold text-pysim-on-surface">
-                      {index + 1}. {questionText({ question_text: question.question, question_text_en: question.question_en }, i18n.language)}
+                      {index + 1}. <InlineMarkdown text={questionText({ question_text: question.question, question_text_en: question.question_en }, i18n.language)} />
                     </p>
 
                     {question.type === "choice" && (
@@ -648,7 +661,7 @@ export default function LessonPage({
                               : "bg-white text-pysim-on-surface hover:bg-slate-50"
                           }`}
                         >
-                          {choiceText(choice, i18n.language)}
+                          <InlineMarkdown text={choiceText(choice, i18n.language)} />
                         </button>
                       ))}
                       </div>

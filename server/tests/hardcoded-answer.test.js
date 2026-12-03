@@ -64,3 +64,19 @@ test('a problem whose answer is the text itself still passes when printed', { ti
 test('without a reference solution nothing changes', { timeout: 60_000 }, async () => {
   await accepts({ test_kind: 'stdio', test_cases: [{ input: '', expected: '40' }] }, 'print(40)');
 });
+
+// Bug report L15: the task says to use print twice. One print with "\n" in it
+// is still refused, but the message says what is missing instead of calling it
+// a hard-coded answer.
+test('fewer print calls than the task asks for get their own message', { timeout: 60_000 }, async () => {
+  const TWO_PRINTS = stdio('print("Welcome to Python")\nprint("Happy Coding")', '', 'Welcome to Python\nHappy Coding');
+  const ONE_PRINT = String.raw`print("Welcome to Python\nHappy Coding")`;
+  const verdict = await gradeSubmission({ problem: TWO_PRINTS, code: ONE_PRINT });
+  assert.equal(verdict.allPassed, false);
+  assert.notEqual(verdict.results[0].hint, HARDCODED_MESSAGE);
+  assert.match(verdict.results[0].hint, /print 2 ครั้ง/);
+  assert.match(verdict.results[0].hint, /1 ครั้ง/);
+
+  const english = await gradeSubmission({ problem: TWO_PRINTS, code: ONE_PRINT, lang: 'en' });
+  assert.match(english.results[0].hint, /print 2 times/);
+});

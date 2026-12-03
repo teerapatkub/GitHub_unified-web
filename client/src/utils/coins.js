@@ -4,7 +4,18 @@
 // are still the player's and still spend, but every place that shows a
 // balance stops at 99,999. Use this for balances only - prices and rewards
 // are shown as they are.
+//
+// A capped balance reads "99,999+" so it does not look like the real amount
+// (bug report L16); exactCoins gives the full figure for a tooltip.
 export const COIN_DISPLAY_CAP = 99_999;
 
-export const displayCoins = (value, locale) =>
-  Math.min(Math.max(0, Number(value) || 0), COIN_DISPLAY_CAP).toLocaleString(locale);
+const balanceOf = (value) => Math.max(0, Number(value) || 0);
+
+export const displayCoins = (value, locale) => {
+  const coins = balanceOf(value);
+  return coins > COIN_DISPLAY_CAP
+    ? `${COIN_DISPLAY_CAP.toLocaleString(locale)}+`
+    : coins.toLocaleString(locale);
+};
+
+export const exactCoins = (value, locale) => balanceOf(value).toLocaleString(locale);

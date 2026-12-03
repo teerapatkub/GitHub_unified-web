@@ -171,7 +171,10 @@ const formatChallengeExpiresAt = (value, language) => {
   if (!value) return '';
   const date = new Date(value);
   if (!Number.isFinite(date.getTime())) return '';
+  // A date in another year says which year (bug report L7).
+  const otherYear = date.getFullYear() !== new Date().getFullYear();
   return new Intl.DateTimeFormat(language === 'th' ? 'th-TH' : 'en-US', {
+    ...(otherYear ? { year: 'numeric' } : {}),
     month: 'short',
     day: 'numeric',
     hour: '2-digit',
@@ -1091,7 +1094,9 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
                             {c.is_test ? t('arena.unlimitedTime') : `${t('arena.timeRemaining')}: ${formatChallengeTimeLimit(c.time_limit, t)}`}
                           </span>
                         </span>
-                        {c.expires_at && (
+                        {/* A test challenge never closes (its date is set far ahead), so
+                            it shows only "no time limit" (bug report L7). */}
+                        {c.expires_at && Number(c.is_test) !== 1 && (
                           <span className="flex items-center space-x-1">
                             <CalendarDays className="h-3.5 w-3.5 text-violet-500" />
                             <span className="text-slate-600">
@@ -1138,11 +1143,6 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
                           <div className="px-4 py-2 bg-slate-100 text-slate-600 border border-slate-200 rounded-xl text-xs font-black select-none">
                             {t('competitiveArena.ownChallenge')}
                           </div>
-                        ) : Number(c.is_submitted) === 1 ? (
-                          <div className="px-4 py-2 bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-xl text-xs font-black flex items-center space-x-1.5 select-none">
-                            <CheckCircle className="h-3.5 w-3.5" />
-                            <span>{t('arena.submitted')}</span>
-                          </div>
                         ) : Number(c.is_accepted) === 1 ? (
                           <button 
                             onClick={() => setIsEditorOpen(true)}
@@ -1151,6 +1151,26 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
                             <Play className="h-3 w-3 fill-blue-600 text-blue-600" />
                             <span>{t('arena.accepted')}</span>
                           </button>
+                        ) : Number(c.is_submitted) === 1 && Number(c.is_solved) === 1 && Number(c.is_test) !== 1 ? (
+                          <div className="px-4 py-2 bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-xl text-xs font-black flex items-center space-x-1.5 select-none">
+                            <CheckCircle className="h-3.5 w-3.5" />
+                            <span>{t('arena.submitted')}</span>
+                          </div>
+                        ) : Number(c.is_submitted) === 1 ? (
+                          // Not passed yet, or a test challenge: the server takes
+                          // another answer after accepting again (bug report L6).
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-bold text-slate-500">
+                              {Number(c.is_solved) === 1 ? t('arena.submitted') : t('competitiveArena.card.notPassedYet')}
+                            </span>
+                            <button
+                              onClick={() => handleAcceptChallenge(c)}
+                              className="mode-entry-action px-4 py-2 bg-blue-600 hover:bg-blue-500 active:scale-[0.98] text-white rounded-xl text-xs font-black flex items-center space-x-1.5 transition-all shadow-sm"
+                            >
+                              <Play className="h-3 w-3 fill-white text-white" />
+                              <span>{t('competitiveArena.card.tryAgain')}</span>
+                            </button>
+                          </div>
                         ) : (
                           <button 
                             onClick={() => handleAcceptChallenge(c)}

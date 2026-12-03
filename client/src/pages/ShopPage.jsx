@@ -545,15 +545,18 @@ export default function ShopPage() {
                                                 price: set.price_for_user,
                                                 image: set.items.find((entry) => entry.asset_url)?.asset_url || '',
                                             })}
-                                            disabled={set.fully_owned || Boolean(buyingSet) || buyingItemId !== null}
+                                            // Not enough coins: the button says so instead of opening
+                                            // a dialog with a negative balance (bug report L11).
+                                            disabled={set.fully_owned || Boolean(buyingSet) || buyingItemId !== null || wallet < set.price_for_user}
                                             className={`rounded-lg px-6 py-2.5 text-sm font-bold transition-all duration-200 ${
                                                 set.fully_owned
                                                     ? 'bg-pysim-surface-low text-pysim-outline cursor-not-allowed'
-                                                    : 'python-gradient text-white hover:opacity-90'
+                                                    : 'python-gradient text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50'
                                             }`}>
                                             {set.fully_owned
                                                 ? t('shop.setComplete')
-                                                : buyingSet === set.set_key ? t('shop.buying') : t('shop.buySet')}
+                                                : buyingSet === set.set_key ? t('shop.buying')
+                                                    : wallet < set.price_for_user ? t('shop.notEnough') : t('shop.buySet')}
                                         </button>
                                     </div>
                                 </div>
@@ -648,7 +651,8 @@ export default function ShopPage() {
                                             >
                                                 {wallet < item.price ? <Lock size={16} /> : <ShoppingCart size={17} />}
                                                 {buyingItemId === item.itemId ? t('shopPurchase.buying')
-                                                    : wallet < item.price ? t('shop.notEnough') : t('shop.buy')}
+                                                    : wallet < item.price ? t('shop.notEnough')
+                                                        : Number(item.price) === 0 ? t('shop.getFree') : t('shop.buy')}
                                             </button>
                                         )}
                                     </div>

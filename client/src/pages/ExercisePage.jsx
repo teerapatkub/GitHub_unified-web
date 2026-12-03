@@ -80,6 +80,26 @@ function RewardModal({ xp, currency, hasNext, onClose, onNext }) {
   );
 }
 
+// The code being written, kept for this browser tab so Back then Forward
+// does not lose it (bug report L17). sessionStorage: it ends with the tab and
+// is never sent anywhere.
+const draftKey = (userId, exerciseId) => `exercise-draft:${userId || "guest"}:${exerciseId}`;
+const readExerciseDraft = (userId, exerciseId) => {
+  try {
+    const saved = JSON.parse(window.sessionStorage.getItem(draftKey(userId, exerciseId)) || "null");
+    return saved && typeof saved === "object" ? saved : null;
+  } catch {
+    return null;
+  }
+};
+const writeExerciseDraft = (userId, exerciseId, files) => {
+  try {
+    window.sessionStorage.setItem(draftKey(userId, exerciseId), JSON.stringify(files));
+  } catch {
+    // Storage full or blocked: the page still works, only without the draft.
+  }
+};
+
 export default function ExercisePage({ lessonId, user, onUserRefresh, onNavigate }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language === "en" ? "en" : "th";
@@ -144,6 +164,7 @@ export default function ExercisePage({ lessonId, user, onUserRefresh, onNavigate
 // ใน component ExercisePage
 const [activeFile, setActiveFile] = useState("main.py");
 const [fileContents, setFileContents] = useState({}); 
+const skipDraftSaveRef = useRef(false);
 
 // เมื่อ currentEx เปลี่ยน ให้โหลดค่าเริ่มต้น
 useEffect(() => {
@@ -156,6 +177,17 @@ useEffect(() => {
       contents[name] = content;
     });
     
+    // What was typed before leaving the page with Back comes back with
+    // Forward (bug report L17). Only files the exercise still has.
+    const draft = readExerciseDraft(user?.user_id, currentEx.exercise_id);
+    if (draft) {
+      Object.keys(contents).forEach((name) => {
+        if (typeof draft[name] === "string") contents[name] = draft[name];
+      });
+    }
+    // The save below runs in this same commit with the previous exercise's
+    // files still in state; it skips that one run.
+    skipDraftSaveRef.current = true;
     setFileContents(contents);
     // ตั้งค่าหน้าเริ่มต้นให้เป็นไฟล์แรก (เช่น main.py)
     const firstFileName = currentEx.files[0] 
@@ -163,7 +195,17 @@ useEffect(() => {
       : "main.py";
     setActiveFile(firstFileName);
   }
-}, [currentEx]);
+}, [currentEx, user?.user_id]);
+
+// Every edit is kept for this tab (sessionStorage), per player and exercise.
+useEffect(() => {
+  if (skipDraftSaveRef.current) {
+    skipDraftSaveRef.current = false;
+    return;
+  }
+  if (!currentEx || !Object.keys(fileContents).length) return;
+  writeExerciseDraft(user?.user_id, currentEx.exercise_id, fileContents);
+}, [fileContents, currentEx, user?.user_id]);
 
   useEffect(() => {
     if (terminalRef.current) {

@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { displayCoins } from '../utils/coins.js';
+import { displayCoins, exactCoins } from '../utils/coins.js';
 import { BookOpen, CircleHelp, Coins, Gamepad2, Globe, Lock, LogOut, Medal, MoreHorizontal, Palette, Store, Terminal, Trophy } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -122,7 +122,7 @@ export default function ModeEntryHeader({ mode, user, children, onNavigate, onLo
                   {onLogout && <button type="button" onClick={(event) => { event.currentTarget.closest('details').open = false; onLogout(); }}><LogOut aria-hidden="true" />{t('modeHeader.logout')}</button>}
                 </div>
               </details>
-              <div className="mode-entry-balance" data-tour="coins" aria-label={t('modeHeader.coins')} title={t('modeHeader.coins')}>
+              <div className="mode-entry-balance" data-tour="coins" aria-label={t('modeHeader.coins')} title={`${t('modeHeader.coins')}: ${exactCoins(user?.virtual_currency ?? user?.coins ?? 0)}`}>
                 <Coins aria-hidden="true" /><span>{displayCoins(user?.virtual_currency ?? user?.coins ?? 0)}</span>
               </div>
               {children}

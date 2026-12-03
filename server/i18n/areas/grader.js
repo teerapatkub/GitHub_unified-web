@@ -11,6 +11,12 @@ module.exports = {
     th: 'ผลลัพธ์ตรงกับคำตอบ แต่โค้ดไม่ได้คำนวณจากข้อมูลของโจทย์ (เหมือนพิมพ์คำตอบไว้ตรงๆ) ลองเขียนโค้ดที่ทำตามโจทย์ดูนะ',
     en: 'The output matches the answer, but your code does not work it out from the data in the problem (it looks like the answer is simply printed). Try writing code that follows the problem.',
   },
+  // The output matches, but the task's own steps were not followed: the
+  // solution prints {expected} times and the answer {actual} (bug report L15).
+  'grader.printCount': {
+    th: 'ผลลัพธ์ตรงกับคำตอบ แต่โจทย์ให้ใช้ print {expected} ครั้ง ส่วนโค้ดนี้ใช้ {actual} ครั้ง ลองเขียนตามที่โจทย์บอกดูนะ',
+    en: 'The output matches the answer, but the task asks you to use print {expected} times and this code uses it {actual} times. Try following the steps in the task.',
+  },
   'grader.noCode': { th: 'ยังไม่ได้เขียนโค้ด', en: 'No code has been written yet.' },
   'grader.problemNotFound': { th: 'ไม่พบโจทย์', en: 'Problem not found.' },
   'grader.starterUnchanged': {

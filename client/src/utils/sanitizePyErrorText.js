@@ -12,6 +12,11 @@ const isPyodideInternalFrame = (line = "") => {
   );
 };
 
+// A frame inside Pyodide itself (not the learner's <exec> code). Its source
+// line and caret line come right under it and are dropped with it.
+const isPyodideLibraryFrame = (line = "") =>
+  /^File\s+["']?[^"']*(?:\/lib\/|_pyodide\/|python312\.zip)/i.test(line.trim());
+
 const isPythonErrorLine = (line = "") => {
   const normalized = line.trim();
 
@@ -50,9 +55,18 @@ export function sanitizePyErrorText(rawText = "") {
 
   const filtered = [];
   let started = false;
+  let inLibraryFrame = false;
 
   for (const rawLine of lines) {
     const normalized = rawLine.trim();
+
+    if (/^File\s+/.test(normalized)) {
+      inLibraryFrame = isPyodideLibraryFrame(normalized);
+    } else if (inLibraryFrame && /^\s/.test(rawLine)) {
+      continue;
+    } else {
+      inLibraryFrame = false;
+    }
 
     if (isPyodideInternalFrame(normalized)) {
       continue;

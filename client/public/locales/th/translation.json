@@ -273,7 +273,8 @@
       "rare": "หายาก",
       "epic": "เอพิค",
       "legendary": "ตำนาน"
-    }
+    },
+    "getFree": "รับฟรี"
   },
   "leaderboard": {
     "title": "ตารางเกียรติยศ",
@@ -1319,7 +1320,9 @@
       "inputShort": "ข้อมูลเข้า",
       "expectedShort": "ต้องได้",
       "empty": "(ว่าง)",
-      "footer": "#{{id}} • รับงานแล้ว {{active}} คน • ส่งสำเร็จ {{done}} คน"
+      "footer": "#{{id}} • รับงานแล้ว {{active}} คน • ส่งสำเร็จ {{done}} คน",
+      "tryAgain": "ส่งใหม่",
+      "notPassedYet": "ส่งแล้ว ยังไม่ผ่าน"
     },
     "scope": {
       "daily": "โจทย์รายวัน",
