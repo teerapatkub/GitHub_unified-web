@@ -4,7 +4,7 @@
 //   npm run bench:llm   (or node scripts/llm-benchmark.js [--out file] [--only lumi,predict,...] [--idle seconds] [--gen-repeat n])
 //
 // Talks to LLM_BASE_URL (default http://localhost:11434/v1) with LLM_CHAT_MODEL
-// (default the model in .env.example). The prompts are the ones server.js and
+// (default the model set in server/.env). The prompts are the ones server.js and
 // arcade/code-judge.js send, and every code answer is graded by the real
 // problemGrader - nothing here trusts what the model says about its own code.
 // Writes raw answers and per-section numbers; the report reads the answers too.

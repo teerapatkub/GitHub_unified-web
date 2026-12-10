@@ -78,7 +78,7 @@ docker compose exec app node scripts/mark-auto-gradable.js --apply
 ## ตั้งค่าอะไรบ้าง
 
 คีย์และรหัสผ่านอ่านจาก `server/.env` ซึ่ง **ไม่อยู่ใน image และไม่อยู่ใน git**
-ดูรายการเต็มพร้อมคำอธิบายที่ [`server/.env.example`](../server/.env.example)
+ตารางด้านล่างคือรายการที่ต้องตั้ง (ไม่มีไฟล์ตัวอย่าง `server/.env.example` แล้ว)
 
 | ตัวแปร | ต้องตั้งไหม | ทำอะไร |
 |---|---|---|
