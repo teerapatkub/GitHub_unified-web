@@ -35,6 +35,7 @@ const {
   RANDOMIZED_LESSON_QUIZ_VERSION,
   TWO_STAGE_RANDOM_QUIZ_VERSION,
   PICTURE_PUZZLES_VERSION,
+  PICTURE_CREATIONS_VERSION,
   MINI_GAME_CHOICES_VERSION,
   SCHEMA_CLEANUP_VERSION,
   TUTORIALS_SEEN_VERSION,
@@ -311,8 +312,16 @@ const createPicturePuzzlesMigration = (up, signature) => defineMigration({
   up,
 });
 
+const createPictureCreationsMigration = (up, signature) => defineMigration({
+  version: PICTURE_CREATIONS_VERSION,
+  name: 'picture_creations',
+  signature: signatureFor(up, signature),
+  up,
+});
+
 module.exports = {
   createPicturePuzzlesMigration,
+  createPictureCreationsMigration,
   createHeartCursorNameMigration,
   createLessonCodeFilesMigration,
   createLessonSlideFilesEnMigration,

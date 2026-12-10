@@ -19,4 +19,9 @@ module.exports = {
     th: 'ภาพยังไม่ตรง ตรงแล้ว {passed} จาก {total} ช่อง',
     en: 'Not quite: {passed} of {total} squares match.',
   },
+  'picture.notCloseEnough': {
+    th: 'ภาพยังไม่ใกล้พอ ตรง {percent}% ต้องได้อย่างน้อย {need}%',
+    en: 'Not close enough yet: {percent}% of squares match, and {need}% are needed.',
+  },
+  'picture.badSize': { th: 'ขนาดภาพต้องเป็น {sizes}', en: 'The picture size must be one of {sizes}.' },
 };

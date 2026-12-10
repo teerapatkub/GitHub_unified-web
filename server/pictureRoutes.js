@@ -10,24 +10,12 @@ const { gradeSubmission } = require('./problemGrader');
 const { countTokens, starsFor } = require('./pictureStars');
 const { msg } = require('./i18n/messages');
 const { requestLang } = require('./i18n/lang');
-const { explainPythonError } = require('./pythonErrorMessages.mjs');
-
-const MAX_CODE_CHARS = 5000;
-// 64-100 calls of a short function finish in well under a second; this only
-// bounds a loop that never ends.
-const GRADE_TIMEOUT_MS = 5000;
-// One check at a time per player, and not more often than this: every check
-// starts a Python process, and a loop that never ends holds one for the whole
-// timeout, so a stream of them would starve everyone else's runs.
-const SUBMIT_COOLDOWN_MS = 1500;
+const {
+  MAX_CODE_CHARS, GRADE_TIMEOUT_MS, asObject, cellsFrom, failureMessage, submitGate,
+} = require('./pictureShared');
 
 const PUZZLE_COLUMNS = `m.entry_id, m.problem_id, m.difficulty, m.xp_reward, m.coin_reward, m.extra,
        p.title_th, p.title_en`;
-
-const asObject = (value) => {
-  if (value && typeof value === 'object') return value;
-  try { return JSON.parse(String(value || '{}')); } catch { return {}; }
-};
 
 function publicPuzzle(row) {
   const extra = asObject(row.extra);
@@ -49,28 +37,7 @@ function publicPuzzle(row) {
   };
 }
 
-// What the learner's color() returned for each square, row by row. The grader
-// reports return values as Python repr(); a colour comes back as 'blue'.
-const cellsFrom = (results) => results.map((r) => ({
-  color: /^'[a-z]+'$/.test(String(r.actual || '')) ? r.actual.slice(1, -1) : null,
-  ok: Boolean(r.passed),
-  error: r.error ? String(r.error).split('\n').pop().slice(0, 200) : '',
-}));
-
-// What to tell the player when the picture could not be checked at all: why,
-// in words, never the runner's own text (that once showed the server's temp
-// folder) - a loop that never ends gets its own sentence.
-function failureMessage(req, verdict) {
-  if (verdict.timedOut) {
-    return /timed out/i.test(String(verdict.error || '')) ? msg(req, 'picture.timedOut') : String(verdict.error);
-  }
-  const explained = explainPythonError(verdict.error, requestLang(req));
-  if (!explained.message) return msg(req, 'picture.notMatched', { passed: verdict.passed, total: verdict.total });
-  return explained.line ? msg(req, 'picture.atLine', { line: explained.line, message: explained.message }) : explained.message;
-}
-
 function registerPictureRoutes(app, { db, applyXpRewardToUser, evaluateAchievements, isGuestUserId, logRouteError }) {
-  const busyUntil = new Map(); // player key -> time the next check may start
   const playerId = (req) => {
     const id = req.player?.user_id;
     return id && !isGuestUserId(id) ? Number(id) : null;
@@ -137,11 +104,9 @@ function registerPictureRoutes(app, { db, applyXpRewardToUser, evaluateAchieveme
     }
 
     const busyKey = String(req.player.user_id);
-    const now = Date.now();
-    if ((busyUntil.get(busyKey) || 0) > now) {
+    if (!submitGate.tryStart(busyKey)) {
       return res.status(429).json({ error: msg(req, 'picture.tooFast') });
     }
-    busyUntil.set(busyKey, Infinity); // held until this check finishes
 
     try {
       const row = await loadPuzzle(req);
@@ -222,10 +187,7 @@ function registerPictureRoutes(app, { db, applyXpRewardToUser, evaluateAchieveme
       logRouteError('Picture puzzle submit error:', error);
       res.status(500).json({ error: msg(req, 'picture.saveFailed') });
     } finally {
-      busyUntil.set(busyKey, Date.now() + SUBMIT_COOLDOWN_MS);
-      if (busyUntil.size > 5000) {
-        for (const [key, until] of busyUntil) if (until < Date.now()) busyUntil.delete(key);
-      }
+      submitGate.finish(busyKey);
     }
   });
 }

@@ -12,29 +12,17 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { PUZZLES, REWARDS, STARTER } = require('../picture-puzzles/source');
 const { COLORS, gridFromColors } = require('../picturePuzzles');
-const { gradeSubmission, targetFunctionName } = require('../problemGrader');
+const { targetFunctionName } = require('../problemGrader');
+const { drawPicture } = require('../pictureBuild');
 const { countTokens } = require('../pictureStars');
 
 const OUT = path.join(__dirname, '..', 'picture-puzzles', 'puzzles.json');
-
-async function drawPicture(solution, [width, height]) {
-  const cases = [];
-  for (let y = 0; y < height; y += 1) for (let x = 0; x < width; x += 1) cases.push({ args: [x, y], expected: null });
-  const verdict = await gradeSubmission({ problem: { test_kind: 'function', test_cases: cases, solution_code: solution }, code: solution, timeoutMs: 10000 });
-  if (verdict.error) throw new Error(verdict.error);
-  return verdict.results.map((r, i) => {
-    if (r.error) throw new Error(`square ${JSON.stringify(cases[i].args)}: ${r.error}`);
-    const colour = r.actual.replace(/^'(.*)'$/, '$1');
-    if (!COLORS.includes(colour)) throw new Error(`square ${JSON.stringify(cases[i].args)} is ${r.actual}, not a known colour`);
-    return colour;
-  });
-}
 
 async function build() {
   const out = [];
   for (const [index, p] of PUZZLES.entries()) {
     if (targetFunctionName(p.solution) !== 'color') throw new Error(`${p.title_en}: def color must be the first top-level def`);
-    const grid = gridFromColors(await drawPicture(p.solution, p.size), p.size[0]);
+    const grid = gridFromColors(await drawPicture(p.solution, p.size, COLORS), p.size[0]);
     const par = await countTokens(p.solution);
     if (!par) throw new Error(`${p.title_en}: cannot count tokens`);
     out.push({

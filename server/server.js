@@ -7176,6 +7176,10 @@ app.get('/api/lessons/:lessonId/exercise', async (req, res) => {
 require('./pictureRoutes').registerPictureRoutes(app, {
     db, applyXpRewardToUser, evaluateAchievements, isGuestUserId, logRouteError,
 });
+// Picture creations (docs/superpowers/specs/2026-12-11-picture-creations-design.md).
+require('./pictureCreationRoutes').registerPictureCreationRoutes(app, {
+    db, applyXpRewardToUser, evaluateAchievements, isGuestUserId, logRouteError,
+});
 
 app.get('/api/mini-game/modules', async (_req, res) => {
     try {
@@ -7804,6 +7808,7 @@ const {
   createRandomizedLessonQuizMigration,
   createTwoStageRandomQuizMigration,
   createPicturePuzzlesMigration,
+  createPictureCreationsMigration,
   createAiTaskLangMigration,
   createBilingualFeedbackMigration,
   createContentEnMigration,
@@ -8048,6 +8053,11 @@ const applicationMigrations = [
   createPicturePuzzlesMigration(
     () => require('./migrate-picture-puzzles').migratePicturePuzzles(db),
     require('fs').readFileSync(require.resolve('./migrate-picture-puzzles'), 'utf8'),
+  ),
+  // Picture creations: four sizes, 16 colours, four samples (2026-12-11).
+  createPictureCreationsMigration(
+    () => require('./migrate-picture-creations').migratePictureCreations(db),
+    require('fs').readFileSync(require.resolve('./migrate-picture-creations'), 'utf8'),
   ),
 ];
 

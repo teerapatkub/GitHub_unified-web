@@ -5,6 +5,8 @@
 // preview. Server twin: server/picturePuzzles.js.
 
 export const COLORS = ['red', 'orange', 'yellow', 'green', 'blue', 'purple', 'black', 'white'];
+// Picture creations may use eight more; the 24 practice puzzles stay at eight.
+export const CREATION_COLORS = [...COLORS, 'pink', 'brown', 'gray', 'skin', 'sky', 'navy', 'lime', 'darkgreen'];
 
 export const COLOR_HEX = {
   red: '#E5484D',
@@ -15,9 +17,20 @@ export const COLOR_HEX = {
   purple: '#8E4EC6',
   black: '#1C2024',
   white: '#FFFFFF',
+  pink: '#FF8DC7',
+  brown: '#8D5A3B',
+  gray: '#8B8D98',
+  skin: '#F6C9A8',
+  sky: '#7CD0FF',
+  navy: '#1E2A78',
+  lime: '#A6E05A',
+  darkgreen: '#1D5E3A',
 };
 
-const COLOR_OF = { r: 'red', o: 'orange', y: 'yellow', g: 'green', b: 'blue', p: 'purple', k: 'black', w: 'white' };
+const COLOR_OF = {
+  r: 'red', o: 'orange', y: 'yellow', g: 'green', b: 'blue', p: 'purple', k: 'black', w: 'white',
+  i: 'pink', n: 'brown', a: 'gray', s: 'skin', c: 'sky', v: 'navy', l: 'lime', d: 'darkgreen',
+};
 
 // ['rrww', ...] -> ['red', 'red', 'white', ...], row by row.
 export const colorsFromGrid = (rows = []) => rows.flatMap((row) => [...String(row)].map((l) => COLOR_OF[l] || null));
@@ -66,24 +79,26 @@ print("${MARKER}" + __pysim_json.dumps(__pysim_cells))
 
 // The harness's line out of everything the program printed, or null when the
 // program never got that far (a syntax error, an infinite loop that was stopped).
-export function parsePreviewOutput(stdout) {
+// `allowed` is the palette of the picture being played: a name outside it is
+// not a colour there.
+export function parsePreviewOutput(stdout, allowed = COLORS) {
   const line = String(stdout || '').split('\n').reverse().find((l) => l.startsWith(MARKER));
   if (!line) return null;
   try {
     const parsed = JSON.parse(line.slice(MARKER.length));
     if (parsed && parsed.missing) return { missing: true, cells: [] };
     if (parsed && parsed.timeout) return { missing: false, timeout: true, cells: [] };
-    return { missing: false, cells: parsed.map(cellFromAnswer) };
+    return { missing: false, cells: parsed.map((answer) => cellFromAnswer(answer, allowed)) };
   } catch {
     return null;
   }
 }
 
-function cellFromAnswer(answer) {
+function cellFromAnswer(answer, allowed) {
   if (answer && typeof answer === 'object') return { color: null, error: String(answer.error || '') };
   // Exactly as the server compares: "Blue" or "blue " is not a colour.
   const name = String(answer);
-  return COLORS.includes(name) ? { color: name, error: '' } : { color: null, error: '', unknown: String(answer) };
+  return allowed.includes(name) ? { color: name, error: '' } : { color: null, error: '', unknown: String(answer) };
 }
 
 // How many squares match, and which do not (indexes, row by row).
@@ -103,4 +118,22 @@ export function firstError(cells, width) {
 export function firstUnknown(cells, width) {
   const i = cells.findIndex((c) => c?.unknown !== undefined);
   return i < 0 ? null : { x: i % width, y: Math.floor(i / width), value: cells[i].unknown };
+}
+
+// What the try-run should say. An approx picture (32×32) passes on its percent,
+// so the percent comes first and a square that raised or a misspelt colour is
+// shown after it: the server passes such an answer, and the try-run must not
+// call it a failure. Exact pictures keep the first problem first.
+export function previewVerdict({ matched, total, raised, unknown, rule, passPercent }) {
+  const problem = raised ? { kind: 'cellError', ...raised } : unknown ? { kind: 'unknownColor', ...unknown } : null;
+  if (matched === total && !problem) return { kind: 'match' };
+  if (rule === 'approx') {
+    return {
+      kind: 'percent',
+      percent: Math.floor((matched * 100) / total),
+      enough: matched * 100 >= passPercent * total,
+      problem,
+    };
+  }
+  return problem || { kind: 'count' };
 }

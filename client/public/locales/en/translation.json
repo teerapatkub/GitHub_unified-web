@@ -1479,7 +1479,15 @@
       "blue": "blue",
       "purple": "purple",
       "black": "black",
-      "white": "white"
+      "white": "white",
+      "pink": "pink",
+      "brown": "brown",
+      "gray": "gray",
+      "skin": "skin",
+      "sky": "sky",
+      "navy": "navy",
+      "lime": "lime",
+      "darkgreen": "darkgreen"
     },
     "matchCount": "{{matched}}/{{total}} squares match",
     "previewMatch": "Every square matches. Submit it!",
@@ -1506,6 +1514,33 @@
       "close": "Close the guide",
       "more": "Take it further:",
       "pictureOf": "What {{title}} paints"
+    },
+    "creations": {
+      "title": "Picture creations",
+      "intro": "Pictures in several sizes with 16 colours. 8×8 to 16×16 must match every square; 32×32 passes at 85%.",
+      "all": "All",
+      "exact": "Every square",
+      "approx": "Close: {{n}}%",
+      "size": "Picture size",
+      "empty": "No pictures of this size yet."
+    },
+    "showDifferences": "Show differences",
+    "percentMatch": "{{percent}}% match ({{need}}% needed)",
+    "closeEnough": "Close enough: you can submit it",
+    "wrongTint": "Squares that differ from the target are tinted red",
+    "tokensApprox": "Your code is {{tokens}} tokens · 3 stars at 95% or more with {{par}} tokens or fewer"
+  },
+  "miniGameHub": {
+    "title": "Mini games",
+    "pixelthon": {
+      "name": "Pixelthon",
+      "levels": "Levels",
+      "levelsHint": "24 levels from easy to hard. Collect every star.",
+      "online": "Play online",
+      "onlineHint": "Play pictures other people made, in many sizes and colours.",
+      "create": "Create",
+      "createTitle": "Make your own picture",
+      "comingSoon": "Coming soon: draw your own picture and let others write the code that paints it."
     }
   }
 }

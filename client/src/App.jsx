@@ -31,6 +31,9 @@ const LessonPage = lazy(() => import('./pages/LessonPage'));
 const ExercisePage = lazy(() => import('./pages/ExercisePage'));
 const MiNi_Game = lazy(() => import('./pages/MiNi_Game'));
 const PicturePuzzlePage = lazy(() => import('./pages/PicturePuzzlePage'));
+const MiniGameHub = lazy(() => import('./pages/MiniGameHub'));
+const PixelthonHome = lazy(() => import('./pages/PixelthonHome'));
+const PixelthonCreate = lazy(() => import('./pages/PixelthonCreate'));
 const FriendLogin = lazy(() => import('./pages/FriendLogin'));
 const ShopPage = lazy(() => import('./pages/ShopPage'));
 const Achievements = lazy(() => import('./pages/Achievements'));
@@ -416,11 +419,15 @@ function AppContent() {
   const hideNavbar = location.pathname === '/login' || isAdminRoute || notFoundShown;
   const isLearningRoute = ['/learn', '/lesson', '/exercise', '/story', '/mini-game', '/challenge', '/debug', '/promotion-exam']
     .some(route => location.pathname === route || location.pathname.startsWith(`${route}/`));
-  const isCodingWorkspace = ['/exercise', '/story', '/mini-game', '/challenge', '/debug', '/promotion-exam']
+  // Fixed-height pages whose panels scroll inside themselves. The picture mini game
+  // (/mini-game) is not one: its list and play page are taller than the screen and
+  // scroll as a normal page (it was here for the story stage, now at /story).
+  const isCodingWorkspace = ['/exercise', '/story', '/challenge', '/debug', '/promotion-exam']
     .some(route => location.pathname.startsWith(route));
+  const isPictureGame = location.pathname === '/mini-game' || location.pathname.startsWith('/mini-game/');
   // No falling leaves or snow over the code, its output or a lesson quiz
   // (UI review 2026-11-18); the theme's background art stays.
-  usePauseThemeScene(isCodingWorkspace || location.pathname.startsWith('/lesson') || notFoundShown);
+  usePauseThemeScene(isCodingWorkspace || isPictureGame || location.pathname.startsWith('/lesson') || notFoundShown);
   // Lessons / Debug Lab / Challenge / Mini game, shown as the header's second row on every
   // learning page - the coding pages included (สิ่งที่ต้องแก้ไข.md ข้อ 4).
   const learningSubnav = isLearningRoute ? [
@@ -524,11 +531,20 @@ function AppContent() {
                     />
                   )
                 } />
-                <Route path="/mini-game" element={
-                  requireStudent(<PicturePuzzlePage user={user} onUserRefresh={refreshUserProfile} />)
+                <Route path="/mini-game" element={requireStudent(<MiniGameHub />)} />
+                <Route path="/mini-game/picture" element={requireStudent(<PixelthonHome />)} />
+                <Route path="/mini-game/picture/levels" element={
+                  requireStudent(<PicturePuzzlePage user={user} onUserRefresh={refreshUserProfile} view="levels" />)
                 } />
+                <Route path="/mini-game/picture/online" element={
+                  requireStudent(<PicturePuzzlePage user={user} onUserRefresh={refreshUserProfile} view="online" />)
+                } />
+                <Route path="/mini-game/picture/create" element={requireStudent(<PixelthonCreate />)} />
                 <Route path="/mini-game/play/:puzzleId" element={
                   requireStudent(<PicturePuzzlePage user={user} onUserRefresh={refreshUserProfile} />)
+                } />
+                <Route path="/mini-game/creations/:creationId" element={
+                  requireStudent(<PicturePuzzlePage user={user} onUserRefresh={refreshUserProfile} kind="creation" />)
                 } />
                 <Route path="/mini-game/:lessonId" element={<StoryStageRedirect />} />
                 <Route path="/story/:lessonId" element={
