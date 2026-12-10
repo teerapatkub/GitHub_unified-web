@@ -2,9 +2,30 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { fileURLToPath, URL } from 'node:url'
 
+// Python code runs in this worker and can reach browser APIs through Pyodide's
+// `js` module. Keep its network access on this origin so it cannot exfiltrate
+// editor files or input() values to an outside host. This policy is scoped to
+// the worker response; it does not change the main app's resource policy.
+const PYODIDE_WORKER_CSP = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; worker-src 'none'; object-src 'none'; base-uri 'none'"
+
+function pyodideWorkerSecurityHeaders() {
+  return {
+    name: 'pyodide-worker-security-headers',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const pathname = new URL(req.url || '/', 'http://localhost').pathname
+        if (pathname === '/pyodideWorker.js') {
+          res.setHeader('Content-Security-Policy', PYODIDE_WORKER_CSP)
+        }
+        next()
+      })
+    },
+  }
+}
+
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), pyodideWorkerSecurityHeaders()],
   build: {
     rollupOptions: {
       output: {

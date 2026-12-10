@@ -127,6 +127,7 @@ test('post-match advice comes from the local model, once per round', { timeout: 
     assert.match(th.body.advice, /บรรทัด 2: ชื่อ myList/);
   });
 
+
   await t.test('a busy model (Ollama 503, queue full) is asked once more and its advice kept', async () => {
     const id = await seedFinishedRound(db, username);
     ollama.reset();

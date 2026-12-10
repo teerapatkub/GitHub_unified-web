@@ -86,6 +86,7 @@ test('history rows carry the raw findings and both advice languages for the clie
   assert.deepEqual(round.quality_rubric.findings[0], { criterion: 'standard', line: 2, th: 'ไทย', en: 'English' });
 });
 
+
 test('the old call without paging still answers the newest ten, and others stay private', async t => {
   const { call } = await withMatches(t, 12);
   const res = await page(call);

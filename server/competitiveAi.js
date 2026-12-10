@@ -92,12 +92,12 @@ const unquoteStdin = input => input.split('\n').map(unquoteStdinLine).join('\n')
 
 // About a third of the local model's drafts escape their line breaks twice
 // (measured 2026-11-30): the solution arrives as one line,
-// "nums = []\nfor ...", with a backslash and an n where each break should be,
-// and so do multi-line inputs ("3\n1\n4"). Python then fails every input with
+// "nums = []\\nfor ...", with a backslash and an n where each break should be,
+// and so do multi-line inputs ("3\\n1\\n4"). Python then fails every input with
 // "unexpected character after line continuation character", and the retry got
 // the same mistake back three times - two minutes for nothing. Only text with
 // no real line break at all is unescaped, so a solution that already has real
-// lines keeps a "\n" written inside its string literals.
+// lines keeps a "\\n" written inside its string literals.
 const unflatten = value => (typeof value === 'string' && !value.includes('\n') && value.includes('\\n')
   ? value.replace(/\\r\\n|\\n/g, '\n').replace(/\\t/g, '\t')
   : value);
@@ -164,6 +164,7 @@ async function expectedFromReference(generated, grade) {
 // `onProgress` hears each real stage as it starts - { stage: 'writing' | 'testing',
 // attempt } - so the page can show how far along a generation is (2026-11-30).
 async function generateChallenge({ topic, topics = [topic], scope }, { ask = askLocal, grade = gradeSubmission, priority = 'normal', onProgress = () => {} } = {}) {
+
   const difficulty = scope === 'weekly' ? 'expert, approximately 90 minutes' : scope === 'daily' ? 'hard, approximately 30 minutes' : 'beginner to intermediate, approximately 5 minutes';
   const practise = topics.length > 1
     ? `combines ALL of the selected topics ${topics.map((name) => `"${name}"`).join(', ')} in one problem (the reference solution must actually use every one of them)`

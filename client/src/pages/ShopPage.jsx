@@ -18,10 +18,8 @@ export default function ShopPage() {
     const navigate = useNavigate();
     const { t, i18n } = useTranslation();
     const lang = i18n.language === 'en' ? 'en' : 'th';
-    // A cosmetic's name on screen: English when it has one, Thai otherwise (fix
-    // list item 16.10). `name` stays Thai: themes are matched by keyword in it.
+    // Prefer the translated cosmetic name where available and format prices for the active locale.
     const shownName = (item) => pickLocalized(lang, item?.nameEn ?? item?.name_en, item?.name);
-    // Prices reach five digits since fix list item 8; 15200 is hard to read.
     const coins = (value) => Number(value || 0).toLocaleString(lang === 'en' ? 'en-US' : 'th-TH');
     const { registerTheme, setTheme } = useTheme();
     // registerTheme changes identity whenever the signed-in user resolves, and
@@ -224,7 +222,6 @@ export default function ShopPage() {
                 registerThemeRef.current(createShopTheme(equippedTheme));
             }
         } catch (err) {
-            // A key, translated where it is shown, so it follows a language switch.
             setError(err.message || 'i18n:shop.loadFailed');
             setItems([]);
         } finally {

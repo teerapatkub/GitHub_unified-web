@@ -9,12 +9,12 @@ import SkeletonLoading from '../../components/ui/Skeleton.jsx';
 const pages = [
   { path: 'info', label: 'ข้อมูลบทเรียน' },
   { path: 'slides', label: 'เพิ่มสไลด์สอน' },
-  { path: 'quizzes', label: 'Pre-test / Post-test' },
+  { path: 'quizzes', label: 'คลังข้อสอบสุ่ม' },
 ];
 const inputClass = 'w-full min-w-0 rounded-xl border-2 border-pysim-outline-variant/50 bg-white px-4 py-3 text-sm text-pysim-on-surface focus:outline-none focus:border-pysim-primary';
 const buttonClass = 'inline-flex items-center justify-center gap-2 rounded-xl border border-pysim-outline-variant/50 bg-white px-4 py-3 text-sm font-semibold text-pysim-on-surface-variant hover:bg-pysim-primary-fixed/30 disabled:opacity-50';
 const blankInfo = { moduleId: '', orderIndex: '', title: '', description: '' };
-const newSlide = () => ({ id: crypto.randomUUID(), title: '', content: '', mediaUrl: '', mediaType: 'image' });
+const newSlide = () => ({ id: crypto.randomUUID(), title: '', content: '', mediaUrl: '', mediaType: 'image', allowFileCreation: false, files: [{ name: 'main.py', content: '', contentEn: '' }] });
 
 function useDraft(key, create) {
   const [value, setValue] = useState(() => {
@@ -131,14 +131,14 @@ function LessonEditor({ page }) {
       </nav>
       {loadError && <div role="alert" className="rounded-xl bg-red-50 p-4 text-red-700">{loadError}<button type="button" className="ml-3 underline" onClick={() => setRevision(value => value + 1)}>ลองโหลดใหม่</button></div>}
       {notice && <p role={notice.error ? 'alert' : 'status'} className={`rounded-xl p-4 ${notice.error ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'}`}>{notice.text}</p>}
-      {params.get('created') && <p role="status" className="rounded-xl bg-emerald-50 p-4 text-emerald-700">สร้างบทเรียน{selected ? ` “${selected.title}”` : ''}แล้วและแสดงในรายการบทเรียนของผู้เรียน เลือกหน้าเพิ่มสไลด์สอน หรือ Pre-test / Post-test เพื่อเพิ่มเนื้อหาให้บทเรียนนี้</p>}
+      {params.get('created') && <p role="status" className="rounded-xl bg-emerald-50 p-4 text-emerald-700">สร้างบทเรียน{selected ? ` “${selected.title}”` : ''}แล้วและแสดงในรายการบทเรียนของผู้เรียน เลือกหน้าเพิ่มสไลด์สอน หรือคลังข้อสอบเพื่อเพิ่มเนื้อหาให้บทเรียนนี้</p>}
       {loading ? <SkeletonLoading variant="form" label="กำลังโหลดข้อมูลบทเรียน..." /> : <>
       {!isInfo && <section className="space-y-3 rounded-2xl border border-pysim-outline-variant/50 bg-white p-5">
         <Field title="เลือกบทเรียน"><select required value={lessonId} disabled={busy || loading} className={inputClass} onChange={event => setParams(event.target.value ? { lesson: event.target.value } : {})}>
           <option value="">{loading ? 'กำลังโหลดบทเรียน...' : 'เลือกบทเรียนที่จะเพิ่มข้อมูล'}</option>
           {catalog.modules.map(module => <optgroup key={module.module_id} label={module.title}>{catalog.lessons.filter(lesson => lesson.module_id === module.module_id).map(lesson => <option key={lesson.lesson_id} value={lesson.lesson_id}>{lesson.order_index}. {lesson.title}</option>)}</optgroup>)}
         </select></Field>
-        {selected ? <p className="text-sm text-pysim-on-surface-variant">มีสไลด์ {selected.slide_count} รายการ · Pre-test {selected.pre_count} ข้อ · Post-test {selected.post_count} ข้อ</p> : <p className="text-sm text-pysim-on-surface-variant">หากยังไม่มีบทเรียน ให้สร้างที่หน้า “ข้อมูลบทเรียน” ก่อน</p>}
+        {selected ? <p className="text-sm text-pysim-on-surface-variant">มีสไลด์ {selected.slide_count} รายการ · คลังข้อสอบ {selected.post_count} ข้อ (สุ่มก่อนและหลังเรียนอย่างละ 5 ข้อ)</p> : <p className="text-sm text-pysim-on-surface-variant">หากยังไม่มีบทเรียน ให้สร้างที่หน้า “ข้อมูลบทเรียน” ก่อน</p>}
       </section>}
       {page.path === 'quizzes' ? <LessonQuizGenerator lesson={selected} request={request} disabled={!!loadError || loading} onBusy={setSaving} onSaved={() => setRevision(value => value + 1)} /> : <form onSubmit={save}>
         <fieldset disabled={busy || loading || !!loadError || (!isInfo && !selected)} className="min-w-0 overflow-hidden rounded-2xl border border-pysim-outline-variant/30 bg-white whisper-shadow disabled:opacity-60">
@@ -156,14 +156,35 @@ function LessonEditor({ page }) {
                   <button type="button" className="rounded-lg p-2 hover:bg-pysim-surface-container disabled:opacity-30" aria-label="เลื่อนขึ้น" disabled={index === 0} onClick={() => move(index, -1)}><ArrowUp size={16} /></button>
                   <button type="button" className="rounded-lg p-2 hover:bg-pysim-surface-container disabled:opacity-30" aria-label="เลื่อนลง" disabled={index === draft.length - 1} onClick={() => move(index, 1)}><ArrowDown size={16} /></button>
                   <button type="button" className="rounded-lg p-2 text-red-500 hover:bg-red-50 disabled:opacity-30" aria-label="ลบรายการร่าง" disabled={draft.length === 1} onClick={() => setDraft(rows => rows.filter(row => row.id !== entry.id))}><Trash2 size={16} /></button></div></div>
-                <>
+                <div className="space-y-5">
                   <Field title="หัวข้อสไลด์"><input required maxLength={255} className={inputClass} value={entry.title} onChange={event => updateEntry(entry.id, { title: event.target.value })} /></Field>
-                  <Field title="เนื้อหา / คำอธิบาย"><textarea rows={4} maxLength={20000} className={inputClass} value={entry.content} onChange={event => updateEntry(entry.id, { content: event.target.value })} /></Field>
-                  <Field title="ประเภทสื่อ"><select className={inputClass} value={entry.mediaType} onChange={event => updateEntry(entry.id, { mediaType: event.target.value })}><option value="image">รูปภาพ</option><option value="gif">GIF</option><option value="video">วิดีโอ</option></select></Field>
-                  <Field title="อัปโหลดไฟล์สื่อ (ไม่บังคับ)"><input type="file" className="block w-full min-w-0 text-sm" accept={entry.mediaType === 'video' ? 'video/*' : 'image/*'} onChange={event => { upload(entry.id, event.target.files?.[0]); event.target.value = ''; }} /></Field>
-                  <Field title="หรือใส่ URL สื่อ"><input maxLength={255} className={inputClass} value={entry.mediaUrl} onChange={event => updateEntry(entry.id, { mediaUrl: event.target.value })} placeholder="https://... หรือ /uploads/..." /></Field>
-                  {entry.mediaUrl && (entry.mediaType === 'video' ? <video src={assetUrl(entry.mediaUrl)} controls className="max-h-64 max-w-full rounded-xl" /> : <img src={assetUrl(entry.mediaUrl)} alt="ตัวอย่างสไลด์" className="max-h-64 max-w-full rounded-xl object-contain" />)}
-                </>
+                  <Field title="ประเภทสไลด์"><select className={inputClass} value={entry.mediaType} onChange={event => updateEntry(entry.id, { mediaType: event.target.value, ...(event.target.value === 'code' && !entry.files?.length ? { files: [{ name: 'main.py', content: '', contentEn: '' }], allowFileCreation: false } : {}) })}><option value="image">รูปภาพ</option><option value="gif">GIF</option><option value="video">วิดีโอ</option><option value="code">กล่องเขียนโค้ด</option></select></Field>
+                  {entry.mediaType === 'code' ? <>
+                    <section className="space-y-3 rounded-xl border border-pysim-outline-variant/40 bg-white p-4">
+                      <div><h4 className="font-bold text-pysim-on-surface">คำอธิบายสไลด์</h4><p className="mt-1 text-sm text-pysim-on-surface-variant">ข้อความที่ผู้เรียนจะเห็นก่อนเริ่มเขียนโค้ด</p></div>
+                      <textarea aria-label="คำอธิบายสไลด์" rows={3} maxLength={20000} className={inputClass} value={entry.content} onChange={event => updateEntry(entry.id, { content: event.target.value })} />
+                    </section>
+                    <section className="space-y-4 rounded-xl border border-pysim-outline-variant/40 bg-white p-4">
+                      <div><h4 className="font-bold text-pysim-on-surface">ไฟล์ตั้งต้น</h4><p className="mt-1 text-sm text-pysim-on-surface-variant">ไฟล์แรกเป็นไฟล์หลักและลบไม่ได้ ส่วนไฟล์อื่นผู้เรียนใช้ประกอบการฝึกได้</p></div>
+                      {(entry.files || []).map((file, fileIndex) => <div key={fileIndex} className={`rounded-xl border p-3 ${fileIndex === 0 ? 'border-pysim-primary/40 bg-pysim-primary/5' : 'border-pysim-outline-variant/40 bg-pysim-surface'}`}>
+                        <div className="mb-3 flex items-end gap-2"><div className="flex-1"><Field title={fileIndex === 0 ? 'ไฟล์หลัก · ลบไม่ได้' : `ไฟล์ตั้งต้น ${fileIndex + 1}`}><input className={`${inputClass} font-mono`} value={file.name} onChange={event => updateEntry(entry.id, { files: entry.files.map((item, i) => i === fileIndex ? { ...item, name: event.target.value } : item) })} /></Field></div>{fileIndex > 0 && <button type="button" aria-label={`ลบ ${file.name}`} title="ลบไฟล์ตั้งต้น" className="rounded-lg p-3 text-red-600 hover:bg-red-50" onClick={() => updateEntry(entry.id, { files: entry.files.filter((_, i) => i !== fileIndex) })}><Trash2 size={16} /></button>}</div>
+                        <div className="grid gap-3 md:grid-cols-2">
+                          <Field title="เนื้อหาไฟล์ · ไทย"><textarea rows={5} maxLength={64000} aria-label={`เนื้อหาไทย ${file.name}`} placeholder={`เนื้อหาไทยใน ${file.name}`} className={`${inputClass} font-mono`} value={file.content} onChange={event => updateEntry(entry.id, { files: entry.files.map((item, i) => i === fileIndex ? { ...item, content: event.target.value } : item) })} /></Field>
+                          <Field title="File content · English"><textarea rows={5} maxLength={64000} aria-label={`English content ${file.name}`} placeholder={`English content in ${file.name}`} className={`${inputClass} font-mono`} value={file.contentEn || ''} onChange={event => updateEntry(entry.id, { files: entry.files.map((item, i) => i === fileIndex ? { ...item, contentEn: event.target.value } : item) })} /></Field>
+                        </div>
+                      </div>)}
+                      <button type="button" className={buttonClass} disabled={(entry.files || []).length >= 8} onClick={() => updateEntry(entry.id, { files: [...(entry.files || []), { name: `file${(entry.files || []).length}.txt`, content: '', contentEn: '' }] })}><Plus size={16} />เพิ่มไฟล์ตั้งต้น</button>
+                    </section>
+                    <section className="rounded-xl border border-pysim-outline-variant/40 bg-white p-4">
+                      <label className="flex items-start gap-3"><input className="mt-1" type="checkbox" checked={entry.allowFileCreation} onChange={event => updateEntry(entry.id, { allowFileCreation: event.target.checked })} /><span><span className="block font-bold text-pysim-on-surface">อนุญาตให้ผู้เรียนสร้างไฟล์เพิ่ม</span><span className="mt-1 block text-sm text-pysim-on-surface-variant">เปิดใช้ได้สูงสุด 2 ไฟล์ต่อสไลด์</span></span></label>
+                    </section>
+                  </> : <>
+                    <Field title="เนื้อหา / คำอธิบาย"><textarea rows={4} maxLength={20000} className={inputClass} value={entry.content} onChange={event => updateEntry(entry.id, { content: event.target.value })} /></Field>
+                    <Field title="อัปโหลดไฟล์สื่อ (ไม่บังคับ)"><input type="file" className="block w-full min-w-0 text-sm" accept={entry.mediaType === 'video' ? 'video/*' : 'image/*'} onChange={event => { upload(entry.id, event.target.files?.[0]); event.target.value = ''; }} /></Field>
+                    <Field title="หรือใส่ URL สื่อ"><input maxLength={255} className={inputClass} value={entry.mediaUrl} onChange={event => updateEntry(entry.id, { mediaUrl: event.target.value })} placeholder="https://... หรือ /uploads/..." /></Field>
+                    {entry.mediaUrl && (entry.mediaType === 'video' ? <video src={assetUrl(entry.mediaUrl)} controls className="max-h-64 max-w-full rounded-xl" /> : <img src={assetUrl(entry.mediaUrl)} alt="ตัวอย่างสไลด์" className="max-h-64 max-w-full rounded-xl object-contain" />)}
+                  </>}
+                </div>
               </section>)}
               <button type="button" className={buttonClass} disabled={draft.length >= 100} onClick={() => setDraft(rows => [...rows, newSlide()])}><Plus size={16} />{isSlides ? 'เพิ่มสไลด์' : 'เพิ่มคำถาม'}</button>
             </>}
@@ -178,7 +199,7 @@ function LessonEditor({ page }) {
           <summary className="cursor-pointer font-semibold text-pysim-primary">{module.title}</summary>
           <div className="mt-3 space-y-3">{catalog.lessons.filter(lesson => lesson.module_id === module.module_id).map(lesson => <article key={lesson.lesson_id} className="rounded-xl bg-pysim-surface p-4">
             <h3 className="font-semibold">{lesson.order_index}. {lesson.title}</h3>
-            <p className="mt-1 text-sm text-pysim-on-surface-variant">สไลด์ {lesson.slide_count} รายการ · Pre-test {lesson.pre_count} ข้อ · Post-test {lesson.post_count} ข้อ</p>
+            <p className="mt-1 text-sm text-pysim-on-surface-variant">สไลด์ {lesson.slide_count} รายการ · คลังข้อสอบ {lesson.post_count} ข้อ</p>
             <div className="mt-3 flex flex-wrap gap-2">{pages.filter(item => item.path !== 'info').map(item => <NavLink key={item.path} to={`/admin/add-lesson/${item.path}?lesson=${lesson.lesson_id}`} className={buttonClass}>{item.label}</NavLink>)}</div>
           </article>)}</div>
         </details>)}</div>

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { titleForPath } from './routeTitles.js';
 
-// A translate function backed by the real locale file, like useTranslation's t.
+// Read the actual locale dictionaries to exercise translated route keys.
 const translator = (lang) => {
   const file = fileURLToPath(new URL(`../../public/locales/${lang}/translation.json`, import.meta.url));
   const dictionary = JSON.parse(fs.readFileSync(file, 'utf8'));

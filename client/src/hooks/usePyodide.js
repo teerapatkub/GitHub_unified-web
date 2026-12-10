@@ -28,7 +28,9 @@ import i18n from '../i18n.js';
  * โดย watchdog จะถูก "พัก" ระหว่างรอผู้ใช้พิมพ์ เพื่อไม่ให้การพิมพ์ช้าถูกตัดว่าเป็นลูปค้าง
  */
 
-const WORKER_URL = '/pyodideWorker.js';
+// Version the URL so browsers with the previous 24-hour cached worker fetch
+// the response again and receive its network-restricting CSP header.
+const WORKER_URL = '/pyodideWorker.js?v=2';
 const INTERRUPT_MS = 10000; // ขอให้ Python หยุด (raise KeyboardInterrupt)
 const TERMINATE_MS = 14000; // ถ้ายังไม่หยุด ฆ่า worker ทิ้งทั้งตัว
 
@@ -55,6 +57,7 @@ const runtime = {
     sink: null,             // message handler of the hook instance whose run is active
     interruptBuffer: undefined,
     queue: Promise.resolve(),
+    generation: 0,
     listeners: new Set(),
 };
 
@@ -107,6 +110,26 @@ function discardWorker() {
 function restartWorker() {
     discardWorker();
     bootWorker();
+}
+
+// Python globals and its virtual filesystem live as long as this shared worker.
+// Drop them when Supabase switches or ends the signed-in account so a later
+// account in the same tab cannot inherit the previous account's run state.
+function resetWorkerForSessionChange() {
+    runtime.generation += 1;
+    runtime.sink?.({ data: { type: 'result', success: false, error: 'Session changed', interrupted: true } });
+    runtime.worker?.terminate();
+    runtime.worker = null;
+    runtime.settleReady?.(false);
+    runtime.settleReady = null;
+    runtime.ready = null;
+    runtime.interruptBuffer = undefined;
+    runtime.queue = Promise.resolve();
+    setRuntimeState('idle');
+}
+
+if (typeof window !== 'undefined') {
+    window.addEventListener('pyarena:session-changed', resetWorkerForSessionChange);
 }
 
 // Boot the worker if needed and wait until Python is loaded. Resolves false if
@@ -299,7 +322,10 @@ export default function usePyodide() {
      * @returns {Promise<{success, fsChanges, error}>}
      */
     const runCode = useCallback((code, files = [], options = {}) => {
-        const job = runtime.queue.then(() => runOnce(code, files, options));
+        const generation = runtime.generation;
+        const job = runtime.queue.then(() => generation === runtime.generation
+            ? runOnce(code, files, options)
+            : { success: false, error: 'Session changed', interrupted: true });
         runtime.queue = job.then(() => {}, () => {});
         return job;
     }, [runOnce]);

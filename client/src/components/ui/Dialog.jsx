@@ -74,11 +74,7 @@ export default function Dialog({
       </Motion.div>
     </Motion.div>
   );
-  // A fixed backdrop is drawn from <body>: inside a page whose wrapper is
-  // transformed (the mode transition), "fixed" is measured from that wrapper,
-  // and the Arcade create-room backdrop stopped short of the top of the window
-  // (UI review 2026-11-18, P3). An absolute overlay (the Arcade item guide)
-  // means "cover this area" and stays where it is.
+  // Fixed overlays must escape transformed page wrappers to cover the viewport.
   return overlayClassName.split(/\s+/).includes('fixed') && typeof document !== 'undefined'
     ? createPortal(dialog, document.body)
     : dialog;

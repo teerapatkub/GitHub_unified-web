@@ -26,7 +26,7 @@ export default function LessonQuizGenerator({ lesson, request, disabled, onBusy,
       if (action === 'generate') setDraft(result);
       else {
         setDraft(null); onSaved();
-        setMessage({ text: 'บันทึกแล้ว: ก่อนเรียน 5 ข้อ และหลังเรียน 5 ข้อ ผู้เรียนเปิดบทเรียนเพื่อทำข้อสอบได้ทันที' });
+        setMessage({ text: 'บันทึกคลังข้อสอบ 10 ข้อแล้ว ระบบจะสุ่มก่อนเรียน 5 ข้อ และหลังเรียน 5 ข้อ' });
       }
     } catch (error) { setMessage({ error: true, text: error.message }); }
     finally { inFlight.current = false; setBusy(''); onBusy(false); }
@@ -42,15 +42,15 @@ export default function LessonQuizGenerator({ lesson, request, disabled, onBusy,
     {busy === 'generate' && <p role="status" className="text-sm text-pysim-on-surface-variant">อาจใช้เวลาประมาณ 1 นาที กรุณารอโดยไม่เปลี่ยนบทเรียน</p>}
     {draft?.pair && !hasQuestions && <>
       <p className="text-sm text-pysim-on-surface-variant">ตัวอย่างจาก {draft.model} · ยังไม่บันทึก กรุณาตรวจความตรงกับบทเรียนและเฉลยก่อน ร่างมีอายุ 1 ชั่วโมง</p>
-      <div className="grid gap-5 lg:grid-cols-2">{[['pre', 'ก่อนเรียน (Pre-test)'], ['post', 'หลังเรียน (Post-test)']].map(([kind, label]) => <section key={kind} className="min-w-0 space-y-3">
-        <h3 className="font-bold text-pysim-primary">{label} · 5 ข้อ</h3>
-        {draft.pair[kind].map((q, index) => <article key={index} className="space-y-3 rounded-xl border border-pysim-outline-variant/50 bg-pysim-surface p-4">
+      <div className="grid gap-5 lg:grid-cols-2"><section className="min-w-0 space-y-3">
+        <h3 className="font-bold text-pysim-primary">คลังข้อสอบ · 10 ข้อ (สุ่มก่อนเรียน 5 ข้อ และหลังเรียน 5 ข้อ)</h3>
+        {[...draft.pair.pre, ...draft.pair.post].map((q, index) => <article key={index} className="space-y-3 rounded-xl border border-pysim-outline-variant/50 bg-pysim-surface p-4">
           <p className="whitespace-pre-wrap break-words font-semibold">{index + 1}. {q.question}</p>
           <p className="text-sm text-pysim-primary">{q.type === 'fill' ? 'ข้อเขียนตอบสั้น · ตรวจตามคำตอบที่กำหนด' : 'ปรนัย · 4 ตัวเลือก'}</p>
           {q.type === 'fill' ? <p className="whitespace-pre-wrap break-words rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">เฉลย: {q.answer}</p> : <ol className="space-y-2">{q.options.map((option, i) => <li key={i} className={`whitespace-pre-wrap break-words rounded-lg p-2 text-sm ${q.correct === i ? 'bg-emerald-50 text-emerald-800' : 'bg-white'}`}>{i + 1}. {option}{q.correct === i ? ' ✓ คำตอบที่ถูกต้อง' : ''}</li>)}</ol>}
         </article>)}
-      </section>)}</div>
-      <button type="button" disabled={disabled || !!busy || !lesson} onClick={() => run('publish')} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-pysim-primary px-5 py-3 font-bold text-white disabled:opacity-50 sm:w-auto"><Save size={18} />{busy === 'publish' ? 'กำลังบันทึก…' : 'บันทึกข้อสอบทั้ง 10 ข้อ'}</button>
+      </section></div>
+      <button type="button" disabled={disabled || !!busy || !lesson} onClick={() => run('publish')} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-pysim-primary px-5 py-3 font-bold text-white disabled:opacity-50 sm:w-auto"><Save size={18} />{busy === 'publish' ? 'กำลังบันทึก…' : 'บันทึกคลังข้อสอบ 10 ข้อ'}</button>
     </>}
   </section>;
 }

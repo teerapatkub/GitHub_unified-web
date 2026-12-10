@@ -31,6 +31,7 @@ const MESSAGES = mergeAreas([
   require('./areas/lumi'),
   require('./areas/mailbox'),
   require('./areas/minigame'),
+  require('./areas/picture'),
   require('./areas/placement'),
   require('./areas/profile'),
   require('./areas/promotion'),

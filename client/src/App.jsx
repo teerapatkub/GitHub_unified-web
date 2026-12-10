@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { BrowserRouter, Routes, Route, useNavigate, useLocation, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, useNavigate, useLocation, useParams, Navigate } from 'react-router-dom';
 import {
-  BookOpen, Target, FlaskConical
+  BookOpen, Target, FlaskConical, Palette
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { TheInfiniteGrid } from './components/ui/the-infinite-grid';
@@ -30,6 +30,7 @@ const LearningPage = lazy(() => import('./pages/LearningPage'));
 const LessonPage = lazy(() => import('./pages/LessonPage'));
 const ExercisePage = lazy(() => import('./pages/ExercisePage'));
 const MiNi_Game = lazy(() => import('./pages/MiNi_Game'));
+const PicturePuzzlePage = lazy(() => import('./pages/PicturePuzzlePage'));
 const FriendLogin = lazy(() => import('./pages/FriendLogin'));
 const ShopPage = lazy(() => import('./pages/ShopPage'));
 const Achievements = lazy(() => import('./pages/Achievements'));
@@ -138,6 +139,14 @@ function SupabaseConnectionTest() {
 
 
 // A <main> or a <div> with the same box, picked per route.
+// Old links and bookmarks to a lesson's story stage, from before /mini-game
+// became the picture mini game (2026-12-10).
+function StoryStageRedirect() {
+  const { lessonId } = useParams();
+  const { search, hash } = useLocation();
+  return <Navigate to={`/story/${encodeURIComponent(lessonId)}${search}${hash}`} replace />;
+}
+
 function PageArea({ as = 'main', ...props }) {
   return as === 'main' ? <main {...props} /> : <div {...props} />;
 }
@@ -205,8 +214,11 @@ function AppContent() {
     if (pathname.startsWith('/exercise') || pathname.startsWith('/debug')) {
       return { mode: 'exercise', activityLabel: 'กำลังทำแบบฝึกหัด' }; // i18n-ignore: admin pages stay Thai; this label is sent to the server and shown only on admin pages
     }
+    if (pathname.startsWith('/story')) {
+      return { mode: 'mini-game', activityLabel: 'กำลังเล่นด่านเรื่องราว' }; // i18n-ignore: admin pages stay Thai; this label is sent to the server and shown only on admin pages
+    }
     if (pathname.startsWith('/mini-game')) {
-      return { mode: 'mini-game', activityLabel: 'กำลังเล่นมินิเกม' }; // i18n-ignore: admin pages stay Thai; this label is sent to the server and shown only on admin pages
+      return { mode: 'picture', activityLabel: 'กำลังเล่นมินิเกมวาดภาพ' }; // i18n-ignore: admin pages stay Thai; this label is sent to the server and shown only on admin pages
     }
     if (pathname.startsWith('/challenge')) {
       return { mode: 'challenge', activityLabel: 'กำลังทำความท้าทาย' }; // i18n-ignore: admin pages stay Thai; this label is sent to the server and shown only on admin pages
@@ -375,8 +387,10 @@ function AppContent() {
       return;
     }
 
+    // A lesson's story stage. Its address was /mini-game/:lessonId until the
+    // picture mini game took /mini-game (2026-12-10).
     if (page === 'mini-game' && lessonId !== null && lessonId !== undefined) {
-      navigate(`/mini-game/${lessonId}`);
+      navigate(`/story/${lessonId}`);
       return;
     }
 
@@ -400,20 +414,21 @@ function AppContent() {
   const isSimulationMode = isGameRoute && canEnterGameModes(user);
   const isAdminRoute = location.pathname === '/admin' || location.pathname.startsWith('/admin/');
   const hideNavbar = location.pathname === '/login' || isAdminRoute || notFoundShown;
-  const isLearningRoute = ['/learn', '/lesson', '/exercise', '/mini-game', '/challenge', '/debug', '/promotion-exam']
+  const isLearningRoute = ['/learn', '/lesson', '/exercise', '/story', '/mini-game', '/challenge', '/debug', '/promotion-exam']
     .some(route => location.pathname === route || location.pathname.startsWith(`${route}/`));
-  const isCodingWorkspace = ['/exercise', '/mini-game', '/challenge', '/debug', '/promotion-exam']
+  const isCodingWorkspace = ['/exercise', '/story', '/mini-game', '/challenge', '/debug', '/promotion-exam']
     .some(route => location.pathname.startsWith(route));
   // No falling leaves or snow over the code, its output or a lesson quiz
   // (UI review 2026-11-18); the theme's background art stays.
   usePauseThemeScene(isCodingWorkspace || location.pathname.startsWith('/lesson') || notFoundShown);
-  // Lessons / Debug Lab / Challenge, shown as the header's second row on every
+  // Lessons / Debug Lab / Challenge / Mini game, shown as the header's second row on every
   // learning page - the coding pages included (สิ่งที่ต้องแก้ไข.md ข้อ 4).
   const learningSubnav = isLearningRoute ? [
     { path: '/learn', label: t('navbar.learn'), icon: BookOpen,
-      active: !location.pathname.startsWith('/debug') && !location.pathname.startsWith('/challenge') },
+      active: !['/debug', '/challenge', '/mini-game'].some(route => location.pathname.startsWith(route)) },
     { path: '/debug', label: t('navbar.debug'), icon: FlaskConical, active: location.pathname.startsWith('/debug') },
     { path: '/challenge', label: t('navbar.challenge'), icon: Target, active: location.pathname.startsWith('/challenge') },
+    { path: '/mini-game', label: t('navbar.miniGame'), icon: Palette, active: location.pathname.startsWith('/mini-game') },
   ] : undefined;
   const isAdminUser = user?.role === 'admin';
   const guard = (kind, element) => {
@@ -509,8 +524,14 @@ function AppContent() {
                     />
                   )
                 } />
-                <Route path="/mini-game" element={requireStudent(<Navigate to="/learn" replace />)} />
-                <Route path="/mini-game/:lessonId" element={
+                <Route path="/mini-game" element={
+                  requireStudent(<PicturePuzzlePage user={user} onUserRefresh={refreshUserProfile} />)
+                } />
+                <Route path="/mini-game/play/:puzzleId" element={
+                  requireStudent(<PicturePuzzlePage user={user} onUserRefresh={refreshUserProfile} />)
+                } />
+                <Route path="/mini-game/:lessonId" element={<StoryStageRedirect />} />
+                <Route path="/story/:lessonId" element={
                   requireStudent(
                     <MiNi_Game
                       lessonId={currentLessonId}

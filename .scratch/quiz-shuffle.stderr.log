@@ -1,0 +1,3 @@
+⚠️ LLM_BASE_URL/LLM_CHAT_MODEL ว่าง - Lumi และการสร้างโจทย์จะใช้คำตอบสำรองในเครื่องแทน
+ℹ️  LLM_BASE_URL/LLM_JUDGE_MODEL ว่าง - โหมด Competitive ให้คำแนะนำจาก rubric ในเครื่องแทน
+ℹ️  LLM_BASE_URL/LLM_ADVICE_MODEL ว่าง - คำแนะนำหลังแมตช์ Arcade ใช้ผลตรวจในเครื่องแทน

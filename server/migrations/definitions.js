@@ -30,6 +30,11 @@ const {
   PLACEMENT_BASIC_VERSION,
   FIRST_LESSON_ACHIEVEMENT_VERSION,
   HEART_CURSOR_NAME_VERSION,
+  LESSON_CODE_FILES_VERSION,
+  LESSON_SLIDE_FILES_EN_VERSION,
+  RANDOMIZED_LESSON_QUIZ_VERSION,
+  TWO_STAGE_RANDOM_QUIZ_VERSION,
+  PICTURE_PUZZLES_VERSION,
   MINI_GAME_CHOICES_VERSION,
   SCHEMA_CLEANUP_VERSION,
   TUTORIALS_SEEN_VERSION,
@@ -271,8 +276,48 @@ const createHeartCursorNameMigration = (up, signature) => defineMigration({
   up,
 });
 
+const createLessonCodeFilesMigration = (up, signature) => defineMigration({
+  version: LESSON_CODE_FILES_VERSION,
+  name: 'lesson_code_files',
+  signature: signatureFor(up, signature),
+  up,
+});
+
+const createLessonSlideFilesEnMigration = (up, signature) => defineMigration({
+  version: LESSON_SLIDE_FILES_EN_VERSION,
+  name: 'lesson_slide_files_en',
+  signature: signatureFor(up, signature),
+  up,
+});
+
+const createRandomizedLessonQuizMigration = (up, signature) => defineMigration({
+  version: RANDOMIZED_LESSON_QUIZ_VERSION,
+  name: 'randomized_lesson_quiz_bank',
+  signature: signatureFor(up, signature),
+  up,
+});
+
+const createTwoStageRandomQuizMigration = (up, signature) => defineMigration({
+  version: TWO_STAGE_RANDOM_QUIZ_VERSION,
+  name: 'two_stage_random_lesson_quizzes',
+  signature: signatureFor(up, signature),
+  up,
+});
+
+const createPicturePuzzlesMigration = (up, signature) => defineMigration({
+  version: PICTURE_PUZZLES_VERSION,
+  name: 'picture_mini_game_puzzles',
+  signature: signatureFor(up, signature),
+  up,
+});
+
 module.exports = {
+  createPicturePuzzlesMigration,
   createHeartCursorNameMigration,
+  createLessonCodeFilesMigration,
+  createLessonSlideFilesEnMigration,
+  createRandomizedLessonQuizMigration,
+  createTwoStageRandomQuizMigration,
   createFirstLessonAchievementMigration,
   createPlacementBasicMigration,
   createMiniGameStartersMigration,

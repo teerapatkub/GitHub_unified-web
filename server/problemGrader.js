@@ -64,32 +64,110 @@ const asCases = (value) => {
  * Wrap the learner's code so it calls the target function once per case and
  * prints one marker line of JSON.
  *
- * The cases are base64-embedded rather than interpolated: the learner's own
+ * The arguments are base64-embedded rather than interpolated: the learner's own
  * code is concatenated above this, and any quote or brace they wrote would
  * otherwise be able to break the harness itself and turn a wrong answer into a
  * crash - or a right answer into a failure.
+ *
+ * Only the ARGUMENTS go into the program, never the expected answers, and the
+ * comparison happens here in Node, not in Python (2026-12-10). Before that the
+ * learner's code ran in the same file as `actual == expected`, so it could
+ *   - return an object whose __eq__ always says True, and pass every case, or
+ *   - read its own file (open(__file__)) and copy the expected answers out.
+ * Python now reports each return value as plain JSON, tagged where JSON has no
+ * word for it (tuple, set, dict, big int, nan). Anything that is not a plain
+ * built-in value - a learner's own class, a str subclass - becomes {"$other"}
+ * and equals nothing, so no __eq__ the learner writes is ever called.
  */
 const buildFunctionHarness = (code, functionName, cases, marker = MARKER) => {
-    const b64 = Buffer.from(JSON.stringify(cases), 'utf8').toString('base64');
+    const args = cases.map((c) => (Array.isArray(c.args) ? c.args : []));
+    const b64 = Buffer.from(JSON.stringify(args), 'utf8').toString('base64');
     return [
         String(code || ''),
         '',
         'import json as __json, base64 as __b64, time as __time',
-        `__cases = __json.loads(__b64.b64decode("${b64}").decode("utf-8"))`,
+        `__args = __json.loads(__b64.b64decode("${b64}").decode("utf-8"))`,
+        'def __canon(__v, __depth=0):',
+        '    if __depth > 40:',
+        '        raise ValueError("value nested too deeply")',
+        '    __t = type(__v)',
+        '    if __v is None or __t is bool or __t is str:',
+        '        return __v',
+        '    if __t is int:',
+        '        return __v if -9007199254740991 <= __v <= 9007199254740991 else {"$int": str(__v)}',
+        '    if __t is float:',
+        '        if __v != __v:',
+        '            return {"$float": "nan"}',
+        '        if __v in (float("inf"), float("-inf")):',
+        '            return {"$float": "inf" if __v > 0 else "-inf"}',
+        '        return __v',
+        '    if __t is list:',
+        '        return [__canon(__x, __depth + 1) for __x in __v]',
+        '    if __t is tuple:',
+        '        return {"$tuple": [__canon(__x, __depth + 1) for __x in __v]}',
+        '    if __t is dict:',
+        '        return {"$dict": [[__canon(__k, __depth + 1), __canon(__x, __depth + 1)] for __k, __x in __v.items()]}',
+        '    if __t is set or __t is frozenset:',
+        '        return {"$set": [__canon(__x, __depth + 1) for __x in __v]}',
+        // numpy scalars (numpy.int64 from a pandas lesson) were equal to plain
+        // numbers under ==; .item() turns them into one.
+        '    if str(getattr(__t, "__module__", "")) == "numpy" and hasattr(__v, "item"):',
+        '        return __canon(__v.item(), __depth + 1)',
+        '    return {"$other": __t.__name__}',
         '__results = []',
-        'for __case in __cases:',
+        'for __case_args in __args:',
         '    __start = __time.perf_counter()',
         '    try:',
-        `        __actual = ${functionName}(*__case["args"])`,
+        `        __actual = ${functionName}(*__case_args)`,
         '        __ms = (__time.perf_counter() - __start) * 1000',
-        '        __results.append({"ok": bool(__actual == __case["expected"]),',
-        '                          "actual": repr(__actual), "error": "", "ms": __ms})',
+        '        __results.append({"value": __canon(__actual), "actual": repr(__actual)[:500], "error": "", "ms": __ms})',
         '    except Exception as __exc:',
-        '        __results.append({"ok": False, "actual": "", "error": type(__exc).__name__ + ": " + str(__exc),',
+        '        __results.append({"value": {"$other": "error"}, "actual": "", "error": type(__exc).__name__ + ": " + str(__exc),',
         '                          "ms": (__time.perf_counter() - __start) * 1000})',
         `print("${marker}" + __json.dumps(__results))`,
         '',
     ].join('\n');
+};
+
+const isTagged = (value, tag) => value !== null && typeof value === 'object' && !Array.isArray(value)
+    && Object.keys(value).length === 1 && Object.prototype.hasOwnProperty.call(value, tag);
+
+// A Python number as JS: bool counts (True == 1 in Python), as do nan/inf.
+const asNumber = (value) => {
+    if (typeof value === 'number') return value;
+    if (typeof value === 'boolean') return value ? 1 : 0;
+    if (isTagged(value, '$float')) return { nan: NaN, inf: Infinity, '-inf': -Infinity }[value.$float];
+    return undefined;
+};
+
+/**
+ * Python's `actual == expected`, where `actual` is what the harness reported
+ * and `expected` is the stored answer (plain JSON: Python saw it as None,
+ * bool, int/float, str, list or a dict with string keys). Exported for tests.
+ */
+const pythonEquals = (actual, expected) => {
+    if (expected === null || expected === undefined) return actual === null;
+    if (typeof expected === 'string') return actual === expected;
+    if (typeof expected === 'number' || typeof expected === 'boolean') {
+        if (isTagged(actual, '$int')) {
+            const want = Number(expected);
+            try { return Number.isInteger(want) && BigInt(actual.$int) === BigInt(want); } catch { return false; }
+        }
+        const got = asNumber(actual);
+        return got !== undefined && got === Number(expected);
+    }
+    if (Array.isArray(expected)) {
+        return Array.isArray(actual) && actual.length === expected.length
+            && expected.every((item, i) => pythonEquals(actual[i], item));
+    }
+    if (typeof expected === 'object') {
+        if (!isTagged(actual, '$dict') || !Array.isArray(actual.$dict)) return false;
+        const keys = Object.keys(expected);
+        return actual.$dict.length === keys.length
+            && actual.$dict.every((pair) => Array.isArray(pair) && typeof pair[0] === 'string'
+                && Object.prototype.hasOwnProperty.call(expected, pair[0]) && pythonEquals(pair[1], expected[pair[0]]));
+    }
+    return false;
 };
 
 async function gradeFunctionProblem({ problem, code, timeoutMs, lang = 'th' }) {
@@ -124,6 +202,9 @@ async function gradeFunctionProblem({ problem, code, timeoutMs, lang = 'th' }) {
             passed: 0, total: cases.length, allPassed: false,
             results: cases.map((c) => ({ args: c.args, expected: c.expected, actual: '', passed: false, error: '' })),
             error: run.error || msg(lang, 'grader.didNotFinish'),
+            // A loop that never ends, or one that printed without end: callers
+            // can say so in words rather than show the runner's own text.
+            timedOut: Boolean(run.timedOut),
         };
     }
 
@@ -137,7 +218,8 @@ async function gradeFunctionProblem({ problem, code, timeoutMs, lang = 'th' }) {
             args: c.args,
             expected: c.expected,
             actual: parsed[i]?.actual ?? '',
-            passed: Boolean(parsed[i]?.ok),
+            // Decided here, from the reported value: see buildFunctionHarness.
+            passed: !error && Boolean(parsed[i]) && pythonEquals(parsed[i].value, c.expected),
             error,
             hint: explained.message,
             errorLine: explained.line,
@@ -504,6 +586,7 @@ module.exports = {
     screenUnverifiedSubmission,
     targetFunctionName,
     buildFunctionHarness,
+    pythonEquals,
     normalizeOutput,
     printsAnswerWithoutComputing,
     HARDCODED_MESSAGE,

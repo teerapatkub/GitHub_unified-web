@@ -183,6 +183,7 @@ ${task.starterCode}`);
     assert.equal(fixed.status, 200, JSON.stringify(fixed.body));
   });
 
+
   // The problems that cannot be auto-graded are the other half of this hole.
   // They are accepted WITHOUT a verdict, so for a long time an empty string
   // collected the full reward on them.

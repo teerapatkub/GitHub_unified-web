@@ -50,11 +50,11 @@ export default OutputPanel;
 // transparent field under an empty terminal: learners read the page as stuck
 // ("กำลังเตรียม Python" forever, 2026-11-30). The box now has a border and a
 // placeholder, with a line above it saying the program is waiting.
-export function InputPrompt({ prompt, value, onChange, onEnter }) {
+export function InputPrompt({ prompt, value, onChange, onEnter, showWaitingMessage = true }) {
   const { t } = useTranslation();
   return (
     <div className="mt-1">
-      <p className="font-sans text-xs font-bold text-amber-300">{t('workbench.waitingInput')}</p>
+      {showWaitingMessage && <p className="font-sans text-xs font-bold text-amber-300">{t('workbench.waitingInput')}</p>}
       <label className="mt-1 flex items-center gap-1 rounded-md border border-emerald-500/60 bg-slate-900/60 px-2 py-1 text-emerald-300">
         <span className="whitespace-pre">{prompt || '>'}</span>
         <input

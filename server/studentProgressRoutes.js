@@ -96,8 +96,8 @@ function createStudentProgressRouter(db) {
       if (!users.length) return res.status(404).json({ error: 'ไม่พบผู้เรียนนี้ หรือบัญชีถูกลบแล้ว' });
       const [[curriculum], [attempts], [exerciseRows], [miniGames]] = await Promise.all([
         db.execute(`SELECT l.lesson_id, l.title, l.module_id, COALESCE(m.title, 'ไม่ระบุหมวด') AS module_title,
-          EXISTS(SELECT 1 FROM lesson_quizzes q WHERE q.lesson_id = l.lesson_id AND q.quiz_type = 'pre') AS has_pre,
-          EXISTS(SELECT 1 FROM lesson_quizzes q WHERE q.lesson_id = l.lesson_id AND q.quiz_type = 'post') AS has_post,
+          EXISTS(SELECT 1 FROM lesson_quizzes q WHERE q.lesson_id = l.lesson_id) AS has_pre,
+          EXISTS(SELECT 1 FROM lesson_quizzes q WHERE q.lesson_id = l.lesson_id) AS has_post,
           (SELECT COUNT(*) FROM exercises e WHERE e.lesson_id = l.lesson_id) AS exercise_total
           FROM lessons l LEFT JOIN modules m ON m.module_id = l.module_id
           ORDER BY COALESCE(m.order_index, 0), l.order_index, l.lesson_id`),

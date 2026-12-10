@@ -1,0 +1,5 @@
+◇ injected env (24) from .env // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+✅ เสิร์ฟหน้าเว็บที่ build แล้วจาก C:\pyarena\client\dist
+Server running on port 3001
+✅ Database migrations completed; the application is ready

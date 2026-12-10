@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BookOpenText, Code2 } from 'lucide-react';
+import { BookOpenText, Code2, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ACCENTS } from './accents.js';
 
@@ -122,18 +122,31 @@ export default function CodeWorkbench({
 }
 
 // A file tab in the strip above the editor.
-export function FileTab({ name, active, onSelect }) {
+export function FileTab({ name, active, onSelect, onDelete, deleteLabel }) {
   return (
-    <button
-      type="button"
-      onClick={onSelect}
-      aria-pressed={active}
-      className={`min-h-target shrink-0 rounded-t-lg border border-b-0 px-3 py-1.5 text-xs font-bold transition-colors ${
-        active ? 'border-slate-200 bg-white text-slate-900' : 'border-transparent text-slate-500 hover:text-slate-800'
-      }`}
-    >
-      {name}
-    </button>
+    <div className={`flex min-h-target shrink-0 items-center rounded-t-lg border border-b-0 text-xs font-bold transition-colors ${
+      active ? 'border-slate-200 bg-white text-slate-900' : 'border-transparent text-slate-500 hover:text-slate-800'
+    }`}>
+      <button
+        type="button"
+        onClick={onSelect}
+        aria-pressed={active}
+        className="py-1.5 pl-3 pr-2"
+      >
+        {name}
+      </button>
+      {onDelete ? (
+        <button
+          type="button"
+          onClick={onDelete}
+          aria-label={deleteLabel || `Delete ${name}`}
+          title={deleteLabel || `Delete ${name}`}
+          className="mr-1 flex h-6 w-6 items-center justify-center rounded text-slate-400 hover:bg-red-50 hover:text-red-600"
+        >
+          <X size={13} aria-hidden="true" />
+        </button>
+      ) : null}
+    </div>
   );
 }
 

@@ -49,7 +49,15 @@ const modeMeta = {
     text: "text-pysim-on-secondary-container",
   },
   "mini-game": {
-    label: "มินิเกม",
+    label: "ด่านเรื่องราว",
+    short: "ด่านเรื่องราว",
+    icon: Gamepad2,
+    color: "from-pysim-secondary-container to-pysim-secondary-fixed",
+    bg: "bg-amber-50",
+    text: "text-amber-700",
+  },
+  picture: {
+    label: "มินิเกมวาดภาพ",
     short: "มินิเกม",
     icon: Gamepad2,
     color: "from-pysim-secondary-container to-pysim-secondary-fixed",

@@ -230,7 +230,6 @@ export default function AiTaskPage({ mode = 'exercise', user, onUserRefresh }) {
     setCelebrationQueue((prev) => prev.slice(1));
   }, []);
 
-
   const errorText = String(error).startsWith('i18n:') ? t(error.slice('i18n:'.length)) : error;
 
   if (loading) {

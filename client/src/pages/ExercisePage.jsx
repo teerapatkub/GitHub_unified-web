@@ -16,6 +16,13 @@ import {
   Trophy,
   Loader2,
   ArrowLeft,
+  CircleHelp,
+  Square,
+  Plus,
+  Trash2,
+  FileCode,
+  AlertCircle,
+  X,
 } from "lucide-react";
 import useLumiChat from "../hooks/useLumiChat";
 import { buildLumiMessages } from "../utils/lumiChat";
@@ -92,6 +99,14 @@ const readExerciseDraft = (userId, exerciseId) => {
     return null;
   }
 };
+const getEditorLanguage = (fileName = "") => {
+  const extension = fileName.toLowerCase().split(".").pop();
+  if (extension === "py") return "python";
+  if (extension === "json") return "json";
+  return "plaintext";
+};
+const MAX_EXERCISE_FILES = 4;
+const isSupportedExerciseFile = (fileName = "") => /\.(py|txt|csv|json)$/i.test(fileName);
 const writeExerciseDraft = (userId, exerciseId, files) => {
   try {
     window.sessionStorage.setItem(draftKey(userId, exerciseId), JSON.stringify(files));
@@ -113,24 +128,23 @@ export default function ExercisePage({ lessonId, user, onUserRefresh, onNavigate
   // Set when the server says this lesson is still locked (LessonLocked.jsx).
   const [lessonLock, setLessonLock] = useState(null);
   const [progressError, setProgressError] = useState("");
-  const [code, setCode] = useState("");
   const [terminalLines, setTerminalLines] = useState([]);
   // Python runs in the shared Web Worker (usePyodide), not on this thread, so an
   // infinite loop in a learner's code is interrupted instead of freezing the tab.
-  const { status: pyStatus, runCode } = usePyodide();
+  const { status: pyStatus, runCode, stopRun } = usePyodide();
   const pyReady = pyStatus === "ready";
   // The failing case from the last submission, so the learner can ask Lumi
   // about it. Only set when the SERVER says the answer is wrong.
   const [lastFailure, setLastFailure] = useState(null);
   const [isRunning, setIsRunning] = useState(false);
+  const [isExecuting, setIsExecuting] = useState(false);
   const [passedExercises, setPassedExercises] = useState({});
-  const [submittedCodeByExerciseId, setSubmittedCodeByExerciseId] = useState({});
   const [celebrationQueue, setCelebrationQueue] = useState([]);
   const [currentInput, setCurrentInput] = useState("");
   const [currentPrompt, setCurrentPrompt] = useState("");
   const [isAiOpen, setIsAiOpen] = useState(false);
   const [chatHistory, setChatHistory] = useState([
-    { role: "ai", text: t("exercise.lumiIntro") },
+    { role: "ai", text: t("exercise.lumiIntro") }
   ]);
   const [chatInput, setChatInput] = useState("");
   const lumi = useLumiChat();
@@ -163,49 +177,77 @@ export default function ExercisePage({ lessonId, user, onUserRefresh, onNavigate
 
 // ใน component ExercisePage
 const [activeFile, setActiveFile] = useState("main.py");
-const [fileContents, setFileContents] = useState({}); 
+const [fileContents, setFileContents] = useState({});
+const [isCreateFileOpen, setIsCreateFileOpen] = useState(false);
+const [newFileName, setNewFileName] = useState("");
+const [createFileError, setCreateFileError] = useState("");
 const skipDraftSaveRef = useRef(false);
+const [filesExerciseId, setFilesExerciseId] = useState(null);
+const currentExerciseIdRef = useRef(null);
+currentExerciseIdRef.current = currentEx?.exercise_id ?? null;
 
 // เมื่อ currentEx เปลี่ยน ให้โหลดค่าเริ่มต้น
 useEffect(() => {
-  if (currentEx && currentEx.files) {
-    const contents = {};
-    currentEx.files.forEach(file => {
-      // ตรวจสอบโครงสร้างไฟล์ให้ชัวร์
+  if (!currentEx) return;
+  const savedCode = submittedCodeByExerciseId[Number(currentEx.exercise_id)];
+  const contents = {};
+  (currentEx.files || []).forEach(file => {
       const name = typeof file === 'string' ? file : file.name;
-      const content = typeof file === 'string' ? "" : (file.content || "");
-      contents[name] = content;
+      const defaultContent = typeof file === 'string' ? "" : (file.content || "");
+      contents[name] = name === "main.py" && savedCode ? savedCode : defaultContent;
     });
-    
-    // What was typed before leaving the page with Back comes back with
-    // Forward (bug report L17). Only files the exercise still has.
+    if (!Object.hasOwn(contents, "main.py")) contents["main.py"] = currentEx.starter_code || "";
+
+    // Restore this exercise's draft for browser Back/Forward, without saving the
+    // previous exercise's files under the newly selected exercise.
     const draft = readExerciseDraft(user?.user_id, currentEx.exercise_id);
     if (draft) {
       Object.keys(contents).forEach((name) => {
         if (typeof draft[name] === "string") contents[name] = draft[name];
       });
     }
-    // The save below runs in this same commit with the previous exercise's
-    // files still in state; it skips that one run.
     skipDraftSaveRef.current = true;
     setFileContents(contents);
-    // ตั้งค่าหน้าเริ่มต้นให้เป็นไฟล์แรก (เช่น main.py)
-    const firstFileName = currentEx.files[0] 
-      ? (typeof currentEx.files[0] === 'string' ? currentEx.files[0] : currentEx.files[0].name)
-      : "main.py";
+    setFilesExerciseId(currentEx.exercise_id);
+    const firstFileName = Object.keys(contents)[0] || "main.py";
     setActiveFile(firstFileName);
-  }
-}, [currentEx, user?.user_id]);
+  }, [currentEx, submittedCodeByExerciseId, user?.user_id]);
 
-// Every edit is kept for this tab (sessionStorage), per player and exercise.
-useEffect(() => {
-  if (skipDraftSaveRef.current) {
-    skipDraftSaveRef.current = false;
-    return;
-  }
-  if (!currentEx || !Object.keys(fileContents).length) return;
-  writeExerciseDraft(user?.user_id, currentEx.exercise_id, fileContents);
-}, [fileContents, currentEx, user?.user_id]);
+  useEffect(() => {
+    if (skipDraftSaveRef.current) {
+      skipDraftSaveRef.current = false;
+      return;
+    }
+    if (!currentEx || filesExerciseId !== currentEx.exercise_id || !Object.keys(fileContents).length) return;
+    writeExerciseDraft(user?.user_id, currentEx.exercise_id, fileContents);
+  }, [fileContents, currentEx, filesExerciseId, user?.user_id]);
+
+  const ALLOWED_EXTENSIONS = ['.py', '.txt', '.csv', '.json'];
+  const MAX_FILES = 4;
+  const MAX_NAME_LENGTH = 20;
+
+  const handleCreateFileSubmit = (e) => {
+    if (e) e.preventDefault();
+    if (Object.keys(fileContents).length >= MAX_FILES) { setCreateFileError(`สร้างได้สูงสุด ${MAX_FILES} ไฟล์เท่านั้น`); return; }
+    const rawName = newFileName.trim();
+    if (!rawName) { setCreateFileError("กรุณาระบุชื่อไฟล์"); return; }
+    if (rawName.length > MAX_NAME_LENGTH) { setCreateFileError(`ชื่อไฟล์ต้องยาวไม่เกิน ${MAX_NAME_LENGTH} ตัวอักษร`); return; }
+    if (!/^[a-zA-Z0-9_\\-.]+$/.test(rawName)) { setCreateFileError("ชื่อไฟล์ควรมีเฉพาะตัวอักษรภาษาอังกฤษ, ตัวเลข, _ , - และจุด (.)"); return; }
+    const dotIndex = rawName.lastIndexOf('.');
+    if (dotIndex <= 0 || dotIndex === rawName.length - 1) { setCreateFileError(`กรุณาระบุนามสกุลไฟล์ เช่น ${ALLOWED_EXTENSIONS.join(', ')}`); return; }
+    if (!ALLOWED_EXTENSIONS.includes(rawName.slice(dotIndex).toLowerCase())) { setCreateFileError(`นามสกุลไฟล์ไม่ถูกต้อง อนุญาตเฉพาะ: ${ALLOWED_EXTENSIONS.join(', ')}`); return; }
+    if (fileContents[rawName] !== undefined) { setCreateFileError("มีไฟล์ชื่อนี้อยู่แล้ว"); return; }
+    setFileContents((prev) => ({ ...prev, [rawName]: "" }));
+    setActiveFile(rawName);
+    setIsCreateFileOpen(false);
+    setNewFileName("");
+    setCreateFileError("");
+  };
+  const handleDeleteFile = (fileNameToDelete) => {
+    if (fileNameToDelete === "main.py") return;
+    setFileContents((prev) => { const updated = { ...prev }; delete updated[fileNameToDelete]; return updated; });
+    if (activeFile === fileNameToDelete) setActiveFile("main.py");
+  };
 
   useEffect(() => {
     if (terminalRef.current) {
@@ -229,19 +271,20 @@ useEffect(() => {
   };
 
   useEffect(() => {
+    let active = true;
     if (!lessonId && lessonId !== 0) {
       setFetchError("exercise.noLesson");
       setLoadingList(false);
-      return;
+      return () => { active = false; };
     }
 
     const hydrateProgress = async (list) => {
       if (!user?.user_id || user?.isGuest || list.length === 0) return;
       try {
         const rows = await requestJson(`/api/exercises/progress/${encodeURIComponent(lessonId)}/${encodeURIComponent(user.user_id)}`);
+        if (!active) return;
         if (!Array.isArray(rows)) throw new Error('Invalid exercise progress response');
         const passedByIndex = {};
-        const submittedCodeMap = {};
 
         list.forEach((exercise, index) => {
           const row = rows.find(
@@ -250,14 +293,11 @@ useEffect(() => {
           if (row?.is_passed) {
             passedByIndex[index] = true;
           }
-          if (row?.latest_submitted_code) {
-            submittedCodeMap[Number(exercise.exercise_id)] = row.latest_submitted_code;
-          }
         });
 
         setPassedExercises(passedByIndex);
-        setSubmittedCodeByExerciseId(submittedCodeMap);
       } catch (error) {
+        if (!active) return;
         setProgressError(error.kind === 'unauthorized' ? 'exercise.progressExpired'
           : error.kind === 'server' ? 'exercise.progressServer'
             : error.kind === 'network' ? 'exercise.progressOffline' : 'exercise.progressFailed');
@@ -269,7 +309,6 @@ const loadExercises = async () => {
   setFetchError("");
   setProgressError("");
   setPassedExercises({});
-  setSubmittedCodeByExerciseId({});
 
   // ฟังก์ชันช่วยจัดการข้อมูลให้มีโครงสร้าง files เสมอ
   const normalizeExercise = (ex) => ({
@@ -283,6 +322,7 @@ const loadExercises = async () => {
 
   try {
     const list = await loadExerciseList(lessonId);
+    if (!active) return;
     if (list.length === 0) {
       setFetchError("exercise.noExercises");
       return;
@@ -290,9 +330,9 @@ const loadExercises = async () => {
     const processed = list.map(normalizeExercise);
     setExercises(processed);
     setCurrentExIdx(0);
-    setCode(processed[0].starter_code);
     await hydrateProgress(processed);
   } catch (error) {
+    if (!active) return;
     // A lesson the learning page shows locked, opened by typing its address.
     const lock = lessonLockFrom(error.status, error.body);
     if (lock) {
@@ -304,11 +344,12 @@ const loadExercises = async () => {
         : error.kind === 'network' ? 'exercise.loadOffline'
           : 'exercise.loadFailed');
   } finally {
-    setLoadingList(false);
+    if (active) setLoadingList(false);
   }
 };
 
     loadExercises();
+    return () => { active = false; };
   }, [lessonId, user?.user_id, user?.isGuest]);
 
   // A task change starts clean. The greeting reads the language through a ref
@@ -317,22 +358,20 @@ const loadExercises = async () => {
   greetingRef.current = currentEx ? t("exercise.lumiGreeting", { title: problemTitle(lang, currentEx) }) : null;
   useEffect(() => {
     if (!currentEx) return;
-    const savedCode = submittedCodeByExerciseId[Number(currentEx.exercise_id)];
-    setCode(savedCode ?? currentEx.starter_code ?? "");
     setTerminalLines([]);
     stopLumi();
     setChatInput("");
     setChatHistory([{ role: "ai", text: greetingRef.current }]);
-  }, [currentExIdx, currentEx, submittedCodeByExerciseId, stopLumi]);
+  }, [currentExIdx, currentEx, stopLumi]);
 
-  // While the chat is still only the greeting, it follows a language switch.
+  // Keep the greeting in sync with a language switch until the learner starts chatting.
   useEffect(() => {
     if (!greetingRef.current) return;
     setChatHistory((prev) => (prev.length === 1 && prev[0].role === "ai" && !prev[0].pending ? [{ role: "ai", text: greetingRef.current }] : prev));
   }, [lang]);
 
 const handleRun = async () => {
-    if (!pyReady || isRunning) return;
+    if (!pyReady || isRunning || filesExerciseId !== currentEx?.exercise_id) return;
     setTerminalLines([]);
     setIsRunning(true);
 
@@ -340,12 +379,14 @@ const handleRun = async () => {
     // the worker's filesystem; main.py is the entry point. input()/await input()
     // and top-level await are handled inside the worker (interactive mode), and
     // an infinite loop is interrupted there instead of freezing the tab.
+    const exerciseId = currentEx?.exercise_id;
     const files = Object.entries(fileContents).map(([name, content]) => ({
       name,
       type: "file",
       content: content || "",
     }));
     const mainCode = fileContents["main.py"] || "";
+    setIsExecuting(true);
 
     const result = await runCode(mainCode, files, {
       interactive: true,
@@ -357,30 +398,69 @@ const handleRun = async () => {
       onInput: requestInputFromLearner,
     });
 
+    if (exerciseId === currentExerciseIdRef.current && result.fsChanges) {
+      const createdFiles = result.fsChanges.created?.filter((file) => file.type === "file" && isSupportedExerciseFile(file.name)) || [];
+      setFileContents((previous) => {
+        const next = { ...previous };
+        result.fsChanges.deleted?.forEach((name) => { delete next[name]; });
+        createdFiles.forEach((file) => {
+          if (Object.keys(next).length < MAX_EXERCISE_FILES || Object.hasOwn(next, file.name)) next[file.name] = file.content || "";
+        });
+        result.fsChanges.modified?.forEach((file) => {
+          if (file.type === "file" && isSupportedExerciseFile(file.name) && Object.hasOwn(next, file.name)) next[file.name] = file.content || "";
+        });
+        return next;
+      });
+      if (createdFiles.length) setActiveFile(createdFiles[0].name);
+    }
+
     // A wrong answer is left to the server on Submit; this trial run only shows
     // output. On a real error add the shared Thai explanation. Skip it when the
     // watchdog interrupted a loop (the worker already showed a clear message) or
     // on a hard timeout. No line number: the worker frames do not line up with
     // the editor, and the server's Submit feedback is the line-accurate one.
+    // ซิงค์ไฟล์ที่สร้างหรือแก้ไขจาก Python กลับมายัง UI State
+    if (result.fsChanges) {
+      const { created = [], modified = [] } = result.fsChanges;
+      const changes = [...created, ...modified].filter(f => f && f.type === 'file');
+      if (changes.length > 0) {
+        setFileContents(prev => {
+          const updated = { ...prev };
+          changes.forEach(f => {
+            // อนุญาตให้อัปเดตไฟล์เดิม หรือเพิ่มไฟล์ใหม่ถ้ายังไม่เกินเพดาน MAX_FILES
+            if (updated[f.name] !== undefined || Object.keys(updated).length < MAX_FILES) {
+              updated[f.name] = f.content || "";
+            }
+          });
+          return updated;
+        });
+      }
+    }
+
     if (!result.success && !result.interrupted && result.error && result.error !== "Timeout") {
       const explained = friendlyPyError(result.error, i18n.resolvedLanguage);
       if (explained.message) appendLine(explained.message);
     }
 
     setIsRunning(false);
+    setIsExecuting(false);
+  };
+
+  const handleStop = () => {
+    stopRun();
+    inputResolverRef.current = null;
+    setCurrentPrompt("");
+    setCurrentInput("");
+    setIsRunning(false);
+    appendLine("--- โค้ดถูกหยุดโดยผู้ใช้ ---");
   };
 
 const handleSubmit = async () => {
-    if (!pyReady || isRunning || !currentEx) return;
+    if (!pyReady || isRunning || !currentEx || filesExerciseId !== currentEx.exercise_id) return;
 
     setIsRunning(true);
     setTerminalLines([t("exercise.checking")]);
     const mainCode = fileContents["main.py"] || "";
-
-    setSubmittedCodeByExerciseId((prev) => ({
-      ...prev,
-      [Number(currentEx.exercise_id)]: mainCode,
-    }));
 
     try {
       const result = await requestJson(
@@ -457,24 +537,80 @@ const handleSubmit = async () => {
     }
   };
 
-  // Back to the starting files of this exercise (main.py from starter_code,
-  // any other file from its own content), on the first file.
+  // Restore the exercise's provided files and discard files created by the learner.
   const resetCode = () => {
     if (!currentEx) return;
-    const files = currentEx.files?.length ? currentEx.files : ["main.py"];
+    const files = currentEx.files?.length ? currentEx.files : [{ name: "main.py" }];
     const fresh = {};
     files.forEach((file) => {
       const name = typeof file === "string" ? file : file.name;
       fresh[name] = name === "main.py" ? currentEx.starter_code || "" : (typeof file === "string" ? "" : file.content || "");
     });
+    fresh["main.py"] = currentEx.starter_code || fresh["main.py"] || "";
     setFileContents(fresh);
-    setActiveFile(typeof files[0] === "string" ? files[0] : files[0].name);
+    setActiveFile("main.py");
+    writeExerciseDraft(user?.user_id, currentEx.exercise_id, fresh);
     setTerminalLines([t("codingWorkspace.reset")]);
+  };
+  const copyCode = async () => {
+    try {
+      const currentText = fileContents[activeFile] || "";
+      await navigator.clipboard.writeText(currentText);
+      appendLine(`คัดลอกโค้ดของไฟล์ ${activeFile} แล้ว`);
+    } catch {
+      appendLine("ไม่สามารถคัดลอกโค้ดได้ในเบราว์เซอร์นี้");
+    }
+  };
+
+  const openCreateFileDialog = () => {
+    setNewFileName("");
+    setCreateFileError("");
+    setIsCreateFileOpen(true);
+  };
+
+  const createFile = (event) => {
+    event.preventDefault();
+    const name = newFileName.trim();
+    if (!name) {
+      setCreateFileError(t("codingWorkspace.fileNameRequired"));
+      return;
+    }
+    if (!isSupportedExerciseFile(name) || name.lastIndexOf(".") === 0) {
+      setCreateFileError(t("codingWorkspace.invalidFileExtension"));
+      return;
+    }
+    if (/[\\/]/.test(name)) {
+      setCreateFileError(t("codingWorkspace.filePathNotAllowed"));
+      return;
+    }
+    if (Object.keys(fileContents).some((file) => file.toLowerCase() === name.toLowerCase())) {
+      setCreateFileError(t("codingWorkspace.duplicateFile"));
+      return;
+    }
+    if (Object.keys(fileContents).length >= MAX_EXERCISE_FILES) {
+      setCreateFileError(t("codingWorkspace.fileLimit"));
+      return;
+    }
+    setFileContents((previous) => ({ ...previous, [name]: "" }));
+    setActiveFile(name);
+    setIsCreateFileOpen(false);
+    setNewFileName("");
+    setCreateFileError("");
+  };
+
+  const deleteFile = (name) => {
+    if (name === "main.py") return;
+    setFileContents((previous) => {
+      const next = { ...previous };
+      delete next[name];
+      return next;
+    });
+    if (activeFile === name) setActiveFile("main.py");
   };
 
   const copyCode = async () => {
     try {
-      await navigator.clipboard.writeText(fileContents[activeFile] ?? code);
+      await navigator.clipboard.writeText(fileContents[activeFile] ?? "");
       appendLine(t("codingWorkspace.copied"));
     } catch {
       appendLine(t("codingWorkspace.copyFailed"));
@@ -496,7 +632,7 @@ const handleSubmit = async () => {
         title: exTitle(currentEx),
         description: exDescription(currentEx),
         level: user?.level || 1,
-        code,
+        code: fileContents[activeFile] ?? "",
         history: chatHistory,
         userText: messageToSend,
       }),
@@ -554,7 +690,12 @@ const handleSubmit = async () => {
     );
   }
 
-  const fileNames = (currentEx.files || [{ name: "main.py" }]).map((file) => (typeof file === "string" ? file : file.name));
+  const fileNames = filesExerciseId === currentEx.exercise_id
+    ? Object.keys(fileContents)
+    : (currentEx.files || [{ name: "main.py" }]).map((file) => (typeof file === "string" ? file : file.name));
+  const visibleEditorValue = filesExerciseId === currentEx.exercise_id
+    ? fileContents[activeFile] || ""
+    : currentEx.starter_code || "";
   const isLastExercise = currentExIdx >= exercises.length - 1;
   const backToLesson = () => onNavigate?.("lesson", lessonId);
 
@@ -642,16 +783,38 @@ const handleSubmit = async () => {
     <div className="mx-auto flex h-full min-h-0 max-w-[1600px] flex-col">
       <CodeWorkbench
         brief={brief}
-        fileTabs={fileNames.map((name) => (
-          <FileTab key={name} name={name} active={activeFile === name} onSelect={() => setActiveFile(name)} />
-        ))}
+        fileTabs={(
+          <>
+            {fileNames.map((name) => (
+              <FileTab
+                key={name}
+                name={name}
+                active={activeFile === name}
+                onSelect={() => setActiveFile(name)}
+                onDelete={name === "main.py" ? undefined : () => deleteFile(name)}
+                deleteLabel={t("codingWorkspace.deleteFile", { name })}
+              />
+            ))}
+            <button
+              type="button"
+              onClick={openCreateFileDialog}
+              disabled={fileNames.length >= MAX_EXERCISE_FILES}
+              title={t("codingWorkspace.createFile")}
+              aria-label={t("codingWorkspace.createFile")}
+              className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold text-slate-600 transition hover:bg-white hover:text-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <Plus size={15} aria-hidden="true" />
+              <span>{t("codingWorkspace.createFile")}</span>
+            </button>
+          </>
+        )}
         editor={
           <div data-tour="exercise-editor" className="h-full">
             <Editor
               height="100%"
-              defaultLanguage="python"
+              language={getEditorLanguage(activeFile)}
               theme="light"
-              value={fileContents[activeFile] || ""}
+              value={visibleEditorValue}
               onChange={(value) => setFileContents((prev) => ({ ...prev, [activeFile]: value || "" }))}
               options={{
                 fontFamily: EDITOR_FONT_FAMILY,
@@ -679,8 +842,8 @@ const handleSubmit = async () => {
         }
         toolbarEnd={
           <>
-            <ToolButton icon={Play} onClick={handleRun} disabled={!pyReady || isRunning} data-tour="run-code">
-              {t("codingWorkspace.run")}
+            <ToolButton icon={isExecuting ? Square : Play} onClick={isExecuting ? handleStop : handleRun} disabled={(!pyReady && !isExecuting) || (isRunning && !isExecuting)} data-tour="run-code">
+              {isExecuting ? t("codingWorkspace.stop") : t("codingWorkspace.run")}
             </ToolButton>
             <ToolButton icon={isRunning ? Loader2 : CheckCircle2} busy={isRunning} primary onClick={handleSubmit} disabled={!pyReady || isRunning} data-tour="submit-exercise">
               {t("exercise.submit")}
@@ -728,6 +891,83 @@ const handleSubmit = async () => {
         lumiPanel={lumiPanel}
         onLumiClose={() => setIsAiOpen(false)}
       />
+
+      {isCreateFileOpen ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-[2px]"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setIsCreateFileOpen(false);
+          }}
+        >
+          <form
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="exercise-create-file-title"
+            onSubmit={createFile}
+            className="w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+          >
+            <div className="flex items-start justify-between border-b border-slate-100 px-5 py-4">
+              <div>
+                <h2 id="exercise-create-file-title" className="text-base font-extrabold text-slate-900">
+                  {t("codingWorkspace.createFile")}
+                </h2>
+                <p className="mt-1 text-sm text-slate-500">{t("codingWorkspace.createFilePrompt")}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsCreateFileOpen(false)}
+                aria-label={t("exercise.close")}
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
+              >
+                <X size={17} aria-hidden="true" />
+              </button>
+            </div>
+            <div className="px-5 py-4">
+              <label htmlFor="exercise-new-file-name" className="mb-1.5 block text-sm font-bold text-slate-700">
+                {t("codingWorkspace.fileName")}
+              </label>
+              <input
+                id="exercise-new-file-name"
+                autoFocus
+                type="text"
+                value={newFileName}
+                onChange={(event) => {
+                  setNewFileName(event.target.value);
+                  if (createFileError) setCreateFileError("");
+                }}
+                placeholder="helper.py"
+                aria-invalid={Boolean(createFileError)}
+                aria-describedby={createFileError ? "exercise-create-file-error" : "exercise-create-file-hint"}
+                className={`w-full rounded-xl border bg-white px-3.5 py-2.5 font-mono text-sm text-slate-900 outline-none transition placeholder:font-sans placeholder:text-slate-400 focus:ring-4 ${createFileError ? "border-red-300 focus:border-red-400 focus:ring-red-100" : "border-slate-300 focus:border-blue-400 focus:ring-blue-100"}`}
+              />
+              {createFileError ? (
+                <p id="exercise-create-file-error" role="alert" className="mt-2 text-sm font-medium text-red-600">
+                  {createFileError}
+                </p>
+              ) : (
+                <p id="exercise-create-file-hint" className="mt-2 text-xs text-slate-500">
+                  {t("codingWorkspace.fileLimit", { count: MAX_EXERCISE_FILES })} · {t("codingWorkspace.fileExtensions")}
+                </p>
+              )}
+            </div>
+            <div className="flex justify-end gap-2 border-t border-slate-100 bg-slate-50/70 px-5 py-3">
+              <button
+                type="button"
+                onClick={() => setIsCreateFileOpen(false)}
+                className="rounded-lg px-4 py-2 text-sm font-bold text-slate-600 transition hover:bg-slate-200/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+              >
+                {t("exercise.close")}
+              </button>
+              <button
+                type="submit"
+                className="rounded-lg bg-blue-700 px-4 py-2 text-sm font-bold text-white shadow-sm transition hover:bg-blue-800 focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-200"
+              >
+                {t("codingWorkspace.createFile")}
+              </button>
+            </div>
+          </form>
+        </div>
+      ) : null}
 
       <ProgressCelebration
         event={celebrationQueue[0] || null}

@@ -1,0 +1,39 @@
+// Stars for the picture mini game: shorter code earns more. Length is counted
+// in Python tokens, not lines or characters, so a whole picture typed out as
+// one long list on one line is still long, and comments, blank lines and
+// indentation cost nothing.
+
+const { runPythonScript } = require('./pythonRunner');
+
+const MARKER = '__PYSIM_TOKENS__';
+
+const TOKEN_COUNTER = `
+import base64, io, tokenize
+src = base64.b64decode(__SRC).decode("utf-8")
+skip = {tokenize.COMMENT, tokenize.NL, tokenize.NEWLINE, tokenize.INDENT,
+        tokenize.DEDENT, tokenize.ENDMARKER, tokenize.ENCODING}
+try:
+    n = sum(1 for t in tokenize.generate_tokens(io.StringIO(src).readline) if t.type not in skip)
+    print("${MARKER}" + str(n))
+except (tokenize.TokenError, IndentationError, SyntaxError):
+    print("${MARKER}-1")
+`;
+
+// The number of tokens in `code`, or null when Python cannot tokenize it.
+async function countTokens(code) {
+  const b64 = Buffer.from(String(code || ''), 'utf8').toString('base64');
+  const run = await runPythonScript({ code: `__SRC = "${b64}"\n${TOKEN_COUNTER}`, timeoutMs: 4000 });
+  const line = String(run.stdout || '').split('\n').find((l) => l.startsWith(MARKER));
+  const n = line ? Number(line.slice(MARKER.length)) : -1;
+  return Number.isInteger(n) && n >= 0 ? n : null;
+}
+
+// 3 stars at or under par, 2 within half again, 1 for any picture that matches.
+function starsFor(tokens, par) {
+  if (!Number.isInteger(tokens) || !Number.isInteger(par) || par <= 0) return 1;
+  if (tokens <= par) return 3;
+  if (tokens <= Math.floor(par * 1.5)) return 2;
+  return 1;
+}
+
+module.exports = { countTokens, starsFor };

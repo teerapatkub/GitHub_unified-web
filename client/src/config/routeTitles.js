@@ -10,6 +10,7 @@ const TITLES = [
   ['/learn', 'learn'],
   ['/lesson', 'lesson'],
   ['/exercise', 'exercise'],
+  ['/story', 'story'],
   ['/mini-game', 'miniGame'],
   ['/debug', 'debug'],
   ['/challenge', 'challenge'],
@@ -19,7 +20,7 @@ const TITLES = [
   ['/leaderboard', 'leaderboard'],
   ['/shop', 'shop'],
   ['/login', 'login'],
-  ['/admin', 'admin'],
+  ['/admin', 'admin']
 ];
 
 export const SITE_NAME = 'PyArena';

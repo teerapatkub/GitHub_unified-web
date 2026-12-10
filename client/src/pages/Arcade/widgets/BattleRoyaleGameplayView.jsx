@@ -202,11 +202,17 @@ export default function BattleRoyaleGameplayView({
             </div>
           )}
 
+          {phase === PHASES.ROUND_1 && (
+            <div className="mt-3 text-label text-pysim-label font-bold">
+              ⚠️ {t('round1Note')}
+            </div>
+          )}
+
           {/* Heads-up that the round is about to submit itself, then a
               "submitting now" message once it does. `autoFiring` is tested
               without the hasSubmittedThisRound guard: submitMyRound() sets
               that flag the instant the auto-submit fires, so gating on it hid
-              the "submitting now" message entirely. */}
+              the "submitting now" message entirely. */
           {(() => {
             if (!String(phase).startsWith('ROUND_') || playerState.eliminated) return null;
             const autoFiring = isGrading && timeLeft <= autoSubmitLeadSeconds;

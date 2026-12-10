@@ -9,11 +9,8 @@ import i18n from '../i18n.js';
 import { buildLumiPrompt } from './lumiPrompt.js';
 
 /**
- * The messages for one question. The prompt is written in the language the UI
- * is in right now (read when the message is built, so a switch applies to the
- * very next question); the wording itself is in lumiPrompt.js.
- *
- * @param {object} context see buildLumiPrompt; `lang` defaults to the UI language
+ * Build the chat messages in the current UI language and shared Lumi prompt format.
+ * @param {object} context context passed to buildLumiPrompt
  */
 export function buildLumiMessages(context) {
   return buildLumiPrompt({ lang: i18n.resolvedLanguage, ...context });
@@ -53,7 +50,7 @@ export class LumiError extends Error {
  * learner pressed stop, with the AbortError from `signal`.
  */
 // `context` rides along with the messages; { taskId } lets the server answer a
-// "write the code for me" on a Debug Lab or Challenge task itself.
+// task-specific request using its own solution context.
 export async function streamLumi({ messages, context = {}, onText = () => {}, signal, fetchImpl = fetch }) {
   const response = await fetchImpl(`${API_BASE.replace(/\/+$/, '')}/api/ai/chat`, {
     method: 'POST',

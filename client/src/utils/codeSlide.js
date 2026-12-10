@@ -7,7 +7,7 @@
 // The slide used to hand the whole text to Pyodide, so 106 of the 125 code
 // slides stopped at a SyntaxError on the first Thai line.
 
-const THAI = /[฀-๿]/; // i18n-ignore: matches Thai in lesson content, never displayed
+const THAI = /[\u0E00-\u0E7F]/; // i18n-ignore: matches Thai in lesson content, never displayed
 const FENCE = /```[a-zA-Z]*\n([\s\S]*?)```/g;
 
 // Thai and English slides share one format. Labels match in both languages and

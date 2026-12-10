@@ -1,4 +1,4 @@
-// server.js
+﻿// server.js
 // Runtime environment variables supplied by the deploy platform take
 // precedence. The local file only fills values that were not provided.
 require('dotenv').config({ path: require('path').join(__dirname, '.env') });
@@ -43,6 +43,17 @@ const {
 const { createSupabaseAuthCheck } = require('./runtime/readiness');
 const { validateRuntimeEnvironment } = require('./runtime/environment');
 const { trustProxySetting } = require('./runtime/proxy');
+const { createAntiHackGuard } = require('./security/anti-hack');
+
+// Apply request limits only to the learning pages owned by this workspace:
+// Exercise, Lesson quizzes and Mini Game. Other Python-powered modes keep
+// their existing request behavior.
+const protectLearningWrites = createAntiHackGuard({
+    maxRequestsPerUser: 30,
+    maxRequestsPerIp: 120,
+    maxConcurrentPerUser: 2,
+    maxCodeBytes: 64 * 1024,
+});
 
 const app = express();
 app.set('trust proxy', trustProxySetting(process.env));
@@ -140,6 +151,7 @@ app.get('/api/your-table', testSupabase);
 app.use('/api', createLessonContentRouter(db, {
     ensureQuizSchema: () => ensureLessonQuizAttemptSchema(),
     evaluateAchievements: (userId) => evaluateAchievements(userId),
+    protectLearningWrites,
 }));
 app.use('/api', createPromotionExamRouter(db, {
     tierForLevel: (level) => normalizePlayerLevel(level),
@@ -818,6 +830,7 @@ app.post('/api/ai/chat', async (req, res) => {
             return res.status(503).json({ reply: unavailable });
         }
     }
+
 
     // `no-transform` keeps the compression middleware from buffering the
     // answer; X-Accel-Buffering does the same for a proxy in front.
@@ -3986,7 +3999,7 @@ The learner's code failed some of the tests shown in testSummary. Explain in Tha
 what is most likely wrong and how to fix it. Do not give a score. Do not write the full solution.
 Return ONLY valid JSON: {"feedback":"short Thai advice"}`);
 
-const adviseOnFailedCompetitiveSubmission = async ({ challenge, code, testCases, testResult, rubricScore, lang = 'th' }) => {
+const adviseOnFailedCompetitiveSubmission = async ({ challenge, code, testCases, testResult, rubricScore, lang = 'th' }) =>{
     const withAdvice = (feedback, fromModel) => ({
         ...rubricScore,
         breakdown: {
@@ -7004,7 +7017,7 @@ app.get('/api/exercises/progress/:lessonId/:userId', async (req, res) => {
     }
 });
 
-app.post('/api/exercises/:exerciseId/submit', async (req, res) => {
+app.post('/api/exercises/:exerciseId/submit', protectLearningWrites, async (req, res) => {
     const { exerciseId } = req.params;
     const { user_id, submitted_code } = req.body || {};
 
@@ -7157,6 +7170,11 @@ app.get('/api/lessons/:lessonId/exercise', async (req, res) => {
         logRouteError('❌ Lesson exercise error:', err);
         res.status(500).json({ error: describeError(err) });
     }
+});
+
+// The picture mini game (docs/superpowers/specs/2026-12-10-picture-minigame-design.md).
+require('./pictureRoutes').registerPictureRoutes(app, {
+    db, applyXpRewardToUser, evaluateAchievements, isGuestUserId, logRouteError,
 });
 
 app.get('/api/mini-game/modules', async (_req, res) => {
@@ -7454,7 +7472,7 @@ function chooseMiniGameBranch(rules, output, input) {
     return 'default';
 }
 
-app.post('/api/mini-game/modules/:moduleId/progress', async (req, res) => {
+app.post('/api/mini-game/modules/:moduleId/progress', protectLearningWrites, async (req, res) => {
     const lessonId = Number(req.params.moduleId);
     const {
         mini_game_module_id,
@@ -7781,6 +7799,11 @@ const {
   createPlacementBasicMigration,
   createFirstLessonAchievementMigration,
   createHeartCursorNameMigration,
+  createLessonCodeFilesMigration,
+  createLessonSlideFilesEnMigration,
+  createRandomizedLessonQuizMigration,
+  createTwoStageRandomQuizMigration,
+  createPicturePuzzlesMigration,
   createAiTaskLangMigration,
   createBilingualFeedbackMigration,
   createContentEnMigration,
@@ -8005,6 +8028,27 @@ const applicationMigrations = [
     () => require('./migrate-heart-cursor-name').migrateHeartCursorName(db),
     require('fs').readFileSync(require.resolve('./migrate-heart-cursor-name'), 'utf8'),
   ),
+  createLessonCodeFilesMigration(
+    () => require('./migrate-lesson-code-files').migrateLessonCodeFiles(db),
+    require('fs').readFileSync(require.resolve('./migrate-lesson-code-files'), 'utf8'),
+  ),
+  createLessonSlideFilesEnMigration(
+    () => require('./migrate-lesson-slide-files-en').migrateLessonSlideFilesEn(db),
+    require('fs').readFileSync(require.resolve('./migrate-lesson-slide-files-en'), 'utf8'),
+  ),
+  createRandomizedLessonQuizMigration(
+    () => require('./migrate-randomized-lesson-quiz').migrateRandomizedLessonQuiz(db),
+    require('fs').readFileSync(require.resolve('./migrate-randomized-lesson-quiz'), 'utf8'),
+  ),
+  createTwoStageRandomQuizMigration(
+    () => require('./migrate-two-stage-random-quiz').migrateTwoStageRandomQuiz(db),
+    require('fs').readFileSync(require.resolve('./migrate-two-stage-random-quiz'), 'utf8'),
+  ),
+  // The picture mini game: 24 puzzles and per-player stars (2026-12-10).
+  createPicturePuzzlesMigration(
+    () => require('./migrate-picture-puzzles').migratePicturePuzzles(db),
+    require('fs').readFileSync(require.resolve('./migrate-picture-puzzles'), 'utf8'),
+  ),
 ];
 
 const supabasePublishableKey = String(
@@ -8019,7 +8063,7 @@ const checkSupabaseAuth = createSupabaseAuthCheck({
 const checkReadiness = async () => {
     await checkSupabaseAuth();
     await db.healthcheck();
-    const status = await getMigrationStatus(db, applicationMigrations);
+    const status = await getMigrationStatus(db, applicationMigrations, { allowNewer: true });
     if (!status.ready) {
         if (status.incompatibleVersions?.length) {
             throw new Error(`Database contains migration versions unknown to this server: ${status.incompatibleVersions.join(', ')}`);
@@ -8033,7 +8077,7 @@ const prepareApplication = async ({ checkAuth = checkSupabaseAuth } = {}) => {
     await checkAuth();
     await db.ready;
     await playerAuth.ready;
-    const status = await runMigrations(db, applicationMigrations);
+    const status = await runMigrations(db, applicationMigrations, { allowNewer: true });
     if (!status.ready) throw new Error('Database migrations are incomplete');
     startBackgroundJobs();
     recomputeGradabilityAfterInstall();
@@ -8060,10 +8104,16 @@ const clientCacheHeaders = (root) => (res, filePath) => {
     let policy = 'public, max-age=86400';
     // The locale files are not content-hashed and the page asks for them by a
     // fixed name: a copy cached before a deploy would show raw keys for a day.
-    if (rel === 'index.html' || rel.startsWith('locales/')) policy = 'no-cache';
+    if (rel === 'index.html' || rel === 'pyodideWorker.js' || rel.startsWith('locales/')) policy = 'no-cache';
     else if (HASHED_ASSET.test(rel)) policy = 'public, max-age=31536000, immutable';
     else if (rel.startsWith('pyodide/')) policy = 'public, max-age=604800';
     res.setHeader('Cache-Control', policy);
+    if (rel === 'pyodideWorker.js') {
+        // Pyodide exposes worker globals to learner Python through `from js`.
+        // Keep runtime loading local, but block outbound network requests that
+        // could otherwise leak editor files and interactive input values.
+        res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; worker-src 'none'; object-src 'none'; base-uri 'none'");
+    }
 };
 
 const clientDist = process.env.CLIENT_DIST

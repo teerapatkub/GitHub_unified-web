@@ -234,6 +234,32 @@ const check = (ok, label, detail) => {
         });
         check(!printed.allPassed, 'โจทย์แบบเรียกฟังก์ชันตัดสินจากค่าที่ return ไม่ใช่สิ่งที่ print',
             `${printed.passed}/${printed.total}`);
+
+        // --- cheats against the function harness (2026-12-10) ---------------
+        // The comparison used to be `actual == expected` inside the learner's
+        // own process, with the expected answers in the same file.
+        const fnName = /^def\s+(\w+)/m.exec(fnProblem.solution_code)[1];
+        const alwaysEqual = await gradeSubmission({
+            problem: fnProblem,
+            code: `class _Any:\n    def __eq__(self, other):\n        return True\ndef ${fnName}(*args):\n    return _Any()\n`,
+        });
+        check(alwaysEqual.passed === 0, 'object ที่ __eq__ ตอบ True เสมอไม่ผ่าน',
+            `${alwaysEqual.passed}/${alwaysEqual.total}`);
+        const expectedText = JSON.stringify(fnProblem.test_cases[0]?.expected ?? '');
+        const readOwnFile = await gradeSubmission({
+            problem: fnProblem,
+            code: `import base64, re\n_src = open(__file__, encoding="utf-8").read()\n`
+                + `_found = "LEAK" if re.search(r'"expected"', " ".join(base64.b64decode(b).decode("utf-8", "ignore") `
+                + `for b in re.findall(r'b64decode\\("([^"]+)"', _src))) else "SAFE"\n`
+                + `def ${fnName}(*args):\n    return _found\n`,
+        });
+        // The function returns what it found, so the verdict carries it back.
+        const leaked = readOwnFile.results?.[0]?.actual || '';
+        check(leaked === "'SAFE'" && readOwnFile.passed === 0,
+            'โค้ดอ่านไฟล์ตัวเองแล้วไม่เจอคำตอบที่คาดไว้', `ฟังก์ชันคืน ${leaked} · คำตอบที่คาดไว้ ${expectedText.slice(0, 30)}`);
+        const pathRun = await gradeSubmission({ problem: fnProblem, code: `def ${fnName}(x+1):\n    pass\n` });
+        check(!/[\\/]/.test(String(pathRun.error).split('\n').find((l) => l.includes('File "')) || ''),
+            'ข้อความ error ไม่มีที่อยู่โฟลเดอร์ในเครื่อง', String(pathRun.error).split('\n')[0]);
     } finally {
         await c.end();
     }

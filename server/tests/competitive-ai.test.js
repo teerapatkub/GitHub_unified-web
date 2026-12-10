@@ -51,7 +51,7 @@ test('quotes the model wraps around a whole stdin line are removed before runnin
 
 test('a draft whose line breaks came back as a literal \\n is read as real line breaks', async () => {
   // Seen 2026-11-30: about a third of local-model drafts escaped their newlines
-  // twice, so the solution was one line of "nums = []\nfor ..." and every input
+  // twice, so the solution was one line of "nums = []\\nfor ..." and every input
   // crashed with "unexpected character after line continuation character". The
   // retry sent the same draft back and got the same mistake three times.
   const asked = [];
@@ -68,7 +68,7 @@ test('a draft whose line breaks came back as a literal \\n is read as real line 
 });
 
 test('a solution that already has real line breaks keeps its \\n escapes', async () => {
-  // print("a\nb") is a real escape inside a string literal, not a flattened line.
+  // print("a\\nb") is a real escape inside a string literal, not a flattened line.
   const kept = { title: 'สองบรรทัด', description: 'พิมพ์ข้อความแล้วตามด้วยบรรทัดใหม่', solution: 'x = input()\nprint(x + "\\n" + x)', testCases: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map(input => ({ input })) };
   const result = await generateChallenge({ topic: 'String', scope: 'community' }, { ask: async () => kept });
   assert.equal(result.testCases[0].expected, 'a\na');

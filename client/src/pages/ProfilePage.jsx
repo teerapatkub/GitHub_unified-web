@@ -220,6 +220,43 @@ export default function ProfilePage({ user: propUser }) {
         }
     };
 
+    // Select and reset are the same shape: POST, then reload the profile and ask
+    // the navbar to refresh so the new picture shows everywhere at once. Only the
+    // request and the failure wording differ, so they share one runner.
+    const runAvatarChange = async (request, failMessage) => {
+        setAvatarBusy(true);
+        setAvatarError('');
+        try {
+            await request();
+            await load();
+            onUserRefresh?.();
+        } catch (err) {
+            setAvatarError(err.detail || failMessage);
+        } finally {
+            setAvatarBusy(false);
+        }
+    };
+
+    const handleAvatarReset = () => runAvatarChange(
+        () => requestJson(`/api/profile/${userId}/avatar/reset`, { method: 'POST' }),
+        'profile.errors.resetPictureFailed');
+
+    // Picking a picture the player already has. "Back to default" is the reset
+    // route; the rest go through the select route with their source (and, for a
+    // shop picture, the itemId the server checks ownership of).
+    const handleSelectOption = (opt) => {
+        if (opt.selected) return;
+        if (opt.source === 'default') { handleAvatarReset(); return; }
+        runAvatarChange(
+            () => requestJson(`/api/profile/${userId}/avatar/select`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ source: opt.source, itemId: opt.itemId }),
+            }),
+            'profile.errors.selectPictureFailed');
+    };
+
+
     if (loading) {
         return (
             <div className="min-h-screen bg-pysim-surface px-4 py-8">
@@ -305,6 +342,23 @@ export default function ProfilePage({ user: propUser }) {
                                 same choices twice, so only the way there is left. */}
                             {isOwner && (
                                 <div className="flex flex-col items-center gap-2">
+                                    {user.avatar_options?.length > 1 && (
+                                        <div className="flex max-w-[13rem] flex-wrap justify-center gap-2">
+                                            {user.avatar_options.map((opt) => (
+                                                <button
+                                                    key={`${opt.source}-${opt.itemId || opt.url}`}
+                                                    onClick={() => handleSelectOption(opt)}
+                                                    disabled={avatarBusy}
+                                                    title={opt.label}
+                                                    className={`h-11 w-11 overflow-hidden rounded-full border-2 transition disabled:opacity-60 ${opt.selected ? 'border-pysim-primary ring-2 ring-pysim-primary/30' : 'border-transparent hover:border-pysim-outline/40'}`}
+                                                >
+                                                    {/* Google's picture host refuses requests that carry a Referer. */}
+                                                    <img src={assetUrl(opt.url)} alt={opt.label} referrerPolicy="no-referrer" className="h-full w-full bg-pysim-surface-low object-cover" />
+                                                </button>
+                                            ))}
+                                        </div>
+                                    )}
+                                    {avatarError && <p className="max-w-[12rem] text-center text-[11px] font-semibold text-red-500">{tx(avatarError)}</p>}
                                     <button
                                         type="button"
                                         onClick={() => navigate('/profile/appearance')}

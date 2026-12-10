@@ -16,6 +16,7 @@ import {
   MapPinned,
   Send,
   X,
+  CircleHelp,
   Square,
 } from "lucide-react";
 import { API_BASE } from '../config/api.js';

@@ -70,6 +70,20 @@ export default function ModeEntryHeader({ mode, user, children, onNavigate, onLo
     return () => observer.disconnect();
   }, []);
 
+  // On a phone the sub-menu scrolls sideways and its last tabs start off
+  // screen; bring the current page's tab into view so the player can see
+  // where they are. Only the menu scrolls, never the page.
+  const subnavRef = useRef(null);
+  useEffect(() => {
+    const nav = subnavRef.current;
+    const active = nav?.querySelector('[aria-current="page"]');
+    if (!active) return;
+    const left = active.offsetLeft - nav.offsetLeft;
+    if (left < nav.scrollLeft || left + active.offsetWidth > nav.scrollLeft + nav.clientWidth) {
+      nav.scrollLeft = left + active.offsetWidth - nav.clientWidth + 16;
+    }
+  }, [pathname, subnav]);
+
   useEffect(() => {
     if (!moreOpen) return undefined;
     const closeOutside = (event) => {
@@ -182,7 +196,7 @@ export default function ModeEntryHeader({ mode, user, children, onNavigate, onLo
             })}
           </nav>
           {subnav?.length ? (
-            <nav className="mode-entry-subnav" aria-label={t('modeHeader.pagesOf', { mode: label })} data-tour="learning-subnav">
+            <nav ref={subnavRef} className="mode-entry-subnav" aria-label={t('modeHeader.pagesOf', { mode: label })} data-tour="learning-subnav">
               {subnav.map((item) => (
                 <Link key={item.path} to={item.path} onClick={(event) => handleLink(event, item.path)} className="mode-entry-subnav__link" aria-current={item.active ? 'page' : undefined}>
                   {item.icon ? <item.icon aria-hidden="true" /> : null}<span>{item.label}</span>

@@ -59,7 +59,10 @@ async function loadCourse(db, userId) {
   for (const row of quizKindRows) {
     const key = Number(row.lesson_id);
     if (!quizKinds.has(key)) quizKinds.set(key, new Set());
-    quizKinds.get(key).add(String(row.quiz_type).toLowerCase());
+    // Each lesson's quiz rows hold one shared question bank. Learners receive
+    // independent randomized pre and post draws from that bank.
+    quizKinds.get(key).add('pre');
+    quizKinds.get(key).add('post');
   }
 
   const lessonRows = Array.isArray(lessons) ? lessons : [];

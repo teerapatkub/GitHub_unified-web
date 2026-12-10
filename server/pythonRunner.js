@@ -122,6 +122,14 @@ const SUDO_PATH = ['/usr/bin/sudo', '/bin/sudo'].find((candidate) => {
 // 2026-11-29-bug-hunt.md, C1).
 const LEARNER_GUARD_PATH = path.join(__dirname, 'learner-guard.py');
 
+// A traceback names every file by its full path: the temp directory on this
+// server (C:\Users\...\Temp\pysim-run-xxxx\solution.py) and the server's
+// own folder (learner-guard.py). Learners saw that in their error messages.
+// Keep only the file name; the line numbers are what they need.
+const scrubPaths = (text) => (typeof text === 'string'
+    ? text.replace(/File "(?:[^"\n]*[\\/])?([^"\\/\n]+)"/g, 'File "$1"')
+    : text);
+
 const pythonCommand = ({
     pythonBin,
     filePath,
@@ -214,7 +222,7 @@ const runPythonScript = ({ code, input = '', timeoutMs = 4000, files = {}, mainF
         settled = true;
         clearTimeout(timer);
         cleanup();
-        resolve(result);
+        resolve({ ...result, stderr: scrubPaths(result.stderr), error: scrubPaths(result.error) });
     };
 
     const timer = setTimeout(() => {
@@ -310,4 +318,5 @@ const runPythonCase = async ({ code, input, expected, timeoutMs = 4000, files, m
     };
 };
 
-module.exports = { normalizeOutput, matchesExpected, resolvePythonBin, runPythonScript, runPythonCase, pythonCommand, learnerEnvironment, MEMORY_LIMIT_MESSAGE };
+module.exports = {
+    scrubPaths, normalizeOutput, matchesExpected, resolvePythonBin, runPythonScript, runPythonCase, pythonCommand, learnerEnvironment, MEMORY_LIMIT_MESSAGE };

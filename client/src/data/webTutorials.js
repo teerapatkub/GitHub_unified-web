@@ -131,7 +131,7 @@ export const webTutorials = [
   },
   {
     id: "mini-game-page",
-    route: "/mini-game/:lessonId",
+    route: "/story/:lessonId",
     title: "tutorials.page.miniGamePage.title",
     description: "tutorials.page.miniGamePage.description",
     steps: [

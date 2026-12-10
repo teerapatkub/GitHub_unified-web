@@ -252,7 +252,9 @@ const sameValue = (a, b) => {
         // The point of merging: one query reaches every mode's problems.
         const { rows: byMode } = await c.query(
             `SELECT mode, count(*)::int AS n FROM problem_modes GROUP BY mode ORDER BY mode`);
-        const total = byMode.reduce((s, r) => s + r.n, 0);
+        // The picture mini game (mode 'picture', 2026-12-10) came after the merge
+        // and has no legacy table, so it is not part of the merged 192.
+        const total = byMode.filter((r) => r.mode !== 'picture').reduce((s, r) => s + r.n, 0);
         check(total === 192, 'ตารางเดียวมีโจทย์ครบทุกส่วน',
             byMode.map((r) => `${r.mode} ${r.n}`).join(' · ') + ` = ${total}`);
 

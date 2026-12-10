@@ -1,5 +1,6 @@
 # ไฟล์ของ Person 1 ที่ Person 3 เข้าไปแก้
 
+
 ## 2026-11-17 — สูตรเลเวลใหม่ (ข้อ 11)
 
 - **XP เป็นเลเวลคิดที่ `server/levels.js` ที่เดียวแล้ว:**
@@ -66,6 +67,7 @@
   - ถ้าอยากให้ปุ่ม Run บอกตรงกัน ต้องให้ปุ่ม Run เรียกตัวตรวจของเซิร์ฟเวอร์ (ยังไม่ได้ทำ)
 - **ถ้าเขียนโจทย์ใหม่:** ให้ข้อมูลของโจทย์อยู่ในเฉลยเป็นค่าคงที่หรือ stdin ตัวตรวจจะใช้มันได้เอง
   - โจทย์ที่คำตอบคือข้อความตายตัว (เช่น `print("Hello, Python!")`) ยังพิมพ์ตรงๆ ผ่านได้ตามปกติ
+
 
 ## 2026-11-16 — Lumi ได้รับคำถามจริง และคำตอบทยอยขึ้นทีละส่วน
 
@@ -1009,7 +1011,7 @@ Arcade ย้ายครบแล้ว (ticket 18) ตอนนี้สวม
 - **หัวข้อเหนือรายการโจทย์:** "โจทย์ที่เปิดให้ทำ · n ข้อ"
 - **เกณฑ์คะแนน:** แสดงครั้งเดียวบนหัวหน้า ไม่ซ้ำในทุกการ์ดแล้ว
 
-## 2026-11-17 · หน้าเขียนโค้ดของแบบฝึกหัด, Debug Lab และ Challenge ใช้โครงเดียวกัน (แตะไฟล์ของ Person 1)
+## 2026-11-17 — หน้าเขียนโค้ดของแบบฝึกหัด, Debug Lab และ Challenge ใช้โครงเดียวกัน (แตะไฟล์ของ Person 1)
 
 **ทำไม:** ผู้ใช้อยากให้สามหน้านี้หน้าตาเหมือนกัน ยึดหน้าแบบฝึกหัดเป็นหลัก (ใช้ Codédex เป็นภาพอ้างอิง) และให้แชท Lumi เป็นแถบที่เปิดจากด้านข้าง ไม่ใช่ป๊อปอัปที่ลอยทับโค้ด
 
@@ -1456,3 +1458,50 @@ locale ส่วนใหม่ `lessonLock.*`, เทส `server/tests/lesson-q
 - **L13** Arcade: รางวัลในประวัติแมตช์เขียนเป็น "เหรียญ" ส่วน 🪙 ใช้กับเงินในแมตช์เท่านั้น
 - **L16** `utils/coins.js`: เกิน 99,999 แสดง "99,999+" และ tooltip บนแถบด้านบนบอกจำนวนจริง (`exactCoins`)
 - **L18** `/api/ai/chat`: ตอบ 503 แทน 500 เมื่อ AI ไม่พร้อม
+
+## 2026-12-10: มินิเกมวาดภาพ และเปลี่ยนชื่อ "มินิเกม" เดิมเป็น "ด่านเรื่องราว"
+
+สเปก: `docs/superpowers/specs/2026-12-10-picture-minigame-design.md`
+
+แท็บใหม่ "มินิเกม" ในแถบย่อยของหน้าเรียน ต่อจาก Challenge (`/mini-game`) ผู้เล่นเขียน
+`def color(x, y)` ให้ภาพตรงกับเป้าหมาย 24 ข้อ ตรวจด้วย `server/problemGrader.js` ตัวเดิม
+(โจทย์ `function` ในคลังกลาง ทะเบียนโหมด `picture`)
+
+ไฟล์ของ Person 1 ที่แตะ:
+- **ด่านเนื้อเรื่องเดิมย้ายที่อยู่:** `/mini-game/:lessonId` → `/story/:lessonId`
+  - ลิงก์เก่า redirect ไปที่ใหม่ (`StoryStageRedirect` ใน `client/src/App.jsx`)
+  - `handleNavigate('mini-game', lessonId)` พาไป `/story/...` แล้ว `LessonPage.jsx` จึงไม่ต้องแก้โค้ด
+  - **ไม่เปลี่ยน:** `MiNi_Game.jsx`, API `/api/mini-game/*`, ตาราง และ key `miniGame.*` ใน locale
+- **ข้อความที่ผู้ใช้เห็น:** "มินิเกม" ของด่านเดิมเปลี่ยนเป็น "ด่านเรื่องราว" / "story stage"
+  - `miniGame.*` (8 ข้อความ), `lesson.startStory`, `tutorials.page.miniGamePage.title`
+  - `client/src/data/webTutorials.js`: route ของ tutorial เป็น `/story/:lessonId`
+- `client/src/config/routeTitles.js`: `/story` ใช้ชื่อแท็บ `routeTitles.story`
+- presence: `/story` ส่ง mode `mini-game` เหมือนเดิม ส่วน `/mini-game` ใหม่ส่ง mode `picture`
+- `client/src/components/ModeEntryHeader.jsx`: แถบย่อยเลื่อนให้แท็บของหน้าปัจจุบันอยู่ในจอ
+  - เหตุผล: แถบย่อยมี 4 แท็บแล้ว บนจอ 375px แท็บสุดท้ายตกขอบ ผู้เล่นมองไม่เห็นว่าอยู่หน้าไหน
+  - เลื่อนแค่แถบเมนู ไม่เลื่อนหน้า
+
+ไฟล์ของ Person 2 ที่แตะ:
+- `client/src/admin/pages/Dashboard.jsx`: ป้าย mode `mini-game` เป็น "ด่านเรื่องราว" และเพิ่ม mode `picture`
+- `client/src/admin/pages/StudentProgressPage.jsx`: "มินิเกมที่ผ่าน" เป็น "ด่านเรื่องราวที่ผ่าน"
+
+## 2026-12-10 (ต่อ): ตัวตรวจโจทย์แบบ function ไม่ส่งคำตอบที่คาดไว้เข้า Python แล้ว
+
+ไฟล์ที่ใช้ร่วมกันทุกคน: `server/problemGrader.js`, `server/pythonRunner.js`
+
+**ปัญหาเดิม:** harness ของโจทย์ `test_kind = function` เทียบ `actual == expected` ในโปรเซสเดียวกับโค้ดผู้เรียน และฝังคำตอบไว้ในไฟล์เดียวกัน ทำให้โกงได้สองทาง
+- คืน object ที่ `__eq__` ตอบ True เสมอ แล้วผ่านทุกเคส
+- อ่าน `open(__file__)` แล้วได้คำตอบ
+
+**ตอนนี้:**
+- ส่งเข้าไปแค่ `args`
+- Python รายงานค่าที่ return เป็น JSON ล้วน แล้ว Node เทียบด้วย `pythonEquals()` ตามกฎ `==` ของ Python
+- ค่าที่ไม่ใช่ชนิดพื้นฐาน (class ของผู้เรียน, subclass ของ str, numpy array) ไม่เท่ากับอะไร
+  - ยกเว้น numpy scalar ที่แปลงด้วย `.item()`
+- `npm run test:grader` เฉลยทั้ง 172 ข้อยังผ่าน และ `test:arcade` ผ่านทั้งหมด
+
+**ข้อความ error:** `pythonRunner.js` ตัดที่อยู่โฟลเดอร์ออกจาก `File "..."` ใน traceback เหลือแค่ชื่อไฟล์ มีผลกับทุกหน้าที่แสดง error จาก server
+
+**ฝาก Person 1:** `server/tests/lesson-quiz-secrecy.test.js` ไม่ผ่านหลังรวม `deploy/main`
+- error: "Cannot read properties of undefined (reading 'questions')"
+- route quiz ใน `lessonContentRoutes.js` ถูกแก้ใน `deploy/main` แล้วรูปของ response ไม่ตรงกับเทส

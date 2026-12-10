@@ -16,6 +16,7 @@ import {
   RefreshCcw,
   RotateCcw,
   Send,
+  Square,
 } from 'lucide-react';
 import CodeWorkbench, { BriefHeading, FileTab, ToolButton } from '../workbench/CodeWorkbench';
 import { ACCENTS } from '../workbench/accents.js';
