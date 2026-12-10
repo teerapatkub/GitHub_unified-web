@@ -19,3 +19,28 @@
 
 ## ยังไม่ได้ทำ
 - ไม่ได้ลบไฟล์ออกจากประวัติ git: ค่าเดิมยังอยู่ใน commit เก่าของ pyarena (`e3be7aa`, `6cc46bb`)
+
+## ต่อ: `docs/deploy.md` ครบทุกตัวแปร (ผู้ใช้ขอ)
+- หัวข้อ "ตั้งค่าอะไรบ้าง" เขียนใหม่จากตัวแปรที่ server อ่านจริง ได้มาจากการ grep `process.env` / `env.X` ทั้ง `server/` ไม่ได้มาจากไฟล์ตัวอย่างเดิม
+- แบ่งเป็นกลุ่ม:
+  - ฐานข้อมูล
+  - Supabase
+  - URL/พอร์ต
+  - อีเมล
+  - โมเดลภาษาในเครื่อง
+  - ตัวรัน Python
+  - ใช้เฉพาะสคริปต์และเทส
+- ใส่ค่าเริ่มต้นตามโค้ด
+- **ตัวแปรที่เพิ่มเข้าตาราง (เดิมไม่มี):**
+  - `LLM_*` ทั้งชุด, `PGSSLMODE`, `PGSSLROOTCERT`, `DB_CONNECTION_LIMIT`, `SUPABASE_RLS_LOCKDOWN`
+  - `TRUST_PROXY`, `CLIENT_DIST`, `NODE_ENV`, `COMPETITIVE_POOL_PER_TOPIC`
+  - `PYTHON_BIN`, `PYTHON_SANDBOX_*`, `PYTHON_MEMORY_LIMIT_MB`
+  - ตัวแปรของสคริปต์ และ `POSTGRES_URL` / `VITE_SUPABASE_PUBLISHABLE_KEY` ในฐานะตัวสำรอง
+- **แก้ของผิด:**
+  - เอา `NVIDIA_CODE_JUDGE_*` ออก เพราะไม่มีโค้ดอ่านแล้ว
+  - `NVIDIA_*` ย้ายไปกลุ่มสคริปต์ เพราะใช้แค่ `translate:problems` และแชทบอทใช้ `LLM_*` แล้ว
+- **ไม่ใส่:**
+  - `MYSQL_*`: ใช้แค่ใน `scripts/archive/`
+  - `GEMINI_*`: ใช้แค่ใน `server.backup-before-nvidia-ai.js`
+  - ตัวแปรระบบ เช่น `PATH`, `TMP`
+- **ตรวจแล้ว:** ทุกตัวแปรที่ server อ่าน (นอกเหนือจากกลุ่มที่ไม่ใส่) มีอยู่ใน `docs/deploy.md`
