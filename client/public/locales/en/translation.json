@@ -1498,6 +1498,14 @@
     "submitFailed": "Could not submit. Please try again.",
     "signInToSubmit": "Sign in to submit and keep your stars.",
     "editorLabel": "Your code",
-    "timedOut": "Your code ran for more than {{seconds}} seconds and was stopped. There may be a loop that never ends: check that the while condition can become false."
+    "timedOut": "Your code ran for more than {{seconds}} seconds and was stopped. There may be a loop that never ends: check that the while condition can become false.",
+    "guide": {
+      "open": "Drawing guide",
+      "title": "Drawing guide: how to write the picture you want",
+      "intro": "color(x, y) is called once per square. x counts from the left, y from the top, both starting at 0. When a condition is true, return one colour; otherwise return the background. The examples use an 8×8 grid: mix them and change the numbers to fit your picture.",
+      "close": "Close the guide",
+      "more": "Take it further:",
+      "pictureOf": "What {{title}} paints"
+    }
   }
 }

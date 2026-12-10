@@ -18,6 +18,7 @@ import friendlyPyError from '../utils/friendlyPyError';
 import usePyodide from '../hooks/usePyodide';
 import SkeletonLoading from '../components/ui/Skeleton.jsx';
 import PixelGrid from '../components/picture/PixelGrid.jsx';
+import PictureGuide from '../components/picture/PictureGuide.jsx';
 import {
   COLORS, COLOR_HEX, PREVIEW_SECONDS, buildPreviewProgram, colorsFromGrid, compareCells, firstError, firstUnknown, parsePreviewOutput,
 } from '../components/picture/pictureGrid.js';
@@ -77,9 +78,12 @@ function PuzzleList() {
           <h1 className="text-2xl font-bold tracking-tight text-pysim-primary">{t('picture.listTitle')}</h1>
           <p className="mt-1 max-w-2xl text-sm text-pysim-on-surface-variant">{t('picture.listIntro')}</p>
         </div>
-        <p className="text-sm font-semibold text-pysim-on-surface-variant">
-          {t('picture.progress', { done, total: puzzles.length, stars })}
-        </p>
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="text-sm font-semibold text-pysim-on-surface-variant">
+            {t('picture.progress', { done, total: puzzles.length, stars })}
+          </p>
+          <PictureGuide />
+        </div>
       </header>
       {/* A level select: one numbered box per puzzle, stars underneath. The
           name and picture wait on the puzzle's own page; hovering shows the name. */}
@@ -326,7 +330,10 @@ function PuzzlePlay({ puzzleId, user, onUserRefresh }) {
         ) : null}
 
         <div>
-          <p className="mb-1.5 text-xs font-bold text-slate-500">{t('picture.palette')}</p>
+          <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs font-bold text-slate-500">{t('picture.palette')}</p>
+            <PictureGuide />
+          </div>
           <ul className="flex flex-wrap gap-1.5">
             {COLORS.map((c) => (
               <li key={c} className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2 py-1 text-xs">
