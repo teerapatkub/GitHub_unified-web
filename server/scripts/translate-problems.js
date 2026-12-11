@@ -59,7 +59,8 @@ const MODEL = String(process.env.NVIDIA_AI_MODEL || '').trim();
 const TIMEOUT_MS = Number(process.env.NVIDIA_AI_TIMEOUT_MS || 90000);
 
 if (!API_KEY || !MODEL) {
-    console.error('NVIDIA_API_KEY / NVIDIA_AI_MODEL are not set in server/.env');
+    console.error('NVIDIA_API_KEY / NVIDIA_AI_MODEL are not set in server/.env.');
+    console.error('The project no longer uses that provider: ship English as a migration instead (see migrate-problem-english.js).');
     process.exit(1);
 }
 

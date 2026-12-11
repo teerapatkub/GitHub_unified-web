@@ -203,7 +203,7 @@ export default function PixelthonCreate() {
                 type="button"
                 onClick={() => setSize(n)}
                 aria-pressed={size === n}
-                className={`rounded-full border px-3 py-1 text-sm font-semibold transition ${size === n
+                className={`min-h-11 rounded-full border px-4 py-1 text-sm font-semibold transition ${size === n
                   ? 'border-pysim-primary bg-pysim-primary text-white'
                   : 'border-slate-200 bg-white text-slate-700 hover:border-pysim-primary/60'}`}
               >
@@ -238,7 +238,7 @@ export default function PixelthonCreate() {
                   onClick={() => setBrush(c)}
                   aria-pressed={brush === c}
                   title={t(`picture.colorName.${c}`)}
-                  className={`flex flex-col items-center gap-1 rounded-lg border-2 p-1.5 text-[11px] font-semibold text-slate-700 transition ${brush === c
+                  className={`flex flex-col items-center gap-1 rounded-lg border-2 p-1.5 text-xs font-semibold text-slate-700 transition ${brush === c
                     ? 'border-pysim-primary bg-pysim-primary/10'
                     : 'border-transparent hover:border-slate-300'}`}
                 >
@@ -248,10 +248,10 @@ export default function PixelthonCreate() {
               ))}
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
-              <button type="button" onClick={fillAll} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+              <button type="button" onClick={fillAll} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">
                 <PaintBucket size={14} aria-hidden="true" /> {t('picture.create.fillAll')}
               </button>
-              <button type="button" onClick={clear} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+              <button type="button" onClick={clear} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">
                 <Eraser size={14} aria-hidden="true" /> {t('picture.create.clear')}
               </button>
             </div>

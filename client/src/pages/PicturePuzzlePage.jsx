@@ -154,7 +154,7 @@ function PuzzleList() {
                 className={`relative flex aspect-square flex-col items-center justify-center gap-1 rounded-2xl border-2 transition hover:-translate-y-0.5 active:translate-y-0.5 active:shadow-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pysim-primary ${tone}`}
               >
                 {isNext ? (
-                  <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-pysim-primary px-2 py-0.5 text-[10px] font-bold leading-none text-white" aria-hidden="true">
+                  <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-pysim-primary px-2 py-0.5 text-xs font-bold leading-none text-white" aria-hidden="true">
                     {t('picture.upNext')}
                   </span>
                 ) : null}
@@ -233,7 +233,7 @@ function CreationList() {
             type="button"
             onClick={() => setSize(n)}
             aria-pressed={size === n}
-            className={`rounded-full border px-3 py-1 text-sm font-semibold transition ${size === n
+            className={`min-h-11 rounded-full border px-4 py-1 text-sm font-semibold transition ${size === n
               ? 'border-pysim-primary bg-pysim-primary text-white'
               : 'border-slate-200 bg-white text-slate-700 hover:border-pysim-primary/60'}`}
           >
@@ -259,15 +259,15 @@ function CreationList() {
                   <PictureView colors={colorsFromGrid(c.grid)} width={c.size} height={c.size} label={title} />
                   <span className="text-sm font-bold leading-snug text-slate-900">{title}</span>
                   {c.mine || c.creator_name ? (
-                    <span className="-mt-1.5 truncate text-[11px] text-slate-500">
+                    <span className="-mt-1.5 truncate text-xs text-slate-500">
                       {c.mine ? t('picture.creations.mine') : t('picture.creations.by', { name: c.creator_name })}
                     </span>
                   ) : null}
-                  <span className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
+                  <span className="flex flex-wrap items-center gap-1.5 text-xs font-semibold">
                     <span className="rounded bg-slate-100 px-1.5 py-0.5 text-slate-700">{c.size}×{c.size}</span>
                     <span className={`rounded px-1.5 py-0.5 ${c.match_rule === 'approx' ? 'bg-amber-100 text-amber-900' : 'bg-sky-100 text-sky-900'}`}>{rule}</span>
                   </span>
-                  <span className="mt-auto flex flex-wrap items-center justify-between gap-1.5 text-[11px] font-semibold">
+                  <span className="mt-auto flex flex-wrap items-center justify-between gap-1.5 text-xs font-semibold">
                     <span className="text-amber-800">{t('picture.creations.reward', { coins: c.coin_reward })}</span>
                     {c.cleared ? <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-emerald-900">{t('picture.cleared')}</span> : null}
                   </span>

@@ -37,6 +37,7 @@ const {
   PICTURE_PUZZLES_VERSION,
   PICTURE_CREATIONS_VERSION,
   PICTURE_CREATIONS_BY_PLAYERS_VERSION,
+  PROBLEM_ENGLISH_VERSION,
   MINI_GAME_CHOICES_VERSION,
   SCHEMA_CLEANUP_VERSION,
   TUTORIALS_SEEN_VERSION,
@@ -327,7 +328,15 @@ const createPictureCreationsByPlayersMigration = (up, signature) => defineMigrat
   up,
 });
 
+const createProblemEnglishMigration = (up, signature) => defineMigration({
+  version: PROBLEM_ENGLISH_VERSION,
+  name: 'problem_english_text',
+  signature: signatureFor(up, signature),
+  up,
+});
+
 module.exports = {
+  createProblemEnglishMigration,
   createPicturePuzzlesMigration,
   createPictureCreationsMigration,
   createPictureCreationsByPlayersMigration,

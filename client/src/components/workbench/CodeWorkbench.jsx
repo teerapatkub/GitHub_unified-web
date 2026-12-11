@@ -131,7 +131,7 @@ export function FileTab({ name, active, onSelect, onDelete, deleteLabel }) {
         type="button"
         onClick={onSelect}
         aria-pressed={active}
-        className="py-1.5 pl-3 pr-2"
+        className="self-stretch py-1.5 pl-3 pr-2"
       >
         {name}
       </button>

@@ -200,12 +200,14 @@ npm run mark:gradable # (--apply) คำนวณ is_auto_gradable ใหม่
 
 ## สองภาษา — โจทย์ทุกข้อมีไทยและอังกฤษ
 
-โจทย์ทั้ง 192 ข้อมี `title_en` / `desc_en` (และ `hint_en` ถ้ามี hint ไทย) ครบทุกแถวใน `problems`
-เดิมมีแค่ Arcade 40 ข้อ อีก 152 ข้อสลับเป็น EN แล้วยังเป็นไทยอยู่
+โจทย์ทุกข้อมี `title_en` / `desc_en` (และ `hint_en` ถ้ามี hint ไทย) ครบทุกแถวใน `problems`
+81 ข้อสุดท้าย (บทเรียน 51–120 และโจทย์ Competitive ที่แอดมินเพิ่ม) เติมเมื่อ 2026-12-11
+ด้วย migration `server/migrate-problem-english.js` ที่แปลด้วยมือ
 
-**เติมด้วย `npm run translate:problems`** (`--mode`, `--ids`, `--limit`, `--force`, `--dry`)
-รันซ้ำได้และข้ามข้อที่แปลแล้ว ใช้โมเดลเดียวกับแชทบอท (`NVIDIA_API_KEY`/`NVIDIA_AI_MODEL`)
-**ห้ามชี้ไปคีย์ของตัวตรวจโค้ด Arcade**
+**เพิ่มโจทย์ใหม่ → เขียน migration ใหม่แบบเดียวกัน** (เขียนเฉพาะช่องที่ยังว่าง และเฉพาะแถวที่ชื่อไทยตรง)
+`npm run translate:problems` **ยังใช้ไม่ได้** เพราะยังเรียก `NVIDIA_API_KEY` ซึ่งโปรเจคเลิกใช้แล้ว
+ยังไม่ได้ย้ายไปใช้ Ollama ผ่าน `server/ai/llm.js` เหมือนส่วนอื่น ถ้าย้ายเมื่อไหร่
+**ห้ามชี้ไปโมเดลของตัวตรวจโค้ด**
 
 **แปลเฉพาะร้อยแก้ว** — title, description, hint เท่านั้น
 **ห้ามแตะ `starter_code`, `solution_code`, `test_cases`** เพราะคือสิ่งที่ใช้ตัดสินคำตอบ

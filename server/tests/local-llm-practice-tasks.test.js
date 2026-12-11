@@ -317,6 +317,22 @@ test('a problem drawn from the bank is worded in the request language, with the 
     assert.equal(refused.status, 400, 'three rerolls in total, in any language');
   });
 
+  // A task keeps the words it was handed out with. 81 problems had no English
+  // until 2026-12-11, so English tasks drawn before then hold the Thai fallback;
+  // the words come from the bank again on every load, so they turn English.
+  await t.test('a task handed out before its problem had English shows the English once it has', async () => {
+    await db.query('DELETE FROM learning_ai_tasks WHERE user_id = $1', [server.userId]);
+    const first = (await server.call(`/api/learning/ai-task?userId=${server.userId}&mode=exercise`, { method: 'GET', lang: 'en' })).body.task;
+    const { rows: [problem] } = await db.query('SELECT title_th, title_en, desc_th, desc_en FROM problems WHERE problem_id = $1', [first.problemId]);
+    await db.query('UPDATE learning_ai_tasks SET title = $2, instructions_json = $3 WHERE task_id = $1',
+      [first.taskId, problem.title_th, JSON.stringify([problem.desc_th])]);
+
+    const again = (await server.call(`/api/learning/ai-task?userId=${server.userId}&mode=exercise`, { method: 'GET', lang: 'en' })).body.task;
+    assert.equal(again.taskId, first.taskId, 'the same task, not a new draw');
+    assert.equal(again.title, problem.title_en);
+    assert.deepEqual(again.instructions, first.instructions);
+  });
+
   // The twin is the same problem and the same pay, and a task is paid once
   // however many languages it was opened in or how many submits race.
   await t.test('the other-language twin is the same problem and pays once', async (st) => {

@@ -466,7 +466,7 @@ function AppContent() {
       <ToastHost />
       <TheInfiniteGrid>
         {!hideNavbar && !isSimulationMode && (
-          <ModeEntryHeader mode={isLearningRoute ? 'learn' : undefined} user={user} onLogout={handleLogout} subnav={learningSubnav} />
+          <ModeEntryHeader mode={isLearningRoute ? 'learn' : undefined} user={user} pending={!authReady} onLogout={handleLogout} subnav={learningSubnav} />
         )}
 
         {/* Lumi's menu-bar tour: opens by itself on a new player's first visit

@@ -1056,7 +1056,7 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
                         </div>
                         <div>
                           <span className="block text-xs font-bold text-slate-700">{c.creator_name}</span>
-                          <span className="block text-label text-slate-400 font-semibold">
+                          <span className="block text-label text-slate-500 font-semibold">
                             {t('competitiveArena.card.challenge')} #{c.challenge_id} • {c.is_test ? t('competitiveArena.card.sourceTest') : String(c.creator_role || '').toLowerCase() === 'admin' ? t('competitiveArena.card.sourceAdmin') : t('competitiveArena.card.sourcePlayer')}
                           </span>
                         </div>
@@ -1071,7 +1071,7 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
                         <span className="rounded-full bg-blue-50 px-3 py-1 text-blue-600">
                           {t('competitiveArena.card.accepted', { n: Number(c.active_count || 0) })}
                         </span>
-                        <span className="rounded-full bg-emerald-50 px-3 py-1 text-emerald-600">
+                        <span className="rounded-full bg-emerald-50 px-3 py-1 text-emerald-700">
                           {t('competitiveArena.card.submitted', { n: Number(c.submission_count || 0) })}
                         </span>
                       </div>
@@ -1082,7 +1082,7 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
                       <h3 className="text-sm font-black text-slate-800">{getLocalizedTitle(c)}</h3>
                       <p className="text-xs text-slate-500 leading-relaxed font-medium whitespace-pre-wrap"><InlineCodeText text={getLocalizedDesc(c)} /></p>
                       
-                      <div className="flex items-center space-x-6 text-label text-slate-400 font-bold">
+                      <div className="flex items-center space-x-6 text-label text-slate-500 font-bold">
                         <span className="flex items-center space-x-1">
                           <Award className="h-3.5 w-3.5 text-yellow-500" />
                           <span className="text-slate-600">{c.reward} {t('competitiveArena.card.coins')}</span>
@@ -1198,7 +1198,7 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
 
                       {/* Solver count */}
                       <div className="flex items-center">
-                        <span className="text-label text-slate-400 font-bold">
+                        <span className="text-label text-slate-500 font-bold">
                           {t('competitiveArena.card.footer', { id: c.challenge_id, active: Number(c.active_count || 0), done: Number(c.submission_count || 0) })}
                         </span>
                       </div>
@@ -1417,7 +1417,7 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
                           <span className={`text-xs font-black ${isClaimed ? 'text-slate-400' : 'text-slate-700'}`}>
                             {getLocalizedMailTitle(mail)}
                           </span>
-                          <span className="text-label text-slate-400 font-bold">
+                          <span className="text-label text-slate-500 font-bold">
                             {new Date(mail.created_at).toLocaleDateString(i18n.language === 'th' ? 'th-TH' : 'en-US')}
                           </span>
                         </div>

@@ -1845,68 +1845,98 @@ app.get('/api/profile/:userId', async (req, res) => {
         );
         if (userRows.length === 0) return res.status(404).json({ error: msg(req, 'profile.userNotFound') });
         const user = userRows[0];
+        // Every query below needs only the player row, so they run at once:
+        // one after another they took about 2.4s against the hosted database.
+        const [
+            [equippedItems],
+            [ownedPics],
+            [modules],
+            [lessons],
+            [exerciseCounts],
+            [passedCounts],
+            [attemptedCounts],
+            [quizAttempts],
+            [quizKindRows],
+            [achievements],
+            [showcaseRows],
+            [statRows],
+            [historyRows],
+            streakDays,
+        ] = await Promise.all([
+            db.execute('SELECT item_id, name, name_en, asset_url, preview_image, effects FROM shop_items WHERE item_id IN (?, ?, ?)',
+                [user.equipped_profile_frame_id || 0, user.equipped_theme_id || 0, user.equipped_mouse_effect_id || 0]),
+            // Every picture this player could switch the avatar to (avatar.js).
+            db.execute(`SELECT si.item_id, si.name, si.name_en, si.asset_url FROM user_inventory ui
+                    JOIN shop_items si ON si.item_id = ui.item_id
+                   WHERE ui.user_id = ? AND si.item_type = 'PROFILE_PICTURE' AND si.is_active = 1
+                   ORDER BY si.item_id`,
+                [userId]),
+            db.execute('SELECT module_id, title, title_en, order_index, required_level FROM modules ORDER BY order_index, module_id'),
+            // Chapter order first: order_index restarts at 1 in every chapter, so
+            // sorting on it alone interleaved the chapters (1, 5, 8, 11, ...) and the
+            // "currently studying" card skipped from lesson 1 to lesson 5 (bug M1).
+            db.execute(`SELECT l.lesson_id, l.module_id, l.title, l.title_en, l.order_index
+                   FROM lessons l LEFT JOIN modules m ON m.module_id = l.module_id
+                  ORDER BY COALESCE(m.order_index, 0), l.module_id, l.order_index, l.lesson_id`),
+            db.execute('SELECT lesson_id, COUNT(*) AS total FROM exercises GROUP BY lesson_id'),
+            db.execute(`SELECT e.lesson_id, COUNT(DISTINCT s.exercise_id) AS passed
+                   FROM exercise_submissions s
+                   JOIN exercises e ON e.exercise_id = s.exercise_id
+                  WHERE s.user_id = ? AND s.is_passed = 1
+                  GROUP BY e.lesson_id`,
+                [userId]),
+            db.execute(`SELECT e.lesson_id, COUNT(DISTINCT s.exercise_id) AS attempted
+                   FROM exercise_submissions s
+                   JOIN exercises e ON e.exercise_id = s.exercise_id
+                  WHERE s.user_id = ?
+                  GROUP BY e.lesson_id`,
+                [userId]),
+            db.execute(`SELECT lesson_id, quiz_type, score, total_questions, updated_at, completed_at
+                   FROM lesson_quiz_attempts WHERE user_id = ?`,
+                [userId]),
+            // Which quizzes each lesson HAS, which is a different question from which
+            // ones this learner has taken: five lessons ship without a post-test.
+            db.execute('SELECT lesson_id, quiz_type FROM lesson_quizzes'),
+            db.execute(`SELECT a.achievement_id, a.code, a.icon, a.name, a.description, a.name_en, a.description_en,
+                        a.difficulty, a.reward_money, a.metric, a.threshold, ua.unlocked_at
+                   FROM achievements a
+                   LEFT JOIN user_achievements ua
+                          ON ua.achievement_id = a.achievement_id AND ua.user_id = ?
+                  WHERE a.is_active = 1
+                  ORDER BY (ua.unlocked_at IS NULL), a.achievement_id`,
+                [userId]),
+            db.execute(`SELECT achievement_id, display_order FROM user_profile_showcase
+                  WHERE user_id = ? ORDER BY display_order, achievement_id`,
+                [userId]),
+            db.execute(`SELECT matches_played, wins, best_rank, total_score, total_cash_earned
+                   FROM arcade_player_stats WHERE user_name = ? LIMIT 1`,
+                [user.username]),
+            db.execute(`SELECT room_id, room_code, room_name, difficulty, round_duration_mode,
+                        COUNT(*) AS rounds_played,
+                        SUM(round_score) AS match_score,
+                        SUM(pass_count) AS tests_passed,
+                        SUM(total_count) AS tests_total,
+                        MAX(match_ended_at) AS ended_at
+                   FROM arcade_round_history
+                  WHERE user_name = ? AND match_ended_at IS NOT NULL
+                  GROUP BY room_id, room_code, room_name, difficulty, round_duration_mode
+                  ORDER BY MAX(match_ended_at) DESC
+                  LIMIT 10`,
+                [user.username]),
+            computeUserStreak(db, userId),
+        ]);
 
-        const [equippedItems] = await db.execute(
-            'SELECT item_id, name, name_en, asset_url, preview_image, effects FROM shop_items WHERE item_id IN (?, ?, ?)',
-            [user.equipped_profile_frame_id || 0, user.equipped_theme_id || 0, user.equipped_mouse_effect_id || 0]
-        );
         const equipped = (id) => equippedItems.find(item => Number(item.item_id) === Number(id));
         const frameRow = equipped(user.equipped_profile_frame_id);
         const themeRow = equipped(user.equipped_theme_id);
         const mouseRow = equipped(user.equipped_mouse_effect_id);
 
-        // Every picture this player could switch the avatar to (avatar.js).
-        const [ownedPics] = await db.execute(
-            `SELECT si.item_id, si.name, si.name_en, si.asset_url FROM user_inventory ui
-                JOIN shop_items si ON si.item_id = ui.item_id
-               WHERE ui.user_id = ? AND si.item_type = 'PROFILE_PICTURE' AND si.is_active = 1
-               ORDER BY si.item_id`,
-            [userId]
-        );
         const avatarOptions = avatarPickerOptions({ user, ownedPictures: ownedPics });
 
         // --- curriculum -----------------------------------------------------
         // A lesson's progress is measured against what it actually contains: the
         // pre-quiz, the post-quiz, and however many exercises hang off it. There
         // is no per-slide tracking in the schema, so those are the honest steps.
-        const [modules] = await db.execute(
-            'SELECT module_id, title, title_en, order_index, required_level FROM modules ORDER BY order_index, module_id'
-        );
-        // Chapter order first: order_index restarts at 1 in every chapter, so
-        // sorting on it alone interleaved the chapters (1, 5, 8, 11, ...) and the
-        // "currently studying" card skipped from lesson 1 to lesson 5 (bug M1).
-        const [lessons] = await db.execute(
-            `SELECT l.lesson_id, l.module_id, l.title, l.title_en, l.order_index
-               FROM lessons l LEFT JOIN modules m ON m.module_id = l.module_id
-              ORDER BY COALESCE(m.order_index, 0), l.module_id, l.order_index, l.lesson_id`
-        );
-        const [exerciseCounts] = await db.execute(
-            'SELECT lesson_id, COUNT(*) AS total FROM exercises GROUP BY lesson_id'
-        );
-        const [passedCounts] = await db.execute(
-            `SELECT e.lesson_id, COUNT(DISTINCT s.exercise_id) AS passed
-               FROM exercise_submissions s
-               JOIN exercises e ON e.exercise_id = s.exercise_id
-              WHERE s.user_id = ? AND s.is_passed = 1
-              GROUP BY e.lesson_id`,
-            [userId]
-        );
-        const [attemptedCounts] = await db.execute(
-            `SELECT e.lesson_id, COUNT(DISTINCT s.exercise_id) AS attempted
-               FROM exercise_submissions s
-               JOIN exercises e ON e.exercise_id = s.exercise_id
-              WHERE s.user_id = ?
-              GROUP BY e.lesson_id`,
-            [userId]
-        );
-        const [quizAttempts] = await db.execute(
-            `SELECT lesson_id, quiz_type, score, total_questions, updated_at, completed_at
-               FROM lesson_quiz_attempts WHERE user_id = ?`,
-            [userId]
-        );
-        // Which quizzes each lesson HAS, which is a different question from which
-        // ones this learner has taken: five lessons ship without a post-test.
-        const [quizKindRows] = await db.execute('SELECT lesson_id, quiz_type FROM lesson_quizzes');
 
         const exTotal = new Map(exerciseCounts.map(r => [Number(r.lesson_id), Number(r.total)]));
         const exPassed = new Map(passedCounts.map(r => [Number(r.lesson_id), Number(r.passed)]));
@@ -1994,21 +2024,6 @@ app.get('/api/profile/:userId', async (req, res) => {
         const exercisesPassedAll = lessonProgress.reduce((sum, l) => sum + l.exercises_passed, 0);
 
         // --- achievements ---------------------------------------------------
-        const [achievements] = await db.execute(
-            `SELECT a.achievement_id, a.code, a.icon, a.name, a.description, a.name_en, a.description_en,
-                    a.difficulty, a.reward_money, a.metric, a.threshold, ua.unlocked_at
-               FROM achievements a
-               LEFT JOIN user_achievements ua
-                      ON ua.achievement_id = a.achievement_id AND ua.user_id = ?
-              WHERE a.is_active = 1
-              ORDER BY (ua.unlocked_at IS NULL), a.achievement_id`,
-            [userId]
-        );
-        const [showcaseRows] = await db.execute(
-            `SELECT achievement_id, display_order FROM user_profile_showcase
-              WHERE user_id = ? ORDER BY display_order, achievement_id`,
-            [userId]
-        );
         const showcaseOrder = new Map(showcaseRows.map(r => [Number(r.achievement_id), Number(r.display_order)]));
 
         const achievementItems = achievements.map(a => ({
@@ -2029,32 +2044,12 @@ app.get('/api/profile/:userId', async (req, res) => {
         }));
 
         // --- arcade ---------------------------------------------------------
-        const [statRows] = await db.execute(
-            `SELECT matches_played, wins, best_rank, total_score, total_cash_earned
-               FROM arcade_player_stats WHERE user_name = ? LIMIT 1`,
-            [user.username]
-        );
         const st = statRows[0] || {};
         const matchesPlayed = Number(st.matches_played || 0);
         const wins = Number(st.wins || 0);
 
-        const [historyRows] = await db.execute(
-            `SELECT room_id, room_code, room_name, difficulty, round_duration_mode,
-                    COUNT(*) AS rounds_played,
-                    SUM(round_score) AS match_score,
-                    SUM(pass_count) AS tests_passed,
-                    SUM(total_count) AS tests_total,
-                    MAX(match_ended_at) AS ended_at
-               FROM arcade_round_history
-              WHERE user_name = ? AND match_ended_at IS NOT NULL
-              GROUP BY room_id, room_code, room_name, difficulty, round_duration_mode
-              ORDER BY MAX(match_ended_at) DESC
-              LIMIT 10`,
-            [user.username]
-        );
 
         const progress = levels.progressFor(user.level, user.xp);
-        const streakDays = await computeUserStreak(db, userId);
 
         res.json({
             user: {
@@ -2303,7 +2298,13 @@ app.get('/api/learning/ai-task', async (req, res) => {
             [userId, normalizedMode, lang]
         );
         if (existingRows.length > 0) {
-            return res.json({ success: true, task: serializeLearningTask(existingRows[0]), source: 'existing' });
+            // A bank task is worded from its problem again on every load, so
+            // English added to a problem after the task was handed out (81
+            // problems on 2026-12-11) reaches it. Code, tests and pay are as saved.
+            const task = serializeLearningTask(existingRows[0]);
+            const reworded = await twinOfActiveTask(existingRows[0], lang);
+            if (reworded) Object.assign(task, { title: reworded.title, instructions: reworded.instructions });
+            return res.json({ success: true, task, source: 'existing' });
         }
         // The app asks this on every load, before the learner has opened the
         // page. Creating a task then could mean asking the model, which serves
@@ -7810,6 +7811,7 @@ const {
   createPicturePuzzlesMigration,
   createPictureCreationsMigration,
   createPictureCreationsByPlayersMigration,
+  createProblemEnglishMigration,
   createAiTaskLangMigration,
   createBilingualFeedbackMigration,
   createContentEnMigration,
@@ -8064,6 +8066,11 @@ const applicationMigrations = [
   createPictureCreationsByPlayersMigration(
     () => require('./migrate-picture-creations-by-players').migratePictureCreationsByPlayers(db),
     require('fs').readFileSync(require.resolve('./migrate-picture-creations-by-players'), 'utf8'),
+  ),
+  // English for the 81 problems that were still Thai-only (2026-12-11).
+  createProblemEnglishMigration(
+    () => require('./migrate-problem-english').migrateProblemEnglish(db),
+    require('fs').readFileSync(require.resolve('./migrate-problem-english'), 'utf8'),
   ),
 ];
 

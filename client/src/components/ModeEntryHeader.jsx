@@ -29,7 +29,11 @@ const pageLabels = {
 // header, not a bar of its own under it: as a separate bar it sat outside the
 // page on the plain grid backdrop, ignored the theme, and was hidden on the
 // coding pages, so there was no way back from Debug Lab to the other two.
-export default function ModeEntryHeader({ mode, user, children, onNavigate, onLogout, subnav }) {
+// `pending`: the session is still being checked, so `user` is not known yet.
+// The bar then shows placeholders instead of a level-1, zero-coin player with
+// the game modes locked, which flashed for every signed-in player on load.
+// The route guards still decide access; this is presentation only.
+export default function ModeEntryHeader({ mode, user, children, onNavigate, onLogout, subnav, pending = false }) {
   const { t, i18n } = useTranslation();
   const { pathname } = useLocation();
   const isThai = i18n.language.startsWith('th');
@@ -41,7 +45,8 @@ export default function ModeEntryHeader({ mode, user, children, onNavigate, onLo
   const [moreOpen, setMoreOpen] = useState(false);
   const moreRef = useRef(null);
   const moreId = useId();
-  const unlocked = canEnterGameModes(user);
+  const waiting = pending && !user;
+  const unlocked = waiting || canEnterGameModes(user);
   const currentMode = modes.find((item) => item.id === mode);
   // The full path first (/profile/appearance), then its first segment.
   const pageLabel = pageLabels[pathname] || pageLabels['/' + pathname.split('/')[1]];
@@ -124,10 +129,10 @@ export default function ModeEntryHeader({ mode, user, children, onNavigate, onLo
               }}>
                 <summary className="mode-entry-button app-profile-trigger" aria-label={profileLabel} title={profileLabel}>
                   <span className="app-profile-avatar">
-                    {avatar ? <img src={avatar} alt="" referrerPolicy="no-referrer" className="app-profile-picture" /> : <span className="app-profile-initial">{String(user?.username || '?').trim().charAt(0).toUpperCase()}</span>}
+                    {waiting ? <span className="app-profile-initial mode-entry-placeholder" aria-hidden="true" /> : avatar ? <img src={avatar} alt="" referrerPolicy="no-referrer" className="app-profile-picture" /> : <span className="app-profile-initial">{String(user?.username || '?').trim().charAt(0).toUpperCase()}</span>}
                     {frame && <img src={frame} alt="" className="app-profile-frame" />}
                   </span>
-                  <span className="app-profile-name">{user?.username}<small>LV. {levelOf(user)}</small></span>
+                  {!waiting && <span className="app-profile-name">{user?.username}<small>LV. {levelOf(user)}</small></span>}
                 </summary>
                 <div className="app-profile-dropdown">
                   <Link to="/profile" onClick={(event) => handleLink(event, '/profile')}>{t('modeHeader.viewProfile')}</Link>
@@ -136,8 +141,8 @@ export default function ModeEntryHeader({ mode, user, children, onNavigate, onLo
                   {onLogout && <button type="button" onClick={(event) => { event.currentTarget.closest('details').open = false; onLogout(); }}><LogOut aria-hidden="true" />{t('modeHeader.logout')}</button>}
                 </div>
               </details>
-              <div className="mode-entry-balance" data-tour="coins" aria-label={t('modeHeader.coins')} title={`${t('modeHeader.coins')}: ${exactCoins(user?.virtual_currency ?? user?.coins ?? 0)}`}>
-                <Coins aria-hidden="true" /><span>{displayCoins(user?.virtual_currency ?? user?.coins ?? 0)}</span>
+              <div className="mode-entry-balance" data-tour="coins" aria-label={t('modeHeader.coins')} aria-busy={waiting || undefined} title={waiting ? undefined : `${t('modeHeader.coins')}: ${exactCoins(user?.virtual_currency ?? user?.coins ?? 0)}`}>
+                <Coins aria-hidden="true" />{waiting ? <span className="mode-entry-placeholder mode-entry-placeholder--coins" aria-hidden="true" /> : <span>{displayCoins(user?.virtual_currency ?? user?.coins ?? 0)}</span>}
               </div>
               {children}
               <div

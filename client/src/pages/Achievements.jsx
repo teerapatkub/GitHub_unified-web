@@ -105,7 +105,7 @@ export default function Achievements({ user }) {
                                             <p className="text-sm text-pysim-on-surface-variant">{contentDescription(i18n.language, ach)}</p>
                                             <div className="mt-2 flex flex-wrap items-center gap-3">
                                                 {Number(ach.reward_money) > 0 && (
-                                                    <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-600">
+                                                    <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-700">
                                                         <Coins size={14} /> {Number(ach.reward_money).toLocaleString()}
                                                     </span>
                                                 )}
@@ -125,7 +125,7 @@ export default function Achievements({ user }) {
                                             </div>
                                         </div>
 
-                                        <span className={`text-sm font-bold flex-shrink-0 ${unlocked ? 'text-emerald-600' : 'text-pysim-outline'}`}>
+                                        <span className={`text-sm font-bold flex-shrink-0 ${unlocked ? 'text-emerald-700' : 'text-pysim-outline'}`}>
                                             {unlocked ? t('achievements.done') : t('achievements.locked')}
                                         </span>
                                     </div>
@@ -136,7 +136,7 @@ export default function Achievements({ user }) {
                 )}
 
                 <button onClick={() => navigate('/learn')}
-                    className={`mt-10 text-pysim-outline hover:text-pysim-primary text-sm font-bold transition-colors uppercase tracking-widest ${mounted ? 'opacity-100' : 'opacity-0'}`}>
+                    className={`mt-10 inline-flex min-h-11 items-center px-2 text-pysim-on-surface-variant hover:text-pysim-primary text-sm font-bold transition-colors uppercase tracking-widest ${mounted ? 'opacity-100' : 'opacity-0'}`}>
                     ← {t('achievements.back')}
                 </button>
             </div>

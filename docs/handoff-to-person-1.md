@@ -1526,3 +1526,34 @@ locale ส่วนใหม่ `lessonLock.*`, เทส `server/tests/lesson-q
 ผู้ใช้ขอให้หน้า `/exercise` และ `/story` แสดงภาพพื้นหลังของธีมจากร้านค้าเหมือน Arcade
 - `client/src/App.jsx`: `<main>` ของสองหน้านี้ได้คลาส `app-theme-art` (กฎอยู่ใน `client/src/index.css` ข้างกฎภาพธีมเดิม) ไม่มีธีม = ไม่เปลี่ยน
 - `client/src/pages/MiNi_Game.jsx`: เอา `bg-slate-50` ออกจากกรอบนอกสุดของหน้า (บรรทัด ~1306) เพราะทับภาพธีม ไม่มีธีมก็ยังเป็นสีเดิมเพราะพื้นของแอปเป็นสีเดียวกัน
+
+## 2026-12-11 (ต่อ): แก้ UI จากการตรวจหน้าเว็บ (contrast, ขนาดปุ่ม, แถบเมนู)
+
+ผู้ใช้สั่งแก้ข้อ 1–5 จากการตรวจ UI ทุกหน้า แตะไฟล์นอกขอบเขตดังนี้ (เปลี่ยนแค่คลาสสี/ขนาด ไม่เปลี่ยนการทำงาน):
+
+**Person 1:**
+- `client/src/pages/LearningPage.jsx` บรรทัด ~512–514: ป้าย "ล็อก" / "ทำบทก่อนหน้าให้เสร็จก่อน" เปลี่ยนตัวอักษรจาก `text-pysim-outline` เป็น `text-pysim-on-surface` (contrast 3.56 → ~9)
+- `client/src/pages/Achievements.jsx`: แต้ม `text-amber-600` → `text-amber-700`, "สำเร็จ" `text-emerald-600` → `text-emerald-700`, ปุ่ม "← กลับหน้าหลัก" สูงขั้นต่ำ 44px (เดิม 20px)
+- `client/src/pages/LeaderboardPage.jsx`: เลขอันดับ `text-slate-400` → `text-slate-500`, สีตัวเลขบอร์ด XP และเหรียญจาก `-600` → `-700`
+- `client/src/components/workbench/OutputPanel.jsx`: ข้อความว่างในช่องผลลัพธ์ (พื้นดำ) `text-slate-500` → `text-slate-400` (3.93 → ~7)
+- `client/src/components/workbench/CodeWorkbench.jsx`: ปุ่มชื่อไฟล์ใน `FileTab` ยืดเต็มความสูงแท็บ (`self-stretch`)
+
+**Person 2:** `client/src/pages/CompetitiveArena.jsx` บรรทัดข้อมูลโจทย์ `text-slate-400` → `text-slate-500` (2.56 → 4.76) และป้าย "ส่งแล้ว" `text-emerald-600` → `text-emerald-700`
+
+**แถบเมนู (ใช้ร่วมกัน):** `ModeEntryHeader.jsx` รับ prop ใหม่ `pending` ระหว่างตรวจ session แสดงที่ว่างแทนเหรียญ 0, รูป "?" และตัวล็อกโหมด (`App.jsx` ส่ง `pending={!authReady}`) การตัดสินสิทธิ์ยังอยู่ที่ route guard เหมือนเดิม และบนมือถือแถบย่อยหน้าเรียนเป็น 4 คอลัมน์เท่ากัน ไม่ต้องเลื่อนซ้ายขวา
+
+**ต่อ (ข้อ 6–9):**
+- `server/server.js` `GET /api/profile/:userId`: query 13 ตัวกับ `computeUserStreak` ที่ต้องใช้แค่แถวผู้เล่น เปลี่ยนจากรันทีละตัวเป็น `Promise.all` ชุดเดียว (SQL และผลลัพธ์เหมือนเดิมทุกตัว) เวลาตอบบน dev ลดจาก ~2.4 วินาทีเหลือ ~1.1–1.4 วินาที เทส `auth`, `english-names`, `lesson-order-and-tiers` ผ่าน 36/36
+- `client/src/pages/ShopPage.jsx`: ตัวนับในแท็บ ทั้งหมด/ยังไม่มี/มีแล้ว ซ่อนไว้จนโหลดเสร็จ (เดิมขึ้น 0); การ์ดเซ็ตธีมบนจอ < 640px ย้ายป้ายราคาประหยัดไปไว้เหนือชื่อเซ็ต และลด padding เป็น `px-4`
+
+## 2026-12-11 (ต่อ): คำแปลภาษาอังกฤษของโจทย์ 81 ข้อ + Debug Lab/Challenge ดึงคำจากคลังทุกครั้ง
+
+- **migration ใหม่ `server/migrate-problem-english.js`** (version `202612110003`): ใส่ `title_en`/`desc_en` ให้โจทย์บทเรียน 51–120 และโจทย์ Competitive 145–152, 200–202
+  - เขียนเฉพาะช่องที่ยังว่าง และเฉพาะแถวที่ `title_th` ตรงกับที่แปลไว้
+  - ไม่แตะ `starter_code`, `solution_code`, `test_cases`
+  - ข้อ 151 และ 152 คงคำไทยที่โปรแกรมต้องพิมพ์ไว้ตามตัวอักษร
+- **`server/server.js` `GET /api/learning/ai-task`**: งาน Debug Lab/Challenge ที่หยิบจากคลังโจทย์ ตอนนี้ดึงชื่อและคำอธิบายจาก `problems` ใหม่ทุกครั้งที่โหลด (ใช้ `twinOfActiveTask`)
+  - เดิมใช้คำที่บันทึกไว้ตอนแจกงาน งาน EN ที่แจกก่อนมีคำแปลจึงค้างเป็นภาษาไทย
+  - โค้ด เทส และรางวัล ยังใช้ตามที่บันทึกไว้เหมือนเดิม
+  - เทส: `tests/local-llm-practice-tasks.test.js`
+- **ข้อสังเกตในข้อมูลเดิม**: คำอธิบายภาษาไทยของข้อ 104–106 ไม่มี backslash (`r"d+"` แทน `r"\d+"`) แต่ฝั่งอังกฤษเขียนถูกแล้ว ส่วนภาษาไทยยังไม่ได้แก้

@@ -94,7 +94,7 @@ function PodiumCard({ row, board, isMe, lb }) {
 // level, and "cosmetics owned" was the weakest ranking; the server still
 // answers both if they come back.
 const BOARD_DEFS = [
-    { key: 'xp', tone: 'text-emerald-600', format: (row) => `${row.metric.toLocaleString()} XP` },
+    { key: 'xp', tone: 'text-emerald-700', format: (row) => `${row.metric.toLocaleString()} XP` },
     {
         key: 'arcade_winrate', tone: 'text-rose-600', format: (row) => `${row.metric}%`,
         detail: (row, lb) => (row.metric_detail
@@ -103,7 +103,7 @@ const BOARD_DEFS = [
     },
     { key: 'competitive', tone: 'text-blue-600', format: (row, lb) => lb('boards.competitive.format', { value: row.metric }) },
     // Balances stop at 99,999 on screen (utils/coins.js); the order is still by the real amount.
-    { key: 'coins', tone: 'text-amber-600', format: (row) => `🪙 ${displayCoins(row.metric)}` },
+    { key: 'coins', tone: 'text-amber-700', format: (row) => `🪙 ${displayCoins(row.metric)}` },
 ];
 
 function boardsFor(lb) {
@@ -274,7 +274,7 @@ export default function LeaderboardPage({ user }) {
                                 className={`flex items-center gap-3 px-3 sm:px-5 py-4 border-b border-slate-100 last:border-0 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-sky-600
                                   ${isMe ? 'bg-pysim-primary/5' : ''}`}
                               >
-                                <span className="w-10 text-center text-sm font-black text-slate-400">
+                                <span className="w-10 text-center text-sm font-black text-slate-500">
                                   #{row.rank}
                                 </span>
 

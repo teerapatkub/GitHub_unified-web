@@ -509,9 +509,9 @@ const ModuleAccordion = ({
                   const isLessonLocked = levelLocked || sequenceLocked;
 
                   const lessonStatus = levelLocked
-                    ? { label: t("learning.statusLocked"), className: "bg-pysim-surface-dim text-pysim-outline" }
+                    ? { label: t("learning.statusLocked"), className: "bg-pysim-surface-dim text-pysim-on-surface" }
                     : sequenceLocked
-                      ? { label: t("learning.statusFinishPrevious"), className: "bg-pysim-surface-dim text-pysim-outline" }
+                      ? { label: t("learning.statusFinishPrevious"), className: "bg-pysim-surface-dim text-pysim-on-surface" }
                       : getLessonStatus(lesson);
 
                   const lockReason = levelLocked

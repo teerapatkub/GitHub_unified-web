@@ -437,7 +437,7 @@ export default function ShopPage() {
                             onClick={() => setOwnership(tab.id)}
                             className={`rounded-lg px-4 py-2 text-sm font-bold transition-colors ${ownership === tab.id ? 'bg-pysim-primary text-white' : 'text-pysim-on-surface-variant hover:bg-pysim-surface-low'}`}>
                             {tab.label}
-                            <span className={`ml-1.5 rounded-full px-1.5 text-xs ${ownership === tab.id ? 'bg-white/25' : 'bg-pysim-surface-low'}`}>{ownershipCounts[tab.id]}</span>
+                            {!loading && <span className={`ml-1.5 rounded-full px-1.5 text-xs ${ownership === tab.id ? 'bg-white/25' : 'bg-pysim-surface-low'}`}>{ownershipCounts[tab.id]}</span>}
                         </button>
                     ))}
                 </div>
@@ -461,9 +461,11 @@ export default function ShopPage() {
                             {visibleSets.map((set) => (
                                 <div key={set.set_key}
                                     className={`w-[85%] shrink-0 snap-start sm:w-[60%] lg:w-auto bg-white rounded-xl whisper-shadow overflow-hidden flex flex-col ${set.fully_owned ? 'ring-2 ring-pysim-success-strong/40' : ''}`}>
-                                    <div className="px-6 pt-5 pb-4 border-b border-pysim-outline/10">
-                                        <div className="flex items-start justify-between gap-3">
-                                            <div>
+                                    <div className="px-4 pt-5 pb-4 border-b border-pysim-outline/10 sm:px-6">
+                                        {/* On a phone the badge sits above the title: beside it, it
+                                            squeezed the description to a word or two per line. */}
+                                        <div className="flex flex-col-reverse items-start gap-2 sm:flex-row sm:justify-between sm:gap-3">
+                                            <div className="min-w-0">
                                                 <h3 className="text-xl font-black text-pysim-on-surface">{pickLocalized(lang, set.name_en, set.name_th)}</h3>
                                                 <p className="mt-1 text-sm text-pysim-on-surface-variant">{pickLocalized(lang, set.description_en, set.description_th)}</p>
                                             </div>
@@ -472,7 +474,7 @@ export default function ShopPage() {
                                                     <CheckCircle size={14} /> {t('shop.setComplete')}
                                                 </span>
                                             ) : (
-                                                <div className="flex shrink-0 flex-col items-end gap-1.5">
+                                                <div className="flex shrink-0 flex-wrap items-center gap-1.5 sm:flex-col sm:items-end">
                                                     {set.savings > 0 && (
                                                         <span className="rounded-lg bg-pysim-primary/10 px-3 py-1.5 text-xs font-black text-pysim-primary">
                                                             {t('shop.save')} {coins(set.savings)}
@@ -488,7 +490,7 @@ export default function ShopPage() {
                                         </div>
                                     </div>
 
-                                    <div className="grid grid-cols-3 gap-3 px-6 py-5">
+                                    <div className="grid grid-cols-3 gap-3 px-4 py-5 sm:px-6">
                                         {set.items.map((item) => (
                                             <div key={item.item_id} className="text-center">
                                                 <div className="relative h-24 rounded-lg bg-pysim-surface-low flex items-center justify-center overflow-hidden">
@@ -520,7 +522,7 @@ export default function ShopPage() {
                                         ))}
                                     </div>
 
-                                    <div className="mt-auto flex items-end justify-between gap-4 px-6 pb-5">
+                                    <div className="mt-auto flex items-end justify-between gap-4 px-4 pb-5 sm:px-6">
                                         <div>
                                             <p className="text-xs text-pysim-outline line-through">
                                                 {t('shop.separately')} {coins(set.individual_total)} {t('shop.coins')}

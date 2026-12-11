@@ -58,7 +58,7 @@ export default function PictureGuide({ className = '' }) {
                 <div className="min-w-0 flex-1">
                   <h3 className="text-sm font-bold text-slate-900">{text.title}</h3>
                   <p className="mt-0.5 text-xs leading-relaxed text-slate-600">{text.text}</p>
-                  <pre className="mt-2 overflow-x-auto rounded-md bg-slate-900 px-2.5 py-2 font-mono text-[11px] leading-snug text-slate-100"><code>{p.code}</code></pre>
+                  <pre className="mt-2 overflow-x-auto rounded-md bg-slate-900 px-2.5 py-2 font-mono text-xs leading-snug text-slate-100"><code>{p.code}</code></pre>
                   <p className="mt-1.5 text-xs leading-relaxed text-pysim-primary">
                     <span className="font-bold">{t('picture.guide.more')}</span> {text.more}
                   </p>

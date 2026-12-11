@@ -1,0 +1,202 @@
+// English for the problems that were still Thai-only on 2026-12-11: the
+// file-handling to testing lessons (51-120) and the Competitive problems
+// admins added (145-152, 200-202). Translated by hand instead of by
+// scripts/translate-problems.js, which still points at a hosted model the
+// project no longer uses.
+//
+// Only prose is written: title_en and desc_en. No hint is involved (none of
+// these problems has a Thai hint), and starter_code, solution_code and
+// test_cases are never read or touched, so no learner's mark can change.
+//
+// A cell is written only when it is still empty, and only on the row whose
+// Thai title is the one translated here, so English an admin already wrote is
+// kept, and a database where that id holds another problem is left alone.
+//
+// Problems 151 and 152 must print Thai. Their English descriptions keep those
+// words exactly (tests/problem-english.test.js, scripts/bilingual-check.js).
+//
+// The Thai descriptions of 104-106 lost the backslash of \d and \w on the way
+// into the seed; the English gives the pattern the solution really uses.
+//
+// This runs once per database, so a later translation ships as a new migration.
+const TRANSLATIONS = [
+  [51, 'เปิดไฟล์ในโหมดอ่าน', 'Open a file for reading',
+    'Open the file "data.txt" in text read mode ("r"), store it in a variable `f`, then close it with `f.close()`.'],
+  [52, 'อ่านข้อมูลทั้งไฟล์', 'Read a whole file',
+    'Open the file "data.txt", read all of its text into a variable `content`, show it with print(), then close the file properly.'],
+  [53, 'อ่านไฟล์ทีละบรรทัด', 'Read a file line by line',
+    'Open the file "data.txt", use the `.readline()` method to read the first line and show it, then close the file.'],
+  [54, 'เขียนข้อความลงไฟล์', 'Write text to a file',
+    'Open the file "output.txt" in write mode ("w"), write the text "Learning Python" into it, then close the file.'],
+  [55, 'ใช้งาน Context Manager (with)', 'Use a context manager (with)',
+    'Use `with open("note.txt", "w") as f:` to write the text "Python File I/O" into the file, without calling `f.close()` yourself.'],
+  [56, 'ดักจับการหารด้วยศูนย์', 'Catch division by zero',
+    'Read an integer x, then print the result of 10 divided by x. Use try...except to catch ZeroDivisionError and print "Error: Cannot divide by zero" if it happens.'],
+  [57, 'ดักจับการแปลงชนิดข้อมูล', 'Catch a failed type conversion',
+    'Read a line of text into a variable and try to convert it to an int. If that works, print the number. If a ValueError happens, print "Invalid number".'],
+  [58, 'การใช้งานบล็อก else', 'Use the else block',
+    'Read a value x. If it converts to an int without an error, the `else` block runs and prints "Success: [x]". If the conversion fails, print "Error".'],
+  [59, 'การใช้งานบล็อก finally', 'Use the finally block',
+    'Read a value x and print the result of 100 / x. Whether or not an error happens, the `finally` block must always print "Execution Complete".'],
+  [60, 'จัดการ Error หลายประเภท', 'Handle several kinds of error',
+    'Read a number x and calculate `50 / x`. Use try...except to catch both `ValueError` and `ZeroDivisionError`; if either happens, print "Invalid Input".'],
+  [61, 'สร้าง Class และ Object', 'Create a class and an object',
+    'Create a class named `Dog` and an object named `my_dog`, then use print() to show the type of that object (print `type(my_dog).__name__`).'],
+  [62, 'การใช้งาน Constructor (__init__)', 'Use a constructor (__init__)',
+    'Create a class `Person` whose constructor takes `name` and `age` and stores them as attributes. Create an object `p` with "John" and 25, then print `p.name`.'],
+  [63, 'สร้าง Method แสดงข้อมูล', 'Create a method that shows information',
+    'Create a class `Car` with `brand` and `model` set in `__init__`, and add a method `show_info(self)` that returns text in the form `"[brand] [model]"`. Create a car and call the method.'],
+  [64, 'คำนวณพื้นที่สี่เหลี่ยมด้วย OOP', 'Rectangle area with OOP',
+    'Create a class `Rectangle` that takes `width` and `height`, with a method `get_area(self)` that calculates the area (width * height). Create one 5 wide and 4 high, then print its area.'],
+  [65, 'คลาสบัญชีธนาคาร', 'A bank account class',
+    'Create a class `Account` that takes a starting `balance`, with a method `deposit(self, amount)` that adds money and `get_balance(self)` that returns the balance. Open an account with 1000, deposit 500, then print the final balance.'],
+  [66, 'สืบทอดคลาสพื้นฐาน', 'Basic class inheritance',
+    'Create a parent class `Animal` with a method `eat(self)` that returns `"Eating..."`, and a child class `Dog` that inherits from `Animal`. Create a `Dog` object and print the result of calling `eat()`.'],
+  [67, 'การใช้ super() ใน Constructor', 'Use super() in a constructor',
+    'Create a parent class `Person` that takes `name` in `__init__`, and a child class `Student` that uses `super().__init__(name)` to inherit `name`. Create a Student named "Alice", then print its `name`.'],
+  [68, 'เพิ่มเมธอดใหม่ในคลาสลูก', 'Add a new method in a child class',
+    'Create a parent class `Vehicle` with a `brand` attribute, and a child class `Car` that adds a method `drive(self)` returning `"[brand] is driving"`. Create a Car with brand "Honda" and call `drive()`.'],
+  [69, 'การเขียนทับเมธอด (Overriding)', 'Overriding a method',
+    'Create a parent class `Bird` with a method `speak(self)` that returns `"Chirp"`, and a child class `Duck` that overrides `speak(self)` to return `"Quack"`. Create a Duck and print the result of `speak()`.'],
+  [70, 'ส่งพารามิเตอร์ไปกับ Requests', 'Send parameters with Requests',
+    'Given `payload = {"search": "python", "page": 1}`, send a GET request to `"https://api.example.com/search"` with the parameters passed as `params=payload`, then print the URL that was actually built (`response.url`).'],
+  [71, 'ระบบเงินเดือนพนักงาน', 'Employee salaries',
+    'Create a parent class `Employee` that takes `salary`, and a child class `Manager` that overrides `get_salary(self)` to return the salary plus a 5000 bonus. Create a Manager with a starting salary of 30000, then print the total salary.'],
+  [72, 'รากที่สองด้วย math', 'Square root with math',
+    'Import the `math` module and use `math.sqrt()` to find the square root of 81, then print the result.'],
+  [73, 'คำนวณเส้นรอบวงกลม', 'Circumference of a circle',
+    'Given the radius `r = 7`, import the `math` module, calculate the circumference with `2 * math.pi * r`, then print the result (it is an approximate value).'],
+  [74, 'สุ่มตัวเลขด้วย random', 'A random number with random',
+    'Import the `random` module and use `random.randint(1, 10)` to pick a random whole number from 1 to 10 (the test case simulates the result as 7).'],
+  [75, 'สุ่มเลือกรายการ', 'Pick a random item',
+    'Given `colors = ["Red", "Green", "Blue"]`, import the `random` module and use `random.choice(colors)` to pick one colour at random (the test case simulates the result as "Green").'],
+  [76, 'ดึงปีปัจจุบันด้วย datetime', 'Get the current year with datetime',
+    'Import the `datetime` module and use `datetime.date.today().year` to show the current year (the test case uses the year 2026).'],
+  [77, 'เชื่อมต่อ SQLite', 'Connect to SQLite',
+    'Import sqlite3 and connect to an in-memory database with sqlite3.connect(":memory:"), storing the connection in a variable conn, then close the connection.'],
+  [78, 'สร้างตารางใน SQLite', 'Create a table in SQLite',
+    'Connect to an in-memory database, create a cursor named cursor, then use SQL to create a table named users with the columns id (INTEGER) and name (TEXT).'],
+  [79, 'เพิ่มข้อมูลลงในตาราง', 'Insert a row into a table',
+    'Create the users table and insert the row (1, Alice), then save the change with conn.commit().'],
+  [80, 'รัน Async ด้วย asyncio.run', 'Run async code with asyncio.run',
+    'Create a function `main()` that prints "Running", then run it with `asyncio.run(main())`.'],
+  [81, 'ค้นหาข้อมูลด้วยเงื่อนไข', 'Query with a condition',
+    'Insert two users into the users table, then use SQL to select only the name of the user with id = 2 and print the result.'],
+  [82, 'สร้างหน้าต่างหลัก', 'Create the main window',
+    'Import tkinter and create the main (root) window with `root = tkinter.Tk()`, then set its title with `root.title("My App")` (you may use tkinter or tk, whichever you prefer).'],
+  [83, 'สร้างปุ่มกด', 'Create a button',
+    'Create the main window and a Button on it with the text "Click Me", then use `.pack()` to show the button in the window.'],
+  [84, 'แสดงข้อความ Label', 'Show text with a Label',
+    'Create the main window and a Label showing the text "Hello, Tkinter!", and use `.pack()` to place it in the window.'],
+  [85, 'รับข้อความด้วย Entry', 'Take text with an Entry',
+    'Create the main window and an input box (Entry) in a variable named `entry` on it, and use `.pack()` to show the input box.'],
+  [86, 'โปรแกรมกดปุ่มเปลี่ยนข้อความ', 'A button that changes text',
+    'Create a function `on_click()` that changes the text of a Label to "Clicked!" when it is called, then create a button wired to it with `command=on_click`.'],
+  [87, 'สร้าง Flask App', 'Create a Flask app',
+    'Import `Flask` from the `flask` module and create the application object with `app = Flask(__name__)`.'],
+  [88, 'กำหนด Route หน้าแรก', 'Define the home page route',
+    'Create a Flask app and use the decorator `@app.route("/")` on a function `home()` that returns the text `"Welcome to Flask!"`.'],
+  [89, 'แสดงผลข้อความ HTML เบื้องต้น', 'Return basic HTML',
+    'Create a home page route that, when someone visits the site, returns an HTML heading such as `"<h1>Hello Flask Web</h1>"`.'],
+  [90, 'Dynamic Routing', null,
+    'Create a route that greets a user through a URL of the form `/user/<name>`, taking the `name` parameter into the function and returning `"Hello, " + name`.'],
+  [91, 'สร้าง Async Function', 'Create an async function',
+    'Import the `asyncio` module and create an asynchronous function named `main()` with `async def main():`. Inside the function, print "Async Started".'],
+  [92, 'คำนวณตัวเลขผ่าน URL', 'Add numbers from the URL',
+    'Create a route that takes two numbers from a URL of the form `/add/<int:a>/<int:b>` and returns their sum as a string, for example `str(a + b)`.'],
+  [93, 'สร้าง DataFrame', 'Create a DataFrame',
+    'Import the `pandas` library as `pd` and create a DataFrame from a dictionary with the columns `"Name"` (["Alice", "Bob"]) and `"Age"` ([20, 22]), stored in a variable `df`, then print the DataFrame.'],
+  [94, 'เลือกคอลัมน์ข้อมูล', 'Select a column',
+    'Given a DataFrame `df` with the columns `"Fruit"` (["Apple", "Banana"]) and `"Price"` ([30, 20]), print only the data in the `"Fruit"` column.'],
+  [95, 'กรองข้อมูลใน DataFrame', 'Filter a DataFrame',
+    'Given a DataFrame `df` with the columns `"Name"` and `"Score"` ([45, 80, 60]), filter it to keep only the rows where Score is greater than 50, then print the result.'],
+  [96, 'หาค่าเฉลี่ยข้อมูล', 'Find the average',
+    'Given a DataFrame `df` with a `"Score"` column ([50, 70, 90]), use the `.mean()` method to calculate the average of the Score column, then print the result.'],
+  [97, 'เพิ่มคอลัมน์ใหม่ใน DataFrame', 'Add a column to a DataFrame',
+    'Given a DataFrame `df` with the columns `"Price"` ([100, 200]) and `"Qty"` ([2, 3]), create a new column `"Total"` that is Price multiplied by Qty, then print the whole DataFrame.'],
+  [98, 'สร้างกราฟเส้น (Line Plot)', 'Draw a line plot',
+    'Import `matplotlib.pyplot` as `plt` and draw a line plot of x = [1, 2, 3] and y = [2, 4, 6] with `plt.plot(x, y)`, then use `plt.show()` to display it.'],
+  [99, 'ใส่ชื่อแกนและหัวข้อกราฟ', 'Add axis labels and a title',
+    'Draw a line plot of x = [1, 2] and y = [10, 20], set the title to `"My Chart"`, the X axis label to `"X-Axis"` and the Y axis label to `"Y-Axis"`, then call `plt.show()`.'],
+  [100, 'สร้างกราฟแท่ง (Bar Chart)', 'Draw a bar chart',
+    'Given the product categories categories = ["A", "B", "C"] and values = [10, 25, 15], use `plt.bar(categories, values)` to draw a bar chart, then show it with `plt.show()`.'],
+  [101, 'ปรับแต่งสีและสไตล์เส้นกราฟ', 'Style the line colour and pattern',
+    'Draw a line plot of x = [1, 2, 3] and y = [5, 6, 7] with a red line (`color="red"`) in a dashed style (`linestyle="--"`), then call `plt.show()`.'],
+  [102, 'กราฟหลายเส้นและ Legend', 'Several lines and a legend',
+    'Draw two lines on the same plot: the first, y1 = [1, 2, 3], labelled `label="Line 1"`, and the second, y2 = [3, 2, 1], labelled `label="Line 2"`. Then call `plt.legend()` and `plt.show()`.'],
+  [103, 'ค้นหาข้อความด้วย re.search', 'Search text with re.search',
+    'Import the `re` module and use `re.search("Python", "Learn Python Programming")` to look for the word "Python". If it is found, print "Found".'],
+  [104, 'ดึงตัวเลขด้วย re.findall', 'Extract numbers with re.findall',
+    'Given `text = "Order ID: 12345, Amount: 500"`, use `re.findall(r"\\d+", text)` to pull every number out into a list, then print the result.'],
+  [105, 'แทนที่ข้อความด้วย re.sub', 'Replace text with re.sub',
+    'Given `text = "Contact: 081-234-5678"`, use `re.sub(r"\\d", "*", text)` to turn every digit into an asterisk `*`, then print the result.'],
+  [106, 'ตรวจสอบรูปแบบอีเมล', 'Check an email format',
+    'Given `email = "test@example.com"`, use the simple email pattern `r"^[\\w.-]+@[\\w.-]+\\.\\w+$"` with `re.match()`. If the email matches, print `True`.'],
+  [107, 'แยกข้อความด้วยตัวคั่นหลายรูปแบบ', 'Split text on several separators',
+    'Given `text = "apple,banana;orange-grape"`, use `re.split(r"[,;-]", text)` to split it on commas, semicolons and hyphens into a list, then print the result.'],
+  [108, 'ส่งคำขอ GET เบื้องต้น', 'Send a basic GET request',
+    'Import the `requests` library and use `requests.get("https://api.example.com/data")` to send a request to that URL, storing the result in a variable `response`.'],
+  [109, 'ตรวจสอบสถานะ Response', 'Check the response status',
+    'Send a GET request to an API URL and check whether `response.status_code` equals 200. If it does, print "OK".'],
+  [110, 'ดึงข้อความ Response Text', 'Read the response text',
+    'Send a GET request to a URL and use the `.text` attribute to get the raw text the server sent back, then print it.'],
+  [111, 'รับข้อมูล JSON จาก API', 'Read JSON from an API',
+    'Send a GET request to an API and use the `.json()` method to turn the result into a Python dictionary, then print the value of the key `"message"`.'],
+  [112, 'ใช้งาน asyncio.sleep', 'Use asyncio.sleep',
+    'Create a function `say_hello()` with `async def`. Inside it, use `await asyncio.sleep(1)` to wait for 1 second, then print "Hello after 1s".'],
+  [113, 'สร้าง Task ทำงานร่วมกัน', 'Create a task',
+    'Create a function `task_one()` that prints "Task 1". Inside `main()`, create a task from it with `asyncio.create_task(task_one())` and wait for it to finish with `await`.'],
+  [114, 'ใช้งาน asyncio.gather', 'Use asyncio.gather',
+    'Create two coroutines, `job_a()` and `job_b()`, that print "Job A" and "Job B" respectively. Inside `main()`, use `await asyncio.gather(job_a(), job_b())` to run them together.'],
+  [115, 'ฟังก์ชันทดสอบ Pytest', 'A Pytest test function',
+    'Write a test function named `test_sum()`. It does not need any code inside yet: put `pass` in it, following the Pytest convention.'],
+  [116, 'ใช้งาน assert พื้นฐาน', 'A basic assert',
+    'Write a function `test_math()` that uses `assert 2 + 2 == 4` to check that the addition is correct.'],
+  [117, 'ทดสอบฟังก์ชันคูณเลข', 'Test a multiply function',
+    'Given the function `multiply(a, b): return a * b`, write a function `test_multiply()` that calls `multiply(3, 4)` and uses `assert` to check that the result equals 12.'],
+  [118, 'ทดสอบการเกิด Error ด้วย raises', 'Test for an error with raises',
+    'Import the `pytest` library and write a function `test_zero_division()` that uses `with pytest.raises(ZeroDivisionError):` to check that `1 / 0` really raises ZeroDivisionError.'],
+  [119, 'ใช้งาน Pytest Fixture', 'Use a Pytest fixture',
+    'Import `pytest` and create a fixture named `sample_data()` that returns the list `[1, 2, 3]`. Then write a function `test_data(sample_data)` that uses `assert` to check that the first item `sample_data[0] == 1`.'],
+  [120, 'ดึงข้อมูลจากตาราง', 'Read rows from a table',
+    'Insert the row (1, Bob) into the users table, use SELECT to fetch every row with fetchall(), then print the result.'],
+  [145, 'ทดสอบระบบ1', 'System test 1', null],
+  [146, 'หาเลขที่มากที่สุด', 'Find the largest number',
+    'You are given n numbers. Write a program that finds the largest one.\n\nInput:\nThe first line is an integer n.\nThe second line has n integers.\n\nOutput:\nPrint the largest number.'],
+  [147, 'นับจำนวนเลขคู่', 'Count the even numbers',
+    'You are given n numbers. Write a program that counts how many of them are even.\n\nInput:\nThe first line is an integer n.\nThe second line has n integers.\n\nOutput:\nPrint how many even numbers there are.'],
+  [148, 'คำนวณค่าไฟประจำเดือน', 'Monthly electricity bill',
+    'Write a Python program that reads the number of electricity units used in a month and calculates the bill with these rates:\nUnits 1 to 50: 3 baht per unit\nUnits 51 to 100: 4 baht per unit\nEvery unit above 100: 5 baht per unit'],
+  [149, 'หาคะแนนสูงสุด', 'Find the highest score',
+    'Write a Python program that reads an integer n on the first line, then n scores on the next line, separated by spaces.\nFind the highest score and print it.'],
+  [150, 'กลับคำในประโยค', 'Reverse the words in a sentence',
+    'Write a Python program that reads one line of text.\nSplit it into words on spaces, then print all the words in reverse order.'],
+  [151, 'พิมพ์เลขคู่จาก 1 ถึง N', 'Print the even numbers from 1 to N',
+    'Write a Python program that reads an integer n.\nPrint every even number from 1 to n, separated by spaces.\nIf there are no even numbers, print the Thai words ไม่มีเลขคู่ ("no even numbers") exactly as written.'],
+  [152, 'ตรวจสอบอุณหภูมิ', 'Check the temperature',
+    'Write a Python program that reads one temperature as an integer.\nThen print a word, in Thai exactly as written, by these rules:\nIf the temperature is below 20, print หนาว (cold).\nIf it is from 20 to 30, print ปกติ (normal).\nIf it is above 30, print ร้อน (hot).'],
+  [200, 'print hello world', 'Print Hello World',
+    'Print the text Hello World.'],
+  [201, 'นับจำนวนตัวอักษรพิมพ์ใหญ่', 'Count the capital letters',
+    'Write a program that reads one line of text and counts how many English capital letters (A-Z) it contains.'],
+  [202, 'ระบบประเมินรหัสผ่านอัจฉริยะ', 'Smart password checker',
+    'A company wants a system that checks how secure passwords are, using functions and conditions on several levels. Write a program that reads an integer N followed by N lines, each a password string. For each password, write a function that checks it against these rules: 1. Its length must be from 8 to 16 characters. 2. It must have at least 1 lowercase letter (a-z), at least 1 uppercase letter (A-Z) and at least 1 digit (0-9). 3. It must not have more than 2 identical special characters in a row. 4. The security score is the sum of the ASCII codes of all its characters, divided by the password length and rounded down to a whole number. If the password passes every rule, print VALID followed by the security score (separated by a space). Otherwise, print INVALID.'],
+];
+
+async function migrateProblemEnglish(db) {
+  for (const [id, titleTh, titleEn, descEn] of TRANSLATIONS) {
+    // NULLIF(...) treats an empty string like NULL, so a cleared cell is filled too.
+    if (titleEn) {
+      await db.query(
+        "UPDATE problems SET title_en = ? WHERE problem_id = ? AND title_th = ? AND NULLIF(BTRIM(title_en), '') IS NULL",
+        [titleEn, id, titleTh]);
+    }
+    if (descEn) {
+      await db.query(
+        "UPDATE problems SET desc_en = ? WHERE problem_id = ? AND title_th = ? AND NULLIF(BTRIM(desc_en), '') IS NULL",
+        [descEn, id, titleTh]);
+    }
+  }
+}
+
+module.exports = { migrateProblemEnglish, TRANSLATIONS };
