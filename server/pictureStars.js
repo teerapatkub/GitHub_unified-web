@@ -49,14 +49,4 @@ function passesRule(passed, total, passPercent) {
   return passed * 100 >= passPercent * total;
 }
 
-// 'exact' pictures earn stars by length alone. 'approx' ones need closeness
-// too, or a short answer that paints only the background would earn three.
-function starsForRule(rule, tokens, par, passed, total) {
-  if (rule !== 'approx') return starsFor(tokens, par);
-  const short = starsFor(tokens, par);
-  if (short === 3 && passesRule(passed, total, 95)) return 3;
-  if (short >= 2 && passesRule(passed, total, 90)) return 2;
-  return 1;
-}
-
-module.exports = { countTokens, starsFor, passesRule, starsForRule };
+module.exports = { countTokens, starsFor, passesRule };

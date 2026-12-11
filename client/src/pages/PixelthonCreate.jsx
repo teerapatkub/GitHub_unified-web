@@ -8,7 +8,7 @@ export default function PixelthonCreate() {
   const { t } = useTranslation();
   return (
     <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
-      <Link to="/mini-game/picture/online" className="inline-flex items-center gap-1 text-sm font-semibold text-pysim-primary hover:underline">
+      <Link to="/mini-game/picture/online" className="on-art inline-flex items-center gap-1 text-sm font-semibold text-pysim-primary hover:underline">
         <ArrowLeft size={16} aria-hidden="true" /> {t('miniGameHub.pixelthon.online')}
       </Link>
       <div className="mt-8 flex flex-col items-center gap-3 rounded-3xl border-2 border-dashed border-slate-300 bg-white px-6 py-12 text-center">

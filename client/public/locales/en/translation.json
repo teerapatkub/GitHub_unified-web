@@ -857,7 +857,18 @@
     "lumiFailed": "Lumi cannot answer right now. Please try again.",
     "running": "Running your code…",
     "serverRejected": "✗ The output matches, but the code did not pass the full check",
-    "checkFailed": "Could not check your answer. Press check again."
+    "checkFailed": "Could not check your answer. Press check again.",
+    "createFile": "Add file",
+    "createFilePrompt": "Give your file a name, like helper.py (.py, .txt, .csv, or .json)",
+    "deleteFile": "Delete file {{name}}",
+    "duplicateFile": "A file with this name already exists",
+    "fileExtensions": "Supported: .py, .txt, .csv, and .json",
+    "fileLimit": "You can create up to 4 files",
+    "fileName": "Name your file",
+    "fileNameRequired": "Enter a file name",
+    "filePathNotAllowed": "Enter a file name without a folder path",
+    "invalidFileExtension": "Use one of these file extensions: .py, .txt, .csv, .json",
+    "stop": "Stop"
   },
   "aiTask": {
     "submit": "Submit",
@@ -1517,18 +1528,20 @@
     },
     "creations": {
       "title": "Picture creations",
-      "intro": "Pictures in several sizes with 16 colours. 8×8 to 16×16 must match every square; 32×32 passes at 85%.",
+      "intro": "Pictures in several sizes with 16 colours. No stars: you pass or you don't. 8×8 to 16×16 must match every square; 32×32 passes at 85%. The coin reward follows the picture size.",
       "all": "All",
       "exact": "Every square",
       "approx": "Close: {{n}}%",
       "size": "Picture size",
-      "empty": "No pictures of this size yet."
+      "empty": "No pictures of this size yet.",
+      "reward": "+{{coins}} coins",
+      "firstClearReward": "You earned {{coins}} coins",
+      "replayNote": "Already passed. The reward is paid once."
     },
     "showDifferences": "Show differences",
     "percentMatch": "{{percent}}% match ({{need}}% needed)",
     "closeEnough": "Close enough: you can submit it",
-    "wrongTint": "Squares that differ from the target are tinted red",
-    "tokensApprox": "Your code is {{tokens}} tokens · 3 stars at 95% or more with {{par}} tokens or fewer"
+    "wrongTint": "Squares that differ from the target are tinted red"
   },
   "miniGameHub": {
     "title": "Mini games",

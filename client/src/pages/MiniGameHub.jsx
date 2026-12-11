@@ -9,7 +9,7 @@ export default function MiniGameHub() {
   const { t } = useTranslation();
   return (
     <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
-      <h1 className="text-2xl font-bold tracking-tight text-pysim-primary">{t('miniGameHub.title')}</h1>
+      <h1 className="on-art w-fit text-2xl font-bold tracking-tight text-pysim-primary">{t('miniGameHub.title')}</h1>
       <ul className="mt-6 grid grid-cols-2 gap-5 sm:grid-cols-3 md:grid-cols-4">
         {MINI_GAMES.map((game) => (
           <li key={game.id}>
@@ -20,7 +20,7 @@ export default function MiniGameHub() {
               <span className="w-full transition group-hover:-translate-y-1 group-active:translate-y-0.5">
                 <GameCover src={game.icon} scale={game.coverScale} />
               </span>
-              <span className="text-center text-base font-bold text-slate-900">{t(game.nameKey)}</span>
+              <span className="on-art text-center text-base font-bold text-slate-900">{t(game.nameKey)}</span>
             </Link>
           </li>
         ))}

@@ -6,8 +6,9 @@ const { execFileSync } = require('node:child_process');
 const path = require('node:path');
 const { gradeSubmission, targetFunctionName } = require('../problemGrader');
 const { casesFromGrid, gridFromColors, COLORS, CREATION_COLORS } = require('../picturePuzzles');
-const { countTokens, passesRule, starsForRule } = require('../pictureStars');
+const { countTokens, passesRule } = require('../pictureStars');
 const CREATIONS = require('../picture-creations/creations.json');
+const { RULES } = require('../picture-creations/source');
 
 const asProblem = (c) => ({ test_kind: 'function', test_cases: casesFromGrid(c.grid), solution_code: c.solution_code });
 
@@ -19,19 +20,20 @@ test('the 16 colours round-trip through a stored picture', () => {
   assert.deepEqual(casesFromGrid(grid).map((c) => c.expected), CREATION_COLORS);
 });
 
-test('pass rule and stars for approx pictures', () => {
+test('pass rule for approx pictures', () => {
   assert.equal(passesRule(870, 1024, 85), false); // 84.96%
   assert.equal(passesRule(871, 1024, 85), true); // 85.06%
   assert.equal(passesRule(63, 64, 100), false);
   assert.equal(passesRule(64, 64, 100), true);
   assert.equal(passesRule(0, 0, 85), false);
-  assert.equal(starsForRule('approx', 50, 50, 973, 1024), 3); // 95.0%
-  assert.equal(starsForRule('approx', 50, 50, 972, 1024), 2); // 94.9%
-  assert.equal(starsForRule('approx', 75, 50, 1000, 1024), 2);
-  assert.equal(starsForRule('approx', 76, 50, 1024, 1024), 1);
-  assert.equal(starsForRule('approx', 10, 50, 900, 1024), 1); // 87.9%
-  assert.equal(starsForRule('exact', 10, 10, 64, 64), 3);
-  assert.equal(starsForRule('exact', 16, 10, 64, 64), 1);
+});
+
+// Online pictures are pass or fail, no stars; the reward is coins only, set by
+// the picture's size (user's decision 2026-12-11).
+test('online picture rewards: coins by size, no XP', () => {
+  const coinsBySize = Object.fromEntries(Object.entries(RULES).map(([size, r]) => [size, r.coin_reward]));
+  assert.deepEqual(coinsBySize, { 8: 10, 10: 30, 16: 50, 32: 100 });
+  assert.ok(Object.values(RULES).every((r) => r.xp_reward === 0));
 });
 
 test('creations.json is what source.js builds', () => {
@@ -55,30 +57,21 @@ test('every creation: one per size, its own theme, bilingual, square, its rule, 
   }
 });
 
-test('every answer matches its own picture with 3 stars; the starter does not pass', { timeout: 300_000 }, async () => {
+test('every answer matches its own picture; the starter does not pass', { timeout: 300_000 }, async () => {
   for (const c of CREATIONS) {
     const right = await gradeSubmission({ problem: asProblem(c), code: c.solution_code });
     assert.equal(right.allPassed, true, `${c.title_en}: ${right.error}`);
-    const tokens = await countTokens(c.solution_code);
-    assert.equal(tokens, c.par, c.title_en);
-    assert.equal(starsForRule(c.match_rule, tokens, c.par, right.passed, right.total), 3, c.title_en);
     const starter = await gradeSubmission({ problem: asProblem(c), code: c.starter_code });
     assert.equal(passesRule(starter.passed, starter.total, c.pass_percent), false, `${c.title_en}: the starter already passes`);
   }
 });
 
-// Final review finding 1: the whole target pasted in as one string literal was
-// a single token, so it earned 3 stars on the 16×16 and 32×32 pictures.
-test('the target pasted in as one long string does not earn 3 stars', { timeout: 120_000 }, async () => {
-  const { COLOR_OF } = require('../picturePuzzles');
-  for (const c of CREATIONS.filter((x) => x.size >= 16)) {
-    const table = Object.entries(COLOR_OF).map(([k, v]) => `'${k}': '${v}'`).join(', ');
-    const pasted = `def color(x, y):\n    return {${table}}["${c.grid.join('')}"[y * ${c.size} + x]]\n`;
-    const graded = await gradeSubmission({ problem: asProblem(c), code: pasted });
-    assert.equal(graded.allPassed, true, `${c.title_en}: ${graded.error}`);
-    const tokens = await countTokens(pasted);
-    assert.equal(starsForRule(c.match_rule, tokens, c.par, graded.passed, graded.total), 1, `${c.title_en}: ${tokens} tokens`);
-  }
+// Stars belong to the 24 practice puzzles only. A picture pasted in as one long
+// string literal must not count as a single token there.
+test('a long string literal costs one token per character', async () => {
+  const picture = 'r'.repeat(64);
+  const pasted = `def color(x, y):\n    return "${picture}"[y * 8 + x]\n`;
+  assert.ok(await countTokens(pasted) > 64);
   // Short strings such as colour names still count as one token each.
   assert.equal(await countTokens('def color(x, y):\n    return "darkgreen"\n'), 10);
 });
@@ -119,15 +112,21 @@ test('creations API: lists, never sends answers, grades by rule, pays once', { t
   const oneWrong = await submit(1, wrapper(melon, '    if (x, y) == (0, 0):\n        return "black"'));
   assert.equal(oneWrong.body.matched, false);
   assert.equal(oneWrong.body.passed, 63);
+  const xp = async () => Number((await pool.query('SELECT xp FROM users WHERE user_id = $1', [server.userId])).rows[0].xp);
   const before = await coins();
+  const xpBefore = await xp();
   const first = await submit(1, melon.solution_code);
   assert.equal(first.body.matched, true, first.body.message);
   assert.equal(first.body.firstClear, true);
-  assert.equal(first.body.stars, 3);
-  assert.equal(await coins(), before + 5);
+  assert.equal(first.body.stars, undefined);
+  assert.equal(first.body.tokens, undefined);
+  assert.equal(first.body.currency_reward, 10);
+  assert.equal(first.body.xp_reward, 0);
+  assert.equal(await coins(), before + 10);
+  assert.equal(await xp(), xpBefore);
   const again = await submit(1, melon.solution_code);
   assert.equal(again.body.firstClear, false);
-  assert.equal(await coins(), before + 5);
+  assert.equal(await coins(), before + 10);
 
   // Approx, 32x32: 85% of 1024 squares is 870.4, so 871 right passes and 870 does not.
   const lake = CREATIONS[3];
@@ -160,6 +159,8 @@ test('creations API: lists, never sends answers, grades by rule, pays once', { t
   const after = await server.call('/api/picture-creations', { method: 'GET' });
   const melonAfter = after.body.creations.find((c) => c.id === 1);
   assert.equal(melonAfter.cleared, true);
-  assert.equal(melonAfter.stars, 3);
+  assert.equal(melonAfter.stars, undefined);
   assert.equal(melonAfter.best_percent, 100);
+  assert.deepEqual(after.body.creations.map((c) => [c.size, c.coin_reward, c.xp_reward]), [[8, 10, 0], [10, 30, 0], [16, 50, 0], [32, 100, 0]]);
+  assert.equal(after.body.creations.find((c) => c.id === 2).cleared, false);
 });

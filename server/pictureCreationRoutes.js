@@ -3,11 +3,14 @@
 // A creation is a picture in picture_creations, outside the shared problem
 // bank. It is graded by the same grader as everything else: the stored picture
 // becomes one `function` test case per square. An 'exact' creation passes on
-// every square; an 'approx' one on at least pass_percent of them. Rewards are
-// paid once per player per creation, guarded the same way as the 24 puzzles.
+// every square; an 'approx' one on at least pass_percent of them. There are no
+// stars: a creation is passed or not. The reward is coins only, set by the
+// picture's size (RULES in picture-creations/source.js), paid once per player
+// per creation, guarded the same way as the 24 puzzles.
 
 const { gradeSubmission } = require('./problemGrader');
-const { countTokens, passesRule, starsForRule } = require('./pictureStars');
+const { passesRule } = require('./pictureStars');
+const { RULES } = require('./picture-creations/source');
 const { casesFromGrid } = require('./picturePuzzles');
 const { msg } = require('./i18n/messages');
 const { requestLang } = require('./i18n/lang');
@@ -18,7 +21,11 @@ const {
 const SIZES = [8, 10, 16, 32];
 
 const COLUMNS = `c.creation_id, c.title_th, c.title_en, c.theme, c.size, c.grid, c.match_rule,
-       c.pass_percent, c.par, c.xp_reward, c.coin_reward, g.stars, g.best_percent, g.best_tokens`;
+       c.pass_percent, g.user_id AS cleared_by, g.best_percent`;
+
+// The first-clear reward of a picture this size. Its row's own xp_reward and
+// coin_reward columns are not read (see RULES).
+const rewardFor = (size) => ({ xp: RULES[size]?.xp_reward ?? 0, coins: RULES[size]?.coin_reward ?? 0 });
 
 const gridOf = (value) => (Array.isArray(value) ? value : JSON.parse(String(value || '[]')));
 
@@ -33,13 +40,10 @@ function publicCreation(row) {
     grid: gridOf(row.grid),
     match_rule: row.match_rule,
     pass_percent: Number(row.pass_percent),
-    par: Number(row.par) || null,
-    xp_reward: Number(row.xp_reward) || 0,
-    coin_reward: Number(row.coin_reward) || 0,
-    stars: Number(row.stars) || 0,
+    xp_reward: rewardFor(Number(row.size)).xp,
+    coin_reward: rewardFor(Number(row.size)).coins,
     best_percent: row.best_percent == null ? null : Number(row.best_percent),
-    best_tokens: row.best_tokens == null ? null : Number(row.best_tokens),
-    cleared: row.stars != null,
+    cleared: row.cleared_by != null,
   };
 }
 
@@ -140,14 +144,12 @@ function registerPictureCreationRoutes(app, { db, applyXpRewardToUser, evaluateA
         });
       }
 
-      const par = Number(row.par) || null;
-      const tokens = await countTokens(code);
-      const stars = starsForRule(row.match_rule, tokens, par, passed, total);
       const userId = playerId(req);
-      const result = { matched: true, percent, pass_percent: passPercent, passed, total, cells, tokens, par, stars };
+      const reward = rewardFor(Number(row.size));
+      const result = { matched: true, percent, pass_percent: passPercent, passed, total, cells };
 
       if (!userId) {
-        return res.json({ ...result, firstClear: false, xp_reward: 0, currency_reward: 0, best: { stars, tokens, percent } });
+        return res.json({ ...result, firstClear: false, xp_reward: 0, currency_reward: 0, best: { percent } });
       }
 
       const connection = await db.getConnection();
@@ -156,32 +158,28 @@ function registerPictureCreationRoutes(app, { db, applyXpRewardToUser, evaluateA
       let updatedUser = null;
       try {
         await connection.beginTransaction();
+        // best_tokens and stars are NOT NULL columns from before creations lost
+        // their stars; they are written as 0 and never read.
         const [inserted] = await connection.query(
           `INSERT INTO picture_creation_progress (user_id, creation_id, best_tokens, best_percent, stars)
-           VALUES (?, ?, ?, ?, ?) ON CONFLICT (user_id, creation_id) DO NOTHING`,
-          [userId, row.creation_id, tokens ?? 0, percent, stars],
+           VALUES (?, ?, 0, ?, 0) ON CONFLICT (user_id, creation_id) DO NOTHING`,
+          [userId, row.creation_id, percent],
         );
         firstClear = inserted.rowCount === 1;
         if (firstClear) {
-          updatedUser = await applyXpRewardToUser(connection, userId, Number(row.xp_reward) || 0, Number(row.coin_reward) || 0);
-          best = { stars, tokens, percent };
+          updatedUser = await applyXpRewardToUser(connection, userId, reward.xp, reward.coins);
+          best = { percent };
         } else {
           const [rows] = await connection.query(
             `UPDATE picture_creation_progress
-                SET stars = GREATEST(stars, ?),
-                    best_percent = GREATEST(best_percent, ?),
-                    best_tokens = CASE WHEN ? > 0 THEN LEAST(best_tokens, ?) ELSE best_tokens END,
+                SET best_percent = GREATEST(best_percent, ?),
                     updated_at = CURRENT_TIMESTAMP
               WHERE user_id = ? AND creation_id = ?
-              RETURNING stars, best_tokens, best_percent`,
-            [stars, percent, tokens ?? 0, tokens ?? 0, userId, row.creation_id],
+              RETURNING best_percent`,
+            [percent, userId, row.creation_id],
           );
           const saved = rows.rows?.[0] || {};
-          best = {
-            stars: Number(saved.stars) || stars,
-            tokens: saved.best_tokens ?? tokens,
-            percent: saved.best_percent == null ? percent : Number(saved.best_percent),
-          };
+          best = { percent: saved.best_percent == null ? percent : Number(saved.best_percent) };
         }
         await connection.commit();
       } catch (error) {
@@ -195,8 +193,8 @@ function registerPictureCreationRoutes(app, { db, applyXpRewardToUser, evaluateA
       res.json({
         ...result,
         firstClear,
-        xp_reward: firstClear ? Number(row.xp_reward) || 0 : 0,
-        currency_reward: firstClear ? Number(row.coin_reward) || 0 : 0,
+        xp_reward: firstClear ? reward.xp : 0,
+        currency_reward: firstClear ? reward.coins : 0,
         best,
         user: updatedUser,
         new_achievements: newAchievements,

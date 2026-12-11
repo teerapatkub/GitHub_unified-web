@@ -427,8 +427,12 @@ button, input, select, textarea {
    (min-h-screen / h-dvh). bg-pysim-surface is also the colour of many small
    things inside a page (price chips, quiet buttons, the code tab strip, the
    player card in Arcade); matched here too, each of those showed a window
-   onto the fixed art instead of a solid fill and read as see-through. */
-html[data-theme^="shop-theme-"] .bg-pysim-surface:is(.min-h-screen, .h-dvh) {
+   onto the fixed art instead of a solid fill and read as see-through.
+
+   .app-theme-art is the same art on App's page area, for pages that have no
+   full-screen wrapper of their own (Debug Lab, Challenge, the mini games). */
+html[data-theme^="shop-theme-"] .bg-pysim-surface:is(.min-h-screen, .h-dvh),
+html[data-theme^="shop-theme-"] .app-theme-art {
     background-color: var(--shop-theme-surface, rgba(255, 247, 251, 0.88)) !important;
     background-image:
         linear-gradient(to bottom,

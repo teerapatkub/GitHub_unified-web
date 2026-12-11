@@ -27,26 +27,6 @@ export default function PublicRoomBrowser({
           <p className="text-sm leading-relaxed text-pysim-label">
             {t('publicRoomsSubtitle')}
           </p>
-
-        <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
-          {/* Quick Search Input Form */}
-          <form onSubmit={handleSearchJoin} data-tour="arcade-search" className="mode-entry-room-search flex items-center gap-2 bg-pysim-surface p-1.5 rounded-2xl border border-pysim-outline-variant">
-            <input
-              type="text"
-              aria-label={t('searchCodePlaceholder')}
-              placeholder={t('searchCodePlaceholder')}
-              value={searchCode}
-              onChange={(e) => setSearchCode(e.target.value)}
-              className="bg-transparent px-3 py-1.5 text-xs font-mono font-bold text-pysim-on-surface placeholder-pysim-label focus:outline-none w-48"
-            />
-            <button
-              type="submit"
-              className="mode-entry-button"
-            >
-              {t('searchRoomBtn')}
-            </button>
-          </form>
-
           <button
             onClick={() => setShowCreateModal(true)}
             data-tour="arcade-create"

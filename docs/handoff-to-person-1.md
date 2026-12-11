@@ -1505,3 +1505,24 @@ locale ส่วนใหม่ `lessonLock.*`, เทส `server/tests/lesson-q
 **ฝาก Person 1:** `server/tests/lesson-quiz-secrecy.test.js` ไม่ผ่านหลังรวม `deploy/main`
 - error: "Cannot read properties of undefined (reading 'questions')"
 - route quiz ใน `lessonContentRoutes.js` ถูกแก้ใน `deploy/main` แล้วรูปของ response ไม่ตรงกับเทส
+
+## 2026-12-11: แก้หน้าที่พังจากการ merge ของ `deploy/main` (`6b2fd5f`, `a5c0e01`)
+
+**ปัญหา:** commit merge สองตัวนี้รวม `e3be7aa` (ทำบนโค้ดเก่า `8fd587f`) เข้ากับ `a64c628` แล้วแก้ conflict ไม่ครบ ทำให้ 4 ไฟล์โหลดไม่ได้ ไฟล์ของทีมเองใน `f8e5f0f` (ก่อน merge) ผ่านทุกไฟล์
+
+**ไฟล์ของ Person 1 ที่แตะ:**
+- `client/src/pages/ExercisePage.jsx`: คืนเป็นเวอร์ชัน `f8e5f0f` ทั้งไฟล์
+  - ฉบับที่พังมีฟังก์ชันสร้างไฟล์สองชุดซ้อนกัน (`copyCode` ประกาศซ้ำ, regex ชื่อไฟล์ผิด, ใช้ `submittedCodeByExerciseId` ที่ไม่มีอยู่)
+  - ฉบับ `f8e5f0f` มีการเพิ่ม/ลบไฟล์ครบ แปลครบสองภาษา ผ่าน eslint
+  - **ที่หายไป:** ของจาก `e3be7aa` ที่ `f8e5f0f` ไม่มี คือการโหลดโค้ดที่ส่งล่าสุดกลับมาเมื่อเปิดข้อเดิม (`submittedCodeByExerciseId`) ถ้ายังต้องการ ให้ทำใหม่บน `f8e5f0f`
+- `client/src/pages/ProfilePage.jsx`: คืนเป็นเวอร์ชัน `f8e5f0f`
+  - merge เอาตัวเลือกรูปโปรไฟล์ชุดเก่ากลับมา (ใช้ `avatarBusy`, `onUserRefresh` ที่ไม่ได้ประกาศ และเรียก `/api/profile/:id/avatar/select|reset` ที่ server ไม่มีแล้ว) การเลือกรูปย้ายไปอยู่ที่ `/profile/appearance` ตั้งแต่ก่อนหน้านี้
+- `client/public/locales/{th,en}/translation.json`: เติมคีย์ `codingWorkspace` 11 ตัวที่ปุ่มเพิ่มไฟล์ใช้ (ค่ามาจาก `f8e5f0f` ตรงตัว) — หายไปตอนรวมไฟล์แปลใน `c0dcc73`
+
+**ไฟล์ Arcade (Person 3):** `BattleRoyaleGameplayView.jsx` ปิดคอมเมนต์ JSX ให้ครบ (เก็บข้อความ `round1Note` ของทีมไว้) และ `PublicRoomBrowser.jsx` ลบช่องค้นหาห้องที่ซ้ำเข้ามา ตอนนี้ทั้งสองไฟล์ตรงกับ `f8e5f0f` ยกเว้น `round1Note`
+
+## 2026-12-11 (ต่อ): พื้นหลังธีมในหน้าแบบฝึกหัดและด่านเรื่องราว
+
+ผู้ใช้ขอให้หน้า `/exercise` และ `/story` แสดงภาพพื้นหลังของธีมจากร้านค้าเหมือน Arcade
+- `client/src/App.jsx`: `<main>` ของสองหน้านี้ได้คลาส `app-theme-art` (กฎอยู่ใน `client/src/index.css` ข้างกฎภาพธีมเดิม) ไม่มีธีม = ไม่เปลี่ยน
+- `client/src/pages/MiNi_Game.jsx`: เอา `bg-slate-50` ออกจากกรอบนอกสุดของหน้า (บรรทัด ~1306) เพราะทับภาพธีม ไม่มีธีมก็ยังเป็นสีเดิมเพราะพื้นของแอปเป็นสีเดียวกัน

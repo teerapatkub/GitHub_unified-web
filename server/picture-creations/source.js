@@ -11,12 +11,17 @@
 
 const STARTER = 'def color(x, y):\n    return "white"\n';
 
-// Pass rule and first-clear reward follow from the size.
+// Pass rule and first-clear reward follow from the size, for every picture
+// creation (these samples and, later, the ones players make). Online pictures
+// are pass or fail with no stars, and pay coins only (user's decision
+// 2026-12-11). pictureCreationRoutes.js reads the reward from here, not from
+// the picture's own row: rows seeded before that decision still hold the old
+// xp_reward / coin_reward.
 const RULES = {
-  8: { match_rule: 'exact', pass_percent: 100, xp_reward: 15, coin_reward: 5 },
-  10: { match_rule: 'exact', pass_percent: 100, xp_reward: 15, coin_reward: 5 },
-  16: { match_rule: 'exact', pass_percent: 100, xp_reward: 25, coin_reward: 10 },
-  32: { match_rule: 'approx', pass_percent: 85, xp_reward: 40, coin_reward: 15 },
+  8: { match_rule: 'exact', pass_percent: 100, xp_reward: 0, coin_reward: 10 },
+  10: { match_rule: 'exact', pass_percent: 100, xp_reward: 0, coin_reward: 30 },
+  16: { match_rule: 'exact', pass_percent: 100, xp_reward: 0, coin_reward: 50 },
+  32: { match_rule: 'approx', pass_percent: 85, xp_reward: 0, coin_reward: 100 },
 };
 
 const CREATIONS = [

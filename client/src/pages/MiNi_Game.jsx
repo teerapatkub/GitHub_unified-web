@@ -1303,7 +1303,7 @@ if (result?.is_module_completed) {
   }
 
   return (
-    <div className="mx-auto flex h-full max-w-[1520px] flex-col p-3 bg-slate-50 font-sans relative">
+    <div className="mx-auto flex h-full max-w-[1520px] flex-col p-3 font-sans relative">
       <div className="mb-2 flex items-center justify-between rounded-xl border-b bg-white px-4 py-2 shadow-sm">
         <div className="relative flex items-center gap-2">
           <button

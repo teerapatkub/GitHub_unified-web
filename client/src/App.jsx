@@ -425,6 +425,9 @@ function AppContent() {
   const isCodingWorkspace = ['/exercise', '/story', '/challenge', '/debug', '/promotion-exam']
     .some(route => location.pathname.startsWith(route));
   const isPictureGame = location.pathname === '/mini-game' || location.pathname.startsWith('/mini-game/');
+  // These pages have no full-screen wrapper of their own, so the page area
+  // carries the shop theme's background art for them (index.css .app-theme-art).
+  const themeArtOnPageArea = isPictureGame || ['/debug', '/challenge', '/exercise', '/story'].some(route => location.pathname.startsWith(route));
   // No falling leaves or snow over the code, its output or a lesson quiz
   // (UI review 2026-11-18); the theme's background art stays.
   usePauseThemeScene(isCodingWorkspace || isPictureGame || location.pathname.startsWith('/lesson') || notFoundShown);
@@ -479,9 +482,9 @@ function AppContent() {
           ? 'min-h-screen bg-pysim-surface text-pysim-on-surface'
           : isSimulationMode || hideNavbar
           ? 'min-h-screen'
-          : isCodingWorkspace
+          : `${isCodingWorkspace
             ? 'app-coding-workspace box-border overflow-hidden p-4'
-            : 'app-page-content pb-8'}>
+            : 'app-page-content pb-8'}${themeArtOnPageArea ? ' app-theme-art' : ''}`}>
             <Suspense fallback={<SkeletonLoading variant="cards" label={t('app.loadingPage')} className="mx-auto max-w-6xl p-6" />}>
               <Routes location={location}>
                 <Route path="/" element={

@@ -62,7 +62,7 @@ const CREATION_SIZES = [8, 10, 16, 32];
 function BackToGame() {
   const { t } = useTranslation();
   return (
-    <Link to="/mini-game/picture" className="inline-flex items-center gap-1 text-sm font-semibold text-pysim-primary hover:underline">
+    <Link to="/mini-game/picture" className="on-art inline-flex items-center gap-1 text-sm font-semibold text-pysim-primary hover:underline">
       <ArrowLeft size={16} aria-hidden="true" /> {t('miniGameHub.pixelthon.name')}
     </Link>
   );
@@ -120,11 +120,11 @@ function PuzzleList() {
     <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
       <BackToGame />
       <header className="mb-6 mt-2 flex flex-wrap items-end justify-between gap-3">
-        <div>
+        <div className="on-art">
           <h1 className="text-2xl font-bold tracking-tight text-pysim-primary">{t('miniGameHub.pixelthon.levels')}</h1>
           <p className="mt-1 max-w-2xl text-sm text-pysim-on-surface-variant">{t('picture.listIntro')}</p>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="on-art flex flex-wrap items-center gap-3">
           <p className="text-sm font-semibold text-pysim-on-surface-variant">
             {t('picture.progress', { done, total: puzzles.length, stars })}
           </p>
@@ -186,7 +186,7 @@ function OnlineList() {
     <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
       <BackToGame />
       <header className="mb-2 mt-2 flex flex-wrap items-end justify-between gap-3">
-        <div>
+        <div className="on-art">
           <h1 id="picture-creations-title" className="text-2xl font-bold tracking-tight text-pysim-primary">{t('miniGameHub.pixelthon.online')}</h1>
           <p className="mt-1 max-w-2xl text-sm text-pysim-on-surface-variant">{t('picture.creations.intro')}</p>
         </div>
@@ -262,7 +262,10 @@ function CreationList() {
                     <span className="rounded bg-slate-100 px-1.5 py-0.5 text-slate-700">{c.size}×{c.size}</span>
                     <span className={`rounded px-1.5 py-0.5 ${c.match_rule === 'approx' ? 'bg-amber-100 text-amber-900' : 'bg-sky-100 text-sky-900'}`}>{rule}</span>
                   </span>
-                  {c.cleared ? <Stars n={c.stars} size={14} /> : null}
+                  <span className="mt-auto flex flex-wrap items-center justify-between gap-1.5 text-[11px] font-semibold">
+                    <span className="text-amber-800">{t('picture.creations.reward', { coins: c.coin_reward })}</span>
+                    {c.cleared ? <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-emerald-900">{t('picture.cleared')}</span> : null}
+                  </span>
                 </Link>
               </li>
             );
@@ -393,7 +396,9 @@ function PuzzlePlay({ puzzleId, source, user, onUserRefresh }) {
       }
       setNote(null);
       setResult(data);
-      setPuzzle((p) => ({ ...p, cleared: true, stars: Math.max(p.stars, data.best?.stars || data.stars) }));
+      setPuzzle((p) => (source.kind === 'creation'
+        ? { ...p, cleared: true }
+        : { ...p, cleared: true, stars: Math.max(p.stars, data.best?.stars || data.stars) }));
       if (data.firstClear) onUserRefresh?.();
     } catch (err) {
       const status = err?.response?.status;
@@ -426,30 +431,35 @@ function PuzzlePlay({ puzzleId, source, user, onUserRefresh }) {
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-5 sm:px-6 lg:flex-row">
       <section className="flex min-w-0 flex-col gap-4 lg:w-[44%]">
-        <div>
-          <Link to={source.backPath} className="inline-flex items-center gap-1 text-sm font-semibold text-pysim-primary hover:underline">
+        <div className="on-art on-art-block">
+          <Link to={source.backPath} className="on-art inline-flex items-center gap-1 text-sm font-semibold text-pysim-primary hover:underline">
             <ArrowLeft size={16} aria-hidden="true" /> {t(source.backKey)}
           </Link>
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
             <h1 className="text-xl font-bold tracking-tight text-slate-900">{title}</h1>
-            {puzzle.cleared ? <Stars n={puzzle.stars} /> : null}
+            {puzzle.cleared && source.kind === 'creation'
+              ? <span className="rounded bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-900">{t('picture.cleared')}</span>
+              : null}
+            {puzzle.cleared && source.kind !== 'creation' ? <Stars n={puzzle.stars} /> : null}
           </div>
           <p className="mt-1 text-xs font-semibold text-slate-500">
             {source.kind === 'creation'
               ? `${puzzle.size}×${puzzle.size} · ${puzzle.match_rule === 'approx' ? t('picture.creations.approx', { n: puzzle.pass_percent }) : t('picture.creations.exact')}`
               : `${t('picture.chapter', { n: puzzle.chapter })} · ${t(`picture.difficulty.${puzzle.difficulty}`)}`}
-            {' · '}{t('picture.reward', { xp: puzzle.xp_reward, coins: puzzle.coin_reward })}
+            {' · '}{source.kind === 'creation'
+              ? t('picture.creations.reward', { coins: puzzle.coin_reward })
+              : t('picture.reward', { xp: puzzle.xp_reward, coins: puzzle.coin_reward })}
           </p>
           <p className="mt-3 text-sm leading-relaxed text-slate-700">{pickLocalized(lang, puzzle.desc_en, puzzle.desc_th)}</p>
         </div>
 
         <div className="grid grid-cols-2 gap-3">
           <figure className="min-w-0">
-            <figcaption className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-500">{t('picture.target')}</figcaption>
+            <figcaption className="on-art mb-1 w-fit text-xs font-bold uppercase tracking-wide text-slate-500">{t('picture.target')}</figcaption>
             <PictureView colors={target} width={puzzle.width} height={puzzle.height} label={`${t('picture.target')}: ${title}`} />
           </figure>
           <figure className="min-w-0">
-            <figcaption className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-500">{t('picture.yours')}</figcaption>
+            <figcaption className="on-art mb-1 w-fit text-xs font-bold uppercase tracking-wide text-slate-500">{t('picture.yours')}</figcaption>
             {painted ? (
               <PictureView colors={painted.colors} width={puzzle.width} height={puzzle.height} wrong={painted.wrong} showWrong={showWrong} label={t('picture.yours')} />
             ) : (
@@ -467,7 +477,7 @@ function PuzzlePlay({ puzzleId, source, user, onUserRefresh }) {
             type="button"
             onClick={() => setShowWrong((v) => !v)}
             aria-pressed={showWrong}
-            className="inline-flex items-center gap-1.5 self-start text-xs font-semibold text-slate-600 hover:text-slate-900"
+            className="on-art inline-flex items-center gap-1.5 self-start text-xs font-semibold text-slate-600 hover:text-slate-900"
           >
             {showWrong ? <Eye size={14} aria-hidden="true" /> : <EyeOff size={14} aria-hidden="true" />}
             {t('picture.showDifferences')}
@@ -482,20 +492,30 @@ function PuzzlePlay({ puzzleId, source, user, onUserRefresh }) {
           <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-lg font-bold text-emerald-900">{t('picture.solvedTitle')}</p>
-              <Stars n={result.stars} size={22} />
+              {source.kind === 'creation' ? null : <Stars n={result.stars} size={22} />}
             </div>
             {puzzle.match_rule === 'approx' ? (
               <p className="mt-1 text-sm font-semibold text-emerald-900">{t('picture.percentMatch', { percent: result.percent, need: result.pass_percent })}</p>
             ) : null}
-            <p className="mt-1 text-sm text-emerald-900">
-              {t(puzzle.match_rule === 'approx' ? 'picture.tokensApprox' : 'picture.tokens', { tokens: result.tokens, par: result.par })}
-            </p>
-            <p className="mt-1 text-xs text-emerald-800">{t('picture.tokenHelp')}</p>
-            <p className="mt-2 text-sm font-semibold text-emerald-900">
-              {result.firstClear
-                ? t('picture.firstClearReward', { xp: result.xp_reward, coins: result.currency_reward })
-                : `${t('picture.replayNote')} ${t('picture.bestStars', { n: result.best?.stars ?? result.stars })}`}
-            </p>
+            {source.kind === 'creation' ? (
+              <p className="mt-2 text-sm font-semibold text-emerald-900">
+                {result.firstClear
+                  ? t('picture.creations.firstClearReward', { coins: result.currency_reward })
+                  : t('picture.creations.replayNote')}
+              </p>
+            ) : (
+              <>
+                <p className="mt-1 text-sm text-emerald-900">
+                  {t('picture.tokens', { tokens: result.tokens, par: result.par })}
+                </p>
+                <p className="mt-1 text-xs text-emerald-800">{t('picture.tokenHelp')}</p>
+                <p className="mt-2 text-sm font-semibold text-emerald-900">
+                  {result.firstClear
+                    ? t('picture.firstClearReward', { xp: result.xp_reward, coins: result.currency_reward })
+                    : `${t('picture.replayNote')} ${t('picture.bestStars', { n: result.best?.stars ?? result.stars })}`}
+                </p>
+              </>
+            )}
             {nextId ? (
               <button
                 type="button"
@@ -510,7 +530,7 @@ function PuzzlePlay({ puzzleId, source, user, onUserRefresh }) {
 
         <div>
           <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs font-bold text-slate-500">{t('picture.palette')}</p>
+            <p className="on-art text-xs font-bold text-slate-500">{t('picture.palette')}</p>
             <PictureGuide />
           </div>
           <ul className="flex flex-wrap gap-1.5">
@@ -541,7 +561,7 @@ function PuzzlePlay({ puzzleId, source, user, onUserRefresh }) {
       </section>
 
       <section className="flex min-w-0 flex-1 flex-col gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="on-art flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-bold text-slate-700">{t('picture.editorLabel')}</h2>
           <button type="button" onClick={resetCode} className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-slate-800">
             <RotateCcw size={14} aria-hidden="true" /> {t('picture.reset')}

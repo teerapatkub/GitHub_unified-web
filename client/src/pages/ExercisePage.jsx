@@ -16,12 +16,8 @@ import {
   Trophy,
   Loader2,
   ArrowLeft,
-  CircleHelp,
-  Square,
   Plus,
-  Trash2,
-  FileCode,
-  AlertCircle,
+  Square,
   X,
 } from "lucide-react";
 import useLumiChat from "../hooks/useLumiChat";
@@ -144,7 +140,7 @@ export default function ExercisePage({ lessonId, user, onUserRefresh, onNavigate
   const [currentPrompt, setCurrentPrompt] = useState("");
   const [isAiOpen, setIsAiOpen] = useState(false);
   const [chatHistory, setChatHistory] = useState([
-    { role: "ai", text: t("exercise.lumiIntro") }
+    { role: "ai", text: t("exercise.lumiIntro") },
   ]);
   const [chatInput, setChatInput] = useState("");
   const lumi = useLumiChat();
@@ -177,7 +173,7 @@ export default function ExercisePage({ lessonId, user, onUserRefresh, onNavigate
 
 // ใน component ExercisePage
 const [activeFile, setActiveFile] = useState("main.py");
-const [fileContents, setFileContents] = useState({});
+const [fileContents, setFileContents] = useState({}); 
 const [isCreateFileOpen, setIsCreateFileOpen] = useState(false);
 const [newFileName, setNewFileName] = useState("");
 const [createFileError, setCreateFileError] = useState("");
@@ -188,66 +184,42 @@ currentExerciseIdRef.current = currentEx?.exercise_id ?? null;
 
 // เมื่อ currentEx เปลี่ยน ให้โหลดค่าเริ่มต้น
 useEffect(() => {
-  if (!currentEx) return;
-  const savedCode = submittedCodeByExerciseId[Number(currentEx.exercise_id)];
-  const contents = {};
-  (currentEx.files || []).forEach(file => {
+  if (currentEx) {
+    const contents = {};
+    (currentEx.files || []).forEach(file => {
+      // ตรวจสอบโครงสร้างไฟล์ให้ชัวร์
       const name = typeof file === 'string' ? file : file.name;
-      const defaultContent = typeof file === 'string' ? "" : (file.content || "");
-      contents[name] = name === "main.py" && savedCode ? savedCode : defaultContent;
+      const content = typeof file === 'string' ? "" : (file.content || "");
+      contents[name] = content;
     });
     if (!Object.hasOwn(contents, "main.py")) contents["main.py"] = currentEx.starter_code || "";
-
-    // Restore this exercise's draft for browser Back/Forward, without saving the
-    // previous exercise's files under the newly selected exercise.
+    
+    // What was typed before leaving the page with Back comes back with
+    // Forward (bug report L17). Only files the exercise still has.
     const draft = readExerciseDraft(user?.user_id, currentEx.exercise_id);
     if (draft) {
       Object.keys(contents).forEach((name) => {
         if (typeof draft[name] === "string") contents[name] = draft[name];
       });
     }
+    // The save below runs in this same commit with the previous exercise's
+    // files still in state; it skips that one run.
     skipDraftSaveRef.current = true;
     setFileContents(contents);
     setFilesExerciseId(currentEx.exercise_id);
-    const firstFileName = Object.keys(contents)[0] || "main.py";
-    setActiveFile(firstFileName);
-  }, [currentEx, submittedCodeByExerciseId, user?.user_id]);
+    setActiveFile("main.py");
+  }
+}, [currentEx, user?.user_id]);
 
-  useEffect(() => {
-    if (skipDraftSaveRef.current) {
-      skipDraftSaveRef.current = false;
-      return;
-    }
-    if (!currentEx || filesExerciseId !== currentEx.exercise_id || !Object.keys(fileContents).length) return;
-    writeExerciseDraft(user?.user_id, currentEx.exercise_id, fileContents);
-  }, [fileContents, currentEx, filesExerciseId, user?.user_id]);
-
-  const ALLOWED_EXTENSIONS = ['.py', '.txt', '.csv', '.json'];
-  const MAX_FILES = 4;
-  const MAX_NAME_LENGTH = 20;
-
-  const handleCreateFileSubmit = (e) => {
-    if (e) e.preventDefault();
-    if (Object.keys(fileContents).length >= MAX_FILES) { setCreateFileError(`สร้างได้สูงสุด ${MAX_FILES} ไฟล์เท่านั้น`); return; }
-    const rawName = newFileName.trim();
-    if (!rawName) { setCreateFileError("กรุณาระบุชื่อไฟล์"); return; }
-    if (rawName.length > MAX_NAME_LENGTH) { setCreateFileError(`ชื่อไฟล์ต้องยาวไม่เกิน ${MAX_NAME_LENGTH} ตัวอักษร`); return; }
-    if (!/^[a-zA-Z0-9_\\-.]+$/.test(rawName)) { setCreateFileError("ชื่อไฟล์ควรมีเฉพาะตัวอักษรภาษาอังกฤษ, ตัวเลข, _ , - และจุด (.)"); return; }
-    const dotIndex = rawName.lastIndexOf('.');
-    if (dotIndex <= 0 || dotIndex === rawName.length - 1) { setCreateFileError(`กรุณาระบุนามสกุลไฟล์ เช่น ${ALLOWED_EXTENSIONS.join(', ')}`); return; }
-    if (!ALLOWED_EXTENSIONS.includes(rawName.slice(dotIndex).toLowerCase())) { setCreateFileError(`นามสกุลไฟล์ไม่ถูกต้อง อนุญาตเฉพาะ: ${ALLOWED_EXTENSIONS.join(', ')}`); return; }
-    if (fileContents[rawName] !== undefined) { setCreateFileError("มีไฟล์ชื่อนี้อยู่แล้ว"); return; }
-    setFileContents((prev) => ({ ...prev, [rawName]: "" }));
-    setActiveFile(rawName);
-    setIsCreateFileOpen(false);
-    setNewFileName("");
-    setCreateFileError("");
-  };
-  const handleDeleteFile = (fileNameToDelete) => {
-    if (fileNameToDelete === "main.py") return;
-    setFileContents((prev) => { const updated = { ...prev }; delete updated[fileNameToDelete]; return updated; });
-    if (activeFile === fileNameToDelete) setActiveFile("main.py");
-  };
+// Every edit is kept for this tab (sessionStorage), per player and exercise.
+useEffect(() => {
+  if (skipDraftSaveRef.current) {
+    skipDraftSaveRef.current = false;
+    return;
+  }
+  if (!currentEx || filesExerciseId !== currentEx.exercise_id || !Object.keys(fileContents).length) return;
+  writeExerciseDraft(user?.user_id, currentEx.exercise_id, fileContents);
+}, [fileContents, currentEx, filesExerciseId, user?.user_id]);
 
   useEffect(() => {
     if (terminalRef.current) {
@@ -364,7 +336,7 @@ const loadExercises = async () => {
     setChatHistory([{ role: "ai", text: greetingRef.current }]);
   }, [currentExIdx, currentEx, stopLumi]);
 
-  // Keep the greeting in sync with a language switch until the learner starts chatting.
+  // While the chat is still only the greeting, it follows a language switch.
   useEffect(() => {
     if (!greetingRef.current) return;
     setChatHistory((prev) => (prev.length === 1 && prev[0].role === "ai" && !prev[0].pending ? [{ role: "ai", text: greetingRef.current }] : prev));
@@ -419,24 +391,6 @@ const handleRun = async () => {
     // watchdog interrupted a loop (the worker already showed a clear message) or
     // on a hard timeout. No line number: the worker frames do not line up with
     // the editor, and the server's Submit feedback is the line-accurate one.
-    // ซิงค์ไฟล์ที่สร้างหรือแก้ไขจาก Python กลับมายัง UI State
-    if (result.fsChanges) {
-      const { created = [], modified = [] } = result.fsChanges;
-      const changes = [...created, ...modified].filter(f => f && f.type === 'file');
-      if (changes.length > 0) {
-        setFileContents(prev => {
-          const updated = { ...prev };
-          changes.forEach(f => {
-            // อนุญาตให้อัปเดตไฟล์เดิม หรือเพิ่มไฟล์ใหม่ถ้ายังไม่เกินเพดาน MAX_FILES
-            if (updated[f.name] !== undefined || Object.keys(updated).length < MAX_FILES) {
-              updated[f.name] = f.content || "";
-            }
-          });
-          return updated;
-        });
-      }
-    }
-
     if (!result.success && !result.interrupted && result.error && result.error !== "Timeout") {
       const explained = friendlyPyError(result.error, i18n.resolvedLanguage);
       if (explained.message) appendLine(explained.message);
@@ -446,14 +400,13 @@ const handleRun = async () => {
     setIsExecuting(false);
   };
 
-  const handleStop = () => {
-    stopRun();
-    inputResolverRef.current = null;
-    setCurrentPrompt("");
-    setCurrentInput("");
-    setIsRunning(false);
-    appendLine("--- โค้ดถูกหยุดโดยผู้ใช้ ---");
-  };
+const handleStop = () => {
+  if (!stopRun()) return;
+  inputResolverRef.current?.("");
+  setInputResolver(null);
+  setIsRunning(false);
+  setIsExecuting(false);
+};
 
 const handleSubmit = async () => {
     if (!pyReady || isRunning || !currentEx || filesExerciseId !== currentEx.exercise_id) return;
@@ -551,15 +504,6 @@ const handleSubmit = async () => {
     setActiveFile("main.py");
     writeExerciseDraft(user?.user_id, currentEx.exercise_id, fresh);
     setTerminalLines([t("codingWorkspace.reset")]);
-  };
-  const copyCode = async () => {
-    try {
-      const currentText = fileContents[activeFile] || "";
-      await navigator.clipboard.writeText(currentText);
-      appendLine(`คัดลอกโค้ดของไฟล์ ${activeFile} แล้ว`);
-    } catch {
-      appendLine("ไม่สามารถคัดลอกโค้ดได้ในเบราว์เซอร์นี้");
-    }
   };
 
   const openCreateFileDialog = () => {

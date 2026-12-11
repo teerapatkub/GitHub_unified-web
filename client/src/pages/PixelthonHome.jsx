@@ -17,13 +17,15 @@ export default function PixelthonHome() {
   ];
   return (
     <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
-      <Link to="/mini-game" className="inline-flex items-center gap-1 text-sm font-semibold text-pysim-primary hover:underline">
+      <Link to="/mini-game" className="on-art inline-flex items-center gap-1 text-sm font-semibold text-pysim-primary hover:underline">
         <ArrowLeft size={16} aria-hidden="true" /> {t('miniGameHub.title')}
       </Link>
       <header className="mt-4 flex flex-col items-center gap-4 text-center">
         <GameCover src={GAME.icon} scale={GAME.coverScale} size="lg" />
-        <h1 className="text-3xl font-extrabold tracking-tight text-pysim-primary">{t(GAME.nameKey)}</h1>
-        <p className="max-w-xl text-sm text-pysim-on-surface-variant">{t('picture.listIntro')}</p>
+        <div className="on-art on-art-block flex flex-col items-center gap-2">
+          <h1 className="text-3xl font-extrabold tracking-tight text-pysim-primary">{t(GAME.nameKey)}</h1>
+          <p className="max-w-xl text-sm text-pysim-on-surface-variant">{t('picture.listIntro')}</p>
+        </div>
         <PictureGuide />
       </header>
       <ul className="mt-8 grid gap-4 sm:grid-cols-2">

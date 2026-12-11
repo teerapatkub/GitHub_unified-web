@@ -22,8 +22,8 @@
     "par": 62,
     "match_rule": "exact",
     "pass_percent": 100,
-    "xp_reward": 15,
-    "coin_reward": 5
+    "xp_reward": 0,
+    "coin_reward": 10
   },
   {
     "creation_id": 2,
@@ -50,8 +50,8 @@
     "par": 112,
     "match_rule": "exact",
     "pass_percent": 100,
-    "xp_reward": 15,
-    "coin_reward": 5
+    "xp_reward": 0,
+    "coin_reward": 30
   },
   {
     "creation_id": 3,
@@ -84,8 +84,8 @@
     "par": 199,
     "match_rule": "exact",
     "pass_percent": 100,
-    "xp_reward": 25,
-    "coin_reward": 10
+    "xp_reward": 0,
+    "coin_reward": 50
   },
   {
     "creation_id": 4,
@@ -134,7 +134,7 @@
     "par": 151,
     "match_rule": "approx",
     "pass_percent": 85,
-    "xp_reward": 40,
-    "coin_reward": 15
+    "xp_reward": 0,
+    "coin_reward": 100
   }
 ]

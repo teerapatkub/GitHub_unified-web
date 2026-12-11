@@ -212,7 +212,7 @@ export default function BattleRoyaleGameplayView({
               "submitting now" message once it does. `autoFiring` is tested
               without the hasSubmittedThisRound guard: submitMyRound() sets
               that flag the instant the auto-submit fires, so gating on it hid
-              the "submitting now" message entirely. */
+              the "submitting now" message entirely. */}
           {(() => {
             if (!String(phase).startsWith('ROUND_') || playerState.eliminated) return null;
             const autoFiring = isGrading && timeLeft <= autoSubmitLeadSeconds;
