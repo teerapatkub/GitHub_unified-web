@@ -1568,3 +1568,14 @@ locale ส่วนใหม่ `lessonLock.*`, เทส `server/tests/lesson-q
 - **ไม่ได้แก้ SQL ของ view** เพราะ SQL นี้อยู่ใน checksum ของ core migration ถ้าแก้ ฐานที่มีอยู่ทุกตัวจะบูตไม่ขึ้น
 - **กฎใหม่ใน CLAUDE.md**: ตารางใหม่ต้องเปิด RLS เอง และ migration ที่สร้าง view ใหม่ต้องตั้ง `security_invoker` เอง
 - server เชื่อมต่อในฐานะเจ้าของตาราง RLS จึงไม่มีผลกับแอป ตรวจแล้วว่าหน้า Debug Lab, Challenge, บทเรียน และมินิเกมภาพ โหลดได้ปกติ
+
+## 2026-12-11 (ต่อ): เทสแบบทดสอบท้ายบทที่ล้าสมัยหลังเปลี่ยนเป็นสุ่มข้อ
+
+แก้เฉพาะเทส ไม่ได้แก้โค้ดของแอป
+- **`server/tests/lesson-quiz-secrecy.test.js`**: เขียนใหม่ให้ทำตามขั้นตอนปัจจุบัน
+  - GET บันทึกชุดข้อลง `lesson_quiz_sessions`
+  - POST ต้องส่ง `question_ids` ที่ตรงกับชุดนั้น
+- **`server/tests/content-en.test.js` + fixture `lesson-1-1.json`**: เปลี่ยนจากอ้าง `pre` ข้อ 1 เป็น `post` ข้อ 6 ตามคลังคำถามที่ถูกรวมแล้ว
+- **ข้อควรระวัง**: `migrate-content-en.js` จับคู่คำถามด้วยชนิด quiz และลำดับข้อ ถ้าจะเพิ่มคำแปลด้วย migration ใหม่ ไฟล์ใน `content-en/` ต้องใช้รูปแบบใหม่
+  - ใช้ `post` ข้อ 6–10 แทน `pre` ข้อ 1–5
+  - เพราะบนฐานที่รวมข้อแล้วไม่มี quiz ชนิด `pre` อีก

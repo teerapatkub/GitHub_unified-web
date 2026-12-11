@@ -7,9 +7,9 @@
   ],
   "questions": [
     {
-      "order": 1,
-      "quiz_type": "pre",
-      "text": "Fixture pre question one",
+      "order": 6,
+      "quiz_type": "post",
+      "text": "Fixture print question",
       "choices": { "print()": "Fixture print choice", "Bill Gates": "Fixture Gates" }
     },
     {

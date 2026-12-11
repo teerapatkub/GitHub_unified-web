@@ -142,17 +142,24 @@ test('English content: columns, loader and API', { timeout: 600_000 }, async (t)
     assert.equal((await one('SELECT slide_title_en FROM lesson_slides WHERE lesson_id = 1 AND slide_order = 1')).slide_title_en, 'Fixture slide one');
   });
 
-  await t.test('quiz type and question order keep identical Thai choices apart', async () => {
-    const pre = await one(
+  // Since the random quiz (migrate-randomized-lesson-quiz.js) a lesson has one
+  // question bank: the old pre-test follows the post-test, so lesson 1's
+  // print() question is post question 6. A choice is matched by its question's
+  // order, so the same Thai text under another question gets nothing.
+  await t.test('question order keeps a choice to its own question', async () => {
+    const own = await one(
       `SELECT c.choice_text_en FROM lesson_quizzes lq JOIN quiz_questions q ON q.quiz_id = lq.quiz_id
          JOIN question_choices c ON c.question_id = q.question_id
-        WHERE lq.lesson_id = 1 AND lq.quiz_type = 'pre' AND q.question_order = 1 AND c.choice_text = 'print()'`);
-    assert.equal(pre.choice_text_en, 'Fixture print choice');
-    const post = await one(
+        WHERE lq.lesson_id = 1 AND q.question_order = 6 AND c.choice_text = 'print()'`);
+    assert.equal(own.choice_text_en, 'Fixture print choice');
+    // "Bill Gates" is listed under question 6 in the fixture but is a choice of
+    // question 1, so it is not written.
+    const elsewhere = await one(
       `SELECT count(*)::int AS n FROM lesson_quizzes lq JOIN quiz_questions q ON q.quiz_id = lq.quiz_id
          JOIN question_choices c ON c.question_id = q.question_id
-        WHERE lq.lesson_id = 1 AND lq.quiz_type = 'post' AND c.choice_text_en = 'Fixture print choice'`);
-    assert.equal(post.n, 0);
+        WHERE lq.lesson_id = 1 AND q.question_order <> 6
+          AND c.choice_text_en IN ('Fixture print choice', 'Fixture Gates')`);
+    assert.equal(elsewhere.n, 0);
   });
 
   await t.test('dialogues are told apart by exercise, branch and phase', async () => {
@@ -219,14 +226,20 @@ test('English content: columns, loader and API', { timeout: 600_000 }, async (t)
     assert.match(slides.body[0].title, /[฀-๿]/);
     assert.match(slides.body[0].slide_content, /Python/);
 
-    const quizzes = await get('/api/lessons/1/quizzes');
-    const pre = quizzes.body.find((q) => q.quiz_type === 'pre').questions[0];
-    assert.equal(pre.question_text_en, 'Fixture pre question one');
-    assert.match(pre.question_text, /[฀-๿]|[A-Za-z]/);
-    const printChoice = pre.choices.find((c) => c.choice_text === 'print()');
+    // Questions are drawn at random, five of the ten, so draw until the
+    // print() question (post 6) comes up.
+    let printQuestion;
+    let quizBody;
+    for (let draw = 0; draw < 40 && !printQuestion; draw++) {
+      quizBody = (await get('/api/lessons/1/quizzes')).body;
+      printQuestion = quizBody.flatMap((q) => q.questions).find((q) => q.question_text_en === 'Fixture print question');
+    }
+    assert.ok(printQuestion, 'the print() question was drawn');
+    assert.match(printQuestion.question_text, /[฀-๿]/);
+    const printChoice = printQuestion.choices.find((c) => c.choice_text === 'print()');
     assert.equal(printChoice.choice_text_en, 'Fixture print choice');
-    assert.ok(pre.choices.every((c) => typeof c.choice_text === 'string' && c.choice_text.length > 0));
-    assert.doesNotMatch(JSON.stringify(quizzes.body), /correct_answer/);
+    assert.ok(printQuestion.choices.every((c) => typeof c.choice_text === 'string' && c.choice_text.length > 0));
+    assert.doesNotMatch(JSON.stringify(quizBody), /correct_answer/);
 
     const survey = await get('/api/survey');
     const goal = survey.body.find((q) => q.key === 'goal');
@@ -268,18 +281,23 @@ test('English content: columns, loader and API', { timeout: 600_000 }, async (t)
 
   await t.test('english-quiz-grades: Thai choice_text from English mode scores in full', async () => {
     const shown = await get('/api/lessons/1/quizzes', 'en');
-    const post = shown.body.find((q) => q.quiz_type === 'post').questions;
-    const answers = await correctAnswers();
-    assert.equal(post.length, answers.length);
+    const post = shown.body.find((q) => q.quiz_type === 'post');
+    const answerOf = new Map((await correctAnswers()).map((a) => [Number(a.question_id), a.correct_answer]));
+    assert.equal(post.questions.length, Math.min(5, answerOf.size));
     // Every correct answer is the Thai `choice_text` of one of the displayed choices.
-    for (const [i, { correct_answer: right }] of answers.entries()) {
-      if (post[i].question_type === 'choice') assert.ok(post[i].choices.some((c) => c.choice_text === right));
+    for (const question of post.questions) {
+      const right = answerOf.get(Number(question.question_id));
+      if (question.question_type === 'choice') assert.ok(question.choices.some((c) => c.choice_text === right));
     }
-    const body = { quiz_type: 'post', answers: Object.fromEntries(answers.map((a, i) => [i, a.correct_answer])) };
+    const body = {
+      quiz_type: 'post',
+      question_ids: post.question_ids,
+      answers: Object.fromEntries(post.question_ids.map((id, i) => [i, answerOf.get(Number(id))])),
+    };
     const graded = await server.call('/api/lessons/1/quiz-results', { method: 'POST', body, lang: 'en' });
-    assert.equal(graded.status, 200);
-    assert.equal(graded.body.score, answers.length);
-    assert.equal(graded.body.total_questions, answers.length);
+    assert.equal(graded.status, 200, JSON.stringify(graded.body));
+    assert.equal(graded.body.score, post.questions.length);
+    assert.equal(graded.body.total_questions, post.questions.length);
     assert.equal(graded.body.passed, true);
     // The loader left the answer key exactly as it was.
     assert.deepEqual(await correctAnswers(), answersBefore);
