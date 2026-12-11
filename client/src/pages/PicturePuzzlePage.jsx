@@ -258,6 +258,11 @@ function CreationList() {
                 >
                   <PictureView colors={colorsFromGrid(c.grid)} width={c.size} height={c.size} label={title} />
                   <span className="text-sm font-bold leading-snug text-slate-900">{title}</span>
+                  {c.mine || c.creator_name ? (
+                    <span className="-mt-1.5 truncate text-[11px] text-slate-500">
+                      {c.mine ? t('picture.creations.mine') : t('picture.creations.by', { name: c.creator_name })}
+                    </span>
+                  ) : null}
                   <span className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
                     <span className="rounded bg-slate-100 px-1.5 py-0.5 text-slate-700">{c.size}×{c.size}</span>
                     <span className={`rounded px-1.5 py-0.5 ${c.match_rule === 'approx' ? 'bg-amber-100 text-amber-900' : 'bg-sky-100 text-sky-900'}`}>{rule}</span>
@@ -291,6 +296,7 @@ function PuzzlePlay({ puzzleId, source, user, onUserRefresh }) {
   const [note, setNote] = useState(null); // { tone: 'info' | 'error' | 'ok', text }
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState(null);
+  const [hideState, setHideState] = useState('idle'); // idle | confirm | busy | error
   // Big pictures tint the squares that differ; this turns the tint off to see
   // the picture itself.
   const [showWrong, setShowWrong] = useState(true);
@@ -408,6 +414,16 @@ function PuzzlePlay({ puzzleId, source, user, onUserRefresh }) {
     }
   };
 
+  const hidePicture = async () => {
+    setHideState('busy');
+    try {
+      await axios.post(`${API_BASE}${source.api}/${puzzle.id}/hide`);
+      navigate(source.backPath);
+    } catch {
+      setHideState('error');
+    }
+  };
+
   const resetCode = () => {
     if (!puzzle || !window.confirm(t('picture.resetConfirm'))) return;
     localStorage.removeItem(source.codeKey(puzzle.id));
@@ -450,7 +466,35 @@ function PuzzlePlay({ puzzleId, source, user, onUserRefresh }) {
               ? t('picture.creations.reward', { coins: puzzle.coin_reward })
               : t('picture.reward', { xp: puzzle.xp_reward, coins: puzzle.coin_reward })}
           </p>
+          {source.kind === 'creation' && (puzzle.mine || puzzle.creator_name) ? (
+            <p className="mt-1 text-xs text-slate-500">
+              {puzzle.mine ? t('picture.creations.mine') : t('picture.creations.by', { name: puzzle.creator_name })}
+            </p>
+          ) : null}
           <p className="mt-3 text-sm leading-relaxed text-slate-700">{pickLocalized(lang, puzzle.desc_en, puzzle.desc_th)}</p>
+          {source.kind === 'creation' && puzzle.mine ? (
+            <p className="mt-2 rounded-lg bg-sky-50 px-3 py-2 text-xs font-semibold text-sky-900">{t('picture.creations.ownNote')}</p>
+          ) : null}
+          {source.kind === 'creation' && user?.role === 'admin' ? (
+            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+              {hideState === 'confirm' || hideState === 'busy' ? (
+                <>
+                  <span className="font-semibold text-rose-800">{t('picture.creations.hideConfirm')}</span>
+                  <button type="button" onClick={hidePicture} disabled={hideState === 'busy'} className="rounded-md bg-rose-600 px-2.5 py-1 font-bold text-white hover:bg-rose-700 disabled:opacity-60">
+                    {t('picture.creations.hideYes')}
+                  </button>
+                  <button type="button" onClick={() => setHideState('idle')} className="rounded-md border border-slate-300 bg-white px-2.5 py-1 font-semibold text-slate-700">
+                    {t('picture.create.cancel')}
+                  </button>
+                </>
+              ) : (
+                <button type="button" onClick={() => setHideState('confirm')} className="rounded-md border border-rose-300 bg-white px-2.5 py-1 font-semibold text-rose-700 hover:bg-rose-50">
+                  {t('picture.creations.hide')}
+                </button>
+              )}
+              {hideState === 'error' ? <span className="text-rose-700">{t('picture.creations.hideFailed')}</span> : null}
+            </div>
+          ) : null}
         </div>
 
         <div className="grid grid-cols-2 gap-3">
@@ -499,9 +543,11 @@ function PuzzlePlay({ puzzleId, source, user, onUserRefresh }) {
             ) : null}
             {source.kind === 'creation' ? (
               <p className="mt-2 text-sm font-semibold text-emerald-900">
-                {result.firstClear
-                  ? t('picture.creations.firstClearReward', { coins: result.currency_reward })
-                  : t('picture.creations.replayNote')}
+                {result.own
+                  ? t('picture.creations.ownResult')
+                  : result.firstClear
+                    ? t('picture.creations.firstClearReward', { coins: result.currency_reward })
+                    : t('picture.creations.replayNote')}
               </p>
             ) : (
               <>

@@ -35,6 +35,20 @@ const COLOR_OF = {
 // ['rrww', ...] -> ['red', 'red', 'white', ...], row by row.
 export const colorsFromGrid = (rows = []) => rows.flatMap((row) => [...String(row)].map((l) => COLOR_OF[l] || null));
 
+const LETTER_OF = Object.fromEntries(Object.entries(COLOR_OF).map(([l, c]) => [c, l]));
+
+// The other way, for a picture painted on the create page: colours row by row
+// -> ['rrww', ...]. An unpainted square is stored as white.
+export function gridFromColors(colors, size) {
+  const rows = [];
+  for (let y = 0; y < size; y += 1) {
+    let row = '';
+    for (let x = 0; x < size; x += 1) row += LETTER_OF[colors[y * size + x]] || 'w';
+    rows.push(row);
+  }
+  return rows;
+}
+
 const MARKER = '__PYSIM_PICTURE__';
 
 // The player's code, then a loop over every square. Each answer is the colour

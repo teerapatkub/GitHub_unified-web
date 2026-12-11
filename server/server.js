@@ -7809,6 +7809,7 @@ const {
   createTwoStageRandomQuizMigration,
   createPicturePuzzlesMigration,
   createPictureCreationsMigration,
+  createPictureCreationsByPlayersMigration,
   createAiTaskLangMigration,
   createBilingualFeedbackMigration,
   createContentEnMigration,
@@ -8058,6 +8059,11 @@ const applicationMigrations = [
   createPictureCreationsMigration(
     () => require('./migrate-picture-creations').migratePictureCreations(db),
     require('fs').readFileSync(require.resolve('./migrate-picture-creations'), 'utf8'),
+  ),
+  // Players paint and publish their own pictures, one a day (2026-12-11).
+  createPictureCreationsByPlayersMigration(
+    () => require('./migrate-picture-creations-by-players').migratePictureCreationsByPlayers(db),
+    require('fs').readFileSync(require.resolve('./migrate-picture-creations-by-players'), 'utf8'),
   ),
 ];
 

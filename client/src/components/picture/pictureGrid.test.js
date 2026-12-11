@@ -1,9 +1,18 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildPreviewProgram, colorsFromGrid, compareCells, firstError, firstUnknown, parsePreviewOutput, previewVerdict, COLORS, CREATION_COLORS, COLOR_HEX } from './pictureGrid.js';
+import { buildPreviewProgram, colorsFromGrid, gridFromColors, compareCells, firstError, firstUnknown, parsePreviewOutput, previewVerdict, COLORS, CREATION_COLORS, COLOR_HEX } from './pictureGrid.js';
 
 test('a stored picture becomes colours row by row', () => {
   assert.deepEqual(colorsFromGrid(['rw', 'kb']), ['red', 'white', 'black', 'blue']);
+});
+
+test('a painted picture becomes the stored rows and back', () => {
+  const painted = ['red', 'white', 'darkgreen', 'pink', 'skin', 'navy', 'sky', 'lime', 'black'];
+  assert.deepEqual(gridFromColors(painted, 3), ['rwd', 'isv', 'clk']);
+  assert.deepEqual(colorsFromGrid(gridFromColors(painted, 3)), painted);
+  assert.equal(new Set(gridFromColors(CREATION_COLORS, 4).join('')).size, 16);
+  // An unpainted square is stored as white.
+  assert.deepEqual(gridFromColors([null, 'red', undefined, 'blue'], 2), ['wr', 'wb']);
 });
 
 test('the harness asks every square and prints one marked line', () => {

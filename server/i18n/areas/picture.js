@@ -23,5 +23,14 @@ module.exports = {
     th: 'ภาพยังไม่ใกล้พอ ตรง {percent}% ต้องได้อย่างน้อย {need}%',
     en: 'Not close enough yet: {percent}% of squares match, and {need}% are needed.',
   },
+  'picture.badTitle': { th: 'ตั้งชื่อภาพ ไม่เกิน {max} ตัวอักษร', en: 'Give the picture a name of up to {max} characters.' },
+  'picture.badDescription': { th: 'คำอธิบายยาวได้ไม่เกิน {max} ตัวอักษร', en: 'The description can be up to {max} characters.' },
+  'picture.badGrid': { th: 'ภาพไม่ถูกต้อง ลองวาดใหม่', en: 'The picture is not valid. Try painting it again.' },
+  'picture.onePerDay': {
+    th: 'วันนี้คุณสร้างภาพไปแล้ว สร้างได้วันละ 1 ภาพ พรุ่งนี้มาสร้างใหม่ได้',
+    en: 'You have already made today\'s picture. You can make one a day: come back tomorrow.',
+  },
+  'picture.createFailed': { th: 'สร้างภาพไม่สำเร็จ ลองอีกครั้ง', en: 'Could not publish the picture. Please try again.' },
+  'picture.adminOnly': { th: 'เฉพาะผู้ดูแลเท่านั้น', en: 'Only an admin can do this.' },
   'picture.badSize': { th: 'ขนาดภาพต้องเป็น {sizes}', en: 'The picture size must be one of {sizes}.' },
 };

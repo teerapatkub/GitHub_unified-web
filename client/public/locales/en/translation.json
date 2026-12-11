@@ -1536,12 +1536,48 @@
       "empty": "No pictures of this size yet.",
       "reward": "+{{coins}} coins",
       "firstClearReward": "You earned {{coins}} coins",
-      "replayNote": "Already passed. The reward is paid once."
+      "replayNote": "Already passed. The reward is paid once.",
+      "by": "by {{name}}",
+      "mine": "Your picture",
+      "ownNote": "This is your picture. You can play it, but it pays no reward.",
+      "ownResult": "This is your picture, so there is no reward.",
+      "hide": "Hide this picture (admin)",
+      "hideConfirm": "Hide this picture from the online list?",
+      "hideYes": "Hide it",
+      "hideFailed": "Could not hide it. Please try again."
     },
     "showDifferences": "Show differences",
     "percentMatch": "{{percent}}% match ({{need}}% needed)",
     "closeEnough": "Close enough: you can submit it",
-    "wrongTint": "Squares that differ from the target are tinted red"
+    "wrongTint": "Squares that differ from the target are tinted red",
+    "create": {
+      "intro": "Paint the squares one by one to make a picture, then publish it for others to draw with def color(x, y). Click or drag on the picture to paint. You can make one a day.",
+      "size": "Picture size",
+      "sizeNote": "Each size keeps its own drawing, so switching sizes loses nothing.",
+      "canvasLabel": "Your picture, {{size}}×{{size}}. Click or drag to paint.",
+      "palette": "Pick a colour",
+      "fillAll": "Fill the picture with this colour",
+      "clear": "Clear to white",
+      "name": "Picture name",
+      "namePlaceholder": "e.g. A sleeping cat",
+      "description": "Description (optional)",
+      "descriptionPlaceholder": "Tell players what is in the picture",
+      "ruleExact": "Players must match every square",
+      "ruleApprox": "Players must match at least {{n}}% of squares",
+      "reward": "Others earn {{coins}} coins when they draw it. You can play your own picture, but it pays you nothing.",
+      "oneADay": "One picture a day. It cannot be changed once published.",
+      "publish": "Publish",
+      "confirm": "Publish this picture now? It is your only picture today, and it cannot be changed afterwards.",
+      "confirmYes": "Publish it",
+      "cancel": "Cancel",
+      "publishing": "Publishing…",
+      "needName": "Give the picture a name before publishing.",
+      "failed": "Could not publish it. Please try again.",
+      "doneToday": "You have already made today's picture",
+      "doneTodayHint": "You can make one picture a day: come back tomorrow. Meanwhile, try drawing other players' pictures.",
+      "signIn": "Sign in to make a picture.",
+      "playOthers": "Play other pictures"
+    }
   },
   "miniGameHub": {
     "title": "Mini games",
@@ -1552,8 +1588,7 @@
       "online": "Play online",
       "onlineHint": "Play pictures other people made, in many sizes and colours.",
       "create": "Create",
-      "createTitle": "Make your own picture",
-      "comingSoon": "Coming soon: draw your own picture and let others write the code that paints it."
+      "createTitle": "Make your own picture"
     }
   }
 }

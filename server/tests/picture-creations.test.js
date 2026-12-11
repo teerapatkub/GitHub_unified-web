@@ -164,3 +164,112 @@ test('creations API: lists, never sends answers, grades by rule, pays once', { t
   assert.deepEqual(after.body.creations.map((c) => [c.size, c.coin_reward, c.xp_reward]), [[8, 10, 0], [10, 30, 0], [16, 50, 0], [32, 100, 0]]);
   assert.equal(after.body.creations.find((c) => c.id === 2).cleared, false);
 });
+
+// Players paint their own pictures (user's decisions 2026-12-11): painted by
+// hand, published at once, one a day per player, an admin can hide one, and a
+// player earns nothing from their own picture.
+test('players create pictures: one a day, nothing for your own, admin hides', { timeout: 600_000 }, async (t) => {
+  const { Pool } = require('pg');
+  const { createTestDatabase, startServer } = require('./helpers/start-server');
+  const url = await createTestDatabase(t, 'pyarena_create_pictures');
+  const server = await startServer(t, { url, players: ['friend'], env: { LLM_BASE_URL: '', LLM_CHAT_MODEL: '' } });
+  const friend = server.players.friend;
+  const pool = new Pool({ connectionString: url, ssl: false });
+  pool.on('error', () => {});
+  t.after(() => pool.end());
+  const coins = async (id) => Number((await pool.query('SELECT virtual_currency FROM users WHERE user_id = $1', [id])).rows[0].virtual_currency);
+  const cooldown = () => new Promise((resolve) => setTimeout(resolve, 1600));
+
+  // An 8x8 heart: red on white.
+  const heart = ['wwwwwwww', 'wrrwwrrw', 'rrrrrrrr', 'rrrrrrrr', 'wrrrrrrw', 'wwrrrrww', 'wwwrrwww', 'wwwwwwww'];
+  const make = (body, as = server) => as.call('/api/picture-creations', { body });
+
+  // Bad input is refused and does not use up the day's picture.
+  assert.equal((await server.anonymous('/api/picture-creations', { body: { title: 'x', size: 8, grid: heart } })).status, 401);
+  for (const bad of [
+    { title: '', size: 8, grid: heart },
+    { title: 'x'.repeat(41), size: 8, grid: heart },
+    { title: 'Heart', size: 12, grid: heart },
+    { title: 'Heart', size: 10, grid: heart },
+    { title: 'Heart', size: 8, grid: heart.slice(1) },
+    { title: 'Heart', size: 8, grid: [...heart.slice(1), 'wwwwwwwz'] },
+    { title: 'Heart', size: 8, grid: 'not a grid' },
+    { title: 'Heart', size: 8, grid: heart, description: 'x'.repeat(201) },
+  ]) assert.equal((await make(bad)).status, 400, JSON.stringify(bad).slice(0, 80));
+  assert.equal((await server.call('/api/picture-creations/quota', { method: 'GET' })).body.canCreate, true);
+
+  const made = await make({ title: '  Heart\u0007 ', description: 'A red heart', size: 8, grid: heart });
+  assert.equal(made.status, 201, JSON.stringify(made.body));
+  const id = made.body.creation.id;
+  assert.ok(id > 4);
+  assert.equal(made.body.creation.title_th, 'Heart');
+  assert.equal(made.body.creation.title_en, 'Heart');
+  assert.equal(made.body.creation.match_rule, 'exact');
+  assert.equal(made.body.creation.coin_reward, 10);
+  assert.equal(made.body.creation.mine, true);
+  assert.equal(made.body.creation.solution_code, undefined);
+
+  // One a day: the second is refused, even at the same moment.
+  const again = await make({ title: 'Heart 2', size: 8, grid: heart });
+  assert.equal(again.status, 429);
+  assert.equal((await server.call('/api/picture-creations/quota', { method: 'GET' })).body.canCreate, false);
+  const both = await Promise.all([make({ title: 'A', size: 8, grid: heart }, friend), make({ title: 'B', size: 8, grid: heart }, friend)]);
+  assert.deepEqual(both.map((r) => r.status).sort(), [201, 429]);
+
+  // It is in the online list with its maker's name, and the answer is never sent.
+  const list = await server.call('/api/picture-creations', { method: 'GET' });
+  const listed = list.body.creations.find((c) => c.id === id);
+  assert.equal(listed.creator_name, server.username);
+  assert.equal(listed.mine, true);
+  assert.doesNotMatch(JSON.stringify(list.body), /def color/);
+  assert.equal((await friend.call('/api/picture-creations', { method: 'GET' })).body.creations.find((c) => c.id === id).mine, false);
+
+  // Anyone can draw it; the maker earns nothing, a friend earns the size's coins once.
+  const answer = `def color(x, y):\n    heart = ${JSON.stringify(heart)}\n    return "red" if heart[y][x] == "r" else "white"\n`;
+  const makerBefore = await coins(server.userId);
+  const own = await server.call(`/api/picture-creations/${id}/submit`, { body: { code: answer } });
+  assert.equal(own.body.matched, true, own.body.message);
+  assert.equal(own.body.own, true);
+  assert.equal(own.body.currency_reward, 0);
+  assert.equal(await coins(server.userId), makerBefore);
+  const friendBefore = await coins(friend.userId);
+  const theirs = await friend.call(`/api/picture-creations/${id}/submit`, { body: { code: answer } });
+  assert.equal(theirs.body.matched, true, theirs.body.message);
+  assert.equal(theirs.body.firstClear, true);
+  assert.equal(await coins(friend.userId), friendBefore + 10);
+
+  // Only an admin can hide it; a hidden picture leaves the list and cannot be played.
+  assert.equal((await friend.call(`/api/picture-creations/${id}/hide`)).status, 403);
+  await pool.query("UPDATE users SET role = 'admin' WHERE user_id = $1", [friend.userId]);
+  assert.equal((await friend.call(`/api/picture-creations/${id}/hide`)).status, 200);
+  assert.equal((await server.call('/api/picture-creations', { method: 'GET' })).body.creations.some((c) => c.id === id), false);
+  assert.equal((await server.call(`/api/picture-creations/${id}`, { method: 'GET' })).status, 404);
+  await cooldown();
+  assert.equal((await server.call(`/api/picture-creations/${id}/submit`, { body: { code: answer } })).status, 404);
+  // A hidden picture still counts as the day's picture.
+  assert.equal((await server.call('/api/picture-creations/quota', { method: 'GET' })).body.canCreate, false);
+});
+
+test('an account listed in PICTURE_UNLIMITED_EMAILS can create more than one picture a day', { timeout: 600_000 }, async (t) => {
+  const { createTestDatabase, startServer } = require('./helpers/start-server');
+  const url = await createTestDatabase(t, 'pyarena_unlimited_pictures');
+  // Matched without regard to case or spaces; the probe player is not listed.
+  const server = await startServer(t, {
+    url, players: ['friend'],
+    env: { LLM_BASE_URL: '', LLM_CHAT_MODEL: '', PICTURE_UNLIMITED_EMAILS: ' other@example.test, Friend@Example.TEST ' },
+  });
+  const friend = server.players.friend;
+  const heart = ['wwwwwwww', 'wrrwwrrw', 'rrrrrrrr', 'rrrrrrrr', 'wrrrrrrw', 'wwrrrrww', 'wwwrrwww', 'wwwwwwww'];
+  const make = (as, title) => as.call('/api/picture-creations', { body: { title, size: 8, grid: heart } });
+  const quota = async (as) => (await as.call('/api/picture-creations/quota', { method: 'GET' })).body;
+
+  for (const title of ['One', 'Two', 'Three']) assert.equal((await make(friend, title)).status, 201, title);
+  assert.deepEqual(await quota(friend), { canCreate: true, signedIn: true });
+  const [both] = await Promise.all([Promise.all([make(friend, 'Four'), make(friend, 'Five')])]);
+  assert.deepEqual(both.map((r) => r.status), [201, 201]);
+
+  // Everyone else keeps the one-a-day limit.
+  assert.equal((await make(server, 'Mine')).status, 201);
+  assert.equal((await make(server, 'Mine again')).status, 429);
+  assert.equal((await quota(server)).canCreate, false);
+});
