@@ -1557,3 +1557,14 @@ locale ส่วนใหม่ `lessonLock.*`, เทส `server/tests/lesson-q
   - โค้ด เทส และรางวัล ยังใช้ตามที่บันทึกไว้เหมือนเดิม
   - เทส: `tests/local-llm-practice-tasks.test.js`
 - **ข้อสังเกตในข้อมูลเดิม**: คำอธิบายภาษาไทยของข้อ 104–106 ไม่มี backslash (`r"d+"` แทน `r"\d+"`) แต่ฝั่งอังกฤษเขียนถูกแล้ว ส่วนภาษาไทยยังไม่ได้แก้
+
+## 2026-12-11 (ต่อ): RLS ทุกตาราง และ view ทำงานด้วยสิทธิ์ผู้เรียก
+
+- **migration `202612110004` (`server/migrate-rls-every-table.js`)**: เปิด RLS ให้ทุกตารางที่ยังไม่เปิด และเป็นของ role ที่ server ใช้
+  - ตารางที่เคยหลุด: `achievement_reward_items`, `competitive_generated_pool`, `lesson_quiz_sessions`, `mini_game_choices` (ตารางของมินิเกมเดิม)
+  - ฐานบน Supabase เปิดไว้อยู่แล้ว ที่ขาดคือฐาน local
+- **migration `202612110005` (`server/migrate-invoker-views.js`)**: ตั้ง `security_invoker = true` ให้ view ทั้งสี่ (`exercises`, `mini_game_exercises`, `multiplayer_challenges`, `arcade_tasks`)
+  - migration ที่ rebuild view (`problemsSchema.js` และ `ensureMiniGameChoicesSchema`) ทำให้ค่านี้หาย ฐาน dev บน Supabase ก็ไม่มีครบทั้งสี่ view
+- **ไม่ได้แก้ SQL ของ view** เพราะ SQL นี้อยู่ใน checksum ของ core migration ถ้าแก้ ฐานที่มีอยู่ทุกตัวจะบูตไม่ขึ้น
+- **กฎใหม่ใน CLAUDE.md**: ตารางใหม่ต้องเปิด RLS เอง และ migration ที่สร้าง view ใหม่ต้องตั้ง `security_invoker` เอง
+- server เชื่อมต่อในฐานะเจ้าของตาราง RLS จึงไม่มีผลกับแอป ตรวจแล้วว่าหน้า Debug Lab, Challenge, บทเรียน และมินิเกมภาพ โหลดได้ปกติ

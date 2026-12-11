@@ -104,6 +104,7 @@ npm run test:arcade         # Arcade regression suite (see server/scripts/arcade
 - **ห้ามรัน `DROP TABLE`, `TRUNCATE`, หรือคำสั่งที่ลบ/รีเซ็ตข้อมูลจริงในตาราง `arcade_rooms`, `arcade_participants`, `arcade_tasks` โดยไม่ถามยืนยันจากผู้ใช้ก่อนทุกครั้ง**
 - การแก้ไข schema ต้องทำผ่านโค้ดใน `server/db.js` (จุดเริ่มต้นและ seed logic) เท่านั้น ห้ามแก้ตรงในฐานข้อมูลแบบ manual แล้วไม่สะท้อนกลับมาที่โค้ด
 - Query ทั้งหมดต้องใช้ parameterized query ด้วย `?` placeholder ตาม MySQL-compatibility wrapper ที่มีอยู่แล้ว ห้าม string concatenation สร้างคำสั่ง SQL โดยเด็ดขาด (ป้องกัน SQL injection)
+- **ตารางใหม่ต้องเปิด RLS ใน migration ของตัวเอง** (`ALTER TABLE ... ENABLE ROW LEVEL SECURITY` แบบ `migrate-picture-puzzles.js`) และ migration ที่สร้าง view ใหม่ต้องตั้ง `security_invoker = true` ด้วย — `lockDownPublicSchema` เปิดให้เฉพาะฐานที่อยู่บน host อื่น ฐาน local จะไม่ได้ และ `tests/migrations-postgres.test.js` จะจับได้ (เคยหลุดมา 4 ตาราง 4 view แก้ใน migration `202612110004`–`202612110005`)
 - ก่อนแก้ไขโครงสร้างตาราง `arcade_*` ให้ตรวจสอบผลกระทบกับ Bot AI Engine และ Room Management ก่อนเสมอ เพราะพึ่งพา schema เดิมอยู่มาก
 
 ---

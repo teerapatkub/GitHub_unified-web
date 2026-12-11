@@ -7812,6 +7812,8 @@ const {
   createPictureCreationsMigration,
   createPictureCreationsByPlayersMigration,
   createProblemEnglishMigration,
+  createRlsEveryTableMigration,
+  createInvokerViewsMigration,
   createAiTaskLangMigration,
   createBilingualFeedbackMigration,
   createContentEnMigration,
@@ -8071,6 +8073,17 @@ const applicationMigrations = [
   createProblemEnglishMigration(
     () => require('./migrate-problem-english').migrateProblemEnglish(db),
     require('fs').readFileSync(require.resolve('./migrate-problem-english'), 'utf8'),
+  ),
+  // RLS on every table, local hosts included: four tables created after the
+  // Data API migration had none on a local PostgreSQL (2026-12-11).
+  createRlsEveryTableMigration(
+    () => require('./migrate-rls-every-table').migrateRlsEveryTable(db),
+    require('fs').readFileSync(require.resolve('./migrate-rls-every-table'), 'utf8'),
+  ),
+  // Views run as the caller again: rebuilding them dropped security_invoker.
+  createInvokerViewsMigration(
+    () => require('./migrate-invoker-views').migrateInvokerViews(db),
+    require('fs').readFileSync(require.resolve('./migrate-invoker-views'), 'utf8'),
   ),
 ];
 

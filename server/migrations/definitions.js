@@ -38,6 +38,8 @@ const {
   PICTURE_CREATIONS_VERSION,
   PICTURE_CREATIONS_BY_PLAYERS_VERSION,
   PROBLEM_ENGLISH_VERSION,
+  RLS_EVERY_TABLE_VERSION,
+  INVOKER_VIEWS_VERSION,
   MINI_GAME_CHOICES_VERSION,
   SCHEMA_CLEANUP_VERSION,
   TUTORIALS_SEEN_VERSION,
@@ -335,7 +337,23 @@ const createProblemEnglishMigration = (up, signature) => defineMigration({
   up,
 });
 
+const createRlsEveryTableMigration = (up, signature) => defineMigration({
+  version: RLS_EVERY_TABLE_VERSION,
+  name: 'rls_on_every_table',
+  signature: signatureFor(up, signature),
+  up,
+});
+
+const createInvokerViewsMigration = (up, signature) => defineMigration({
+  version: INVOKER_VIEWS_VERSION,
+  name: 'views_run_as_caller',
+  signature: signatureFor(up, signature),
+  up,
+});
+
 module.exports = {
+  createInvokerViewsMigration,
+  createRlsEveryTableMigration,
   createProblemEnglishMigration,
   createPicturePuzzlesMigration,
   createPictureCreationsMigration,
