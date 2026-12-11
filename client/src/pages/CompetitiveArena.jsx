@@ -342,22 +342,32 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
     }
   };
 
+  // The feed refresh only opens the first accepted tab when none is open, so it
+  // reads the open tab through a ref. Depending on activeTabId itself would
+  // refetch the feed every time the player switched tabs.
+  const activeTabIdRef = useRef(activeTabId);
+  useEffect(() => {
+    activeTabIdRef.current = activeTabId;
+  }, [activeTabId]);
+
   // Fetch challenges feed
-  const fetchChallenges = async () => {
-    if (!user) return;
+  const userId = user?.user_id;
+  const fetchChallenges = useCallback(async () => {
+    if (!userId) return;
     try {
-      const data = await requestJson(`/api/competitive/challenges?userId=${encodeURIComponent(user.user_id)}`);
+      const data = await requestJson(`/api/competitive/challenges?userId=${encodeURIComponent(userId)}`);
       if (!Array.isArray(data)) throw new Error('Invalid challenges response');
       setChallenges(data);
       setFeedError('');
       setFeedLoaded(true);
-      fetchMailbox(user.user_id);
+      fetchMailbox(userId);
       
       // Update active tabs if they were modified on the backend
       const acceptedChallenges = data.filter(c => Number(c.is_accepted) === 1);
       if (acceptedChallenges.length > 0) {
         setActiveTabs(acceptedChallenges);
-        if (!activeTabId) {
+        if (!activeTabIdRef.current) {
+          activeTabIdRef.current = acceptedChallenges[0].challenge_id;
           setActiveTabId(acceptedChallenges[0].challenge_id);
           setEditorCode(getInitialEditorCode(acceptedChallenges[0]));
         }
@@ -367,13 +377,15 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
       setFeedError(getLoadErrorKey(e, 'feedLoadError'));
       setFeedLoaded(true);
     }
-  };
+  }, [userId, fetchMailbox]);
 
+  // Keyed on the account id, not the user object: a coin or XP update replaces
+  // the object and used to refetch the whole feed. Switching accounts without
+  // a reload now refetches, which the old [user] also did but the timeout
+  // effect below did not.
   useEffect(() => {
-    if (user) {
-      fetchChallenges();
-    }
-  }, [user]);
+    fetchChallenges();
+  }, [fetchChallenges]);
 
   useEffect(() => {
     if (mailboxOpen && user?.user_id) {
@@ -391,14 +403,14 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
       say(msg('timeUpLost'));
       const syncTimeoutMailbox = async () => {
         await fetchChallenges();
-        if (user?.user_id) {
-          await fetchMailbox(user.user_id);
+        if (userId) {
+          await fetchMailbox(userId);
           setMailboxOpen(true);
         }
       };
       syncTimeoutMailbox();
     }
-  }, [isActiveExpired, activeTabId, fetchMailbox]);
+  }, [isActiveExpired, activeTabId, fetchMailbox, fetchChallenges, userId]);
 
   // Handle Tab Switch
   const handleTabChange = (challengeId) => {

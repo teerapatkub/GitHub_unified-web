@@ -797,7 +797,14 @@
     "postScore": "Post lesson score:",
     "improvement": "Improved by {{n}}%",
     "savedResult": "Saved quiz result",
-    "yourAnswer": "Your answer:"
+    "yourAnswer": "Your answer:",
+    "files": {
+      "maxExtra": "You can create at most 2 extra files.",
+      "tabs": "Lesson files",
+      "delete": "Delete file",
+      "deleteNamed": "Delete {{name}}",
+      "create": "+ New file"
+    }
   },
   "promotion": {
     "loginAgain": "Please sign in again.",
@@ -1524,7 +1531,69 @@
       "intro": "color(x, y) is called once per square. x counts from the left, y from the top, both starting at 0. When a condition is true, return one colour; otherwise return the background. The examples use an 8×8 grid: mix them and change the numbers to fit your picture.",
       "close": "Close the guide",
       "more": "Take it further:",
-      "pictureOf": "What {{title}} paints"
+      "pictureOf": "What {{title}} paints",
+      "patterns": {
+        "half": {
+          "title": "Split in half",
+          "text": "Squares with x below 4 are the left half; the rest are the right half.",
+          "more": "Use y instead of x to split top and bottom. Change the 4 to move the split."
+        },
+        "vertical": {
+          "title": "Vertical line",
+          "text": "Every square in one column has the same x.",
+          "more": "A thicker line: x == 2 or x == 3, or in short 2 <= x <= 3."
+        },
+        "horizontal": {
+          "title": "Horizontal line",
+          "text": "Every square in one row has the same y.",
+          "more": "y counts from the top down: the top row is y == 0."
+        },
+        "diagonal": {
+          "title": "Diagonal line",
+          "text": "Squares where x equals y form a line from the top-left corner to the bottom-right.",
+          "more": "For the other direction use x + y == 7 (7 is the grid size minus 1). To shift the line, use x == y + 2."
+        },
+        "point": {
+          "title": "One point",
+          "text": "Give both x and y, joined by and: both must be true.",
+          "more": "Squares count from 0, so this one is in the 6th column and the 3rd row."
+        },
+        "points": {
+          "title": "Several points",
+          "text": "Keep the (x, y) positions in a list, then ask whether this square is in it.",
+          "more": "Good for pictures without a pattern. Add as many as you like, but longer code earns fewer stars."
+        },
+        "area": {
+          "title": "Rectangle",
+          "text": "Give a range of x and a range of y. Squares inside both form a rectangle.",
+          "more": "The four numbers are the left, right, top and bottom edges."
+        },
+        "triangle": {
+          "title": "Half on a slant (triangle)",
+          "text": "Compare x with y to split the grid along the diagonal.",
+          "more": "Use <= to include the diagonal itself, or > for the other side."
+        },
+        "stripes": {
+          "title": "Repeating stripes",
+          "text": "% is the remainder of a division. Remainders repeat, so the pattern repeats too.",
+          "more": "y % 3 == 0 picks every third row. Try x instead, or another number than 3."
+        },
+        "edges": {
+          "title": "Edges",
+          "text": "or means either one being true is enough. This paints the left and top edges.",
+          "more": "The right edge is x == 7 and the bottom is y == 7. Add them with or."
+        },
+        "layers": {
+          "title": "Several colours",
+          "text": "Python checks from the top down and stops at the first condition that is true.",
+          "more": "Put the narrower condition first, or the wider one wins every square."
+        },
+        "circle": {
+          "title": "Circle",
+          "text": "Squares no further than some distance from a centre make a circle.",
+          "more": "(3, 3) is the centre and 6 is the radius squared. A bigger number makes a bigger circle."
+        }
+      }
     },
     "creations": {
       "title": "Picture creations",

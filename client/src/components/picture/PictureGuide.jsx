@@ -9,8 +9,7 @@ import { GUIDE_PATTERNS, GUIDE_SIZE, guidePicture } from './pictureGuide.js';
 // (pictureGuide.js). Each shows the code and what it paints, plus one line on
 // how to take it further. It teaches the condition, not a puzzle's answer.
 export default function PictureGuide({ className = '' }) {
-  const { t, i18n } = useTranslation();
-  const lang = i18n.resolvedLanguage === 'en' ? 'en' : 'th';
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const titleId = useId();
 
@@ -45,7 +44,11 @@ export default function PictureGuide({ className = '' }) {
         </header>
         <ul className="grid gap-3 overflow-y-auto p-5 sm:grid-cols-2">
           {GUIDE_PATTERNS.map((p) => {
-            const text = p[lang];
+            const text = {
+              title: t(`picture.guide.patterns.${p.id}.title`),
+              text: t(`picture.guide.patterns.${p.id}.text`),
+              more: t(`picture.guide.patterns.${p.id}.more`),
+            };
             return (
               <li key={p.id} className="flex min-w-0 gap-3 rounded-xl border border-slate-200 p-3">
                 <PixelGrid

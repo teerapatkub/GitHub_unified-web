@@ -151,7 +151,7 @@ export default function LeaderboardPage({ user }) {
             setError(loadError.message || 'i18n:leaderboard.loadFailed');
             setLoading(false);
         });
-    }, [lb]);
+    }, []);
 
     useEffect(() => { fetchRows(boardKey); }, [boardKey, fetchRows]);
 

@@ -81,16 +81,25 @@ function Stars({ n, size = 16 }) {
   );
 }
 
-function LoadState({ error, onRetry }) {
+// `back` replaces "try again" when retrying cannot help: the puzzle is not
+// there, so the same request will fail the same way
+// (docs/bug-reports/2026-12-11-pentest.md, finding 8).
+function LoadState({ error, onRetry, back = null }) {
   const { t } = useTranslation();
   if (!error) return <SkeletonLoading variant="cards" label={t('picture.loading')} className="mx-auto max-w-6xl p-6" />;
   return (
     <div className="mx-auto max-w-md p-8 text-center">
       <p className="font-bold text-slate-900">{t('picture.loadFailed')}</p>
       <p className="mt-2 text-sm text-slate-600">{error}</p>
-      <button type="button" onClick={onRetry} className="mt-4 rounded-xl bg-slate-900 px-4 py-2 text-sm font-bold text-white">
-        {t('picture.retry')}
-      </button>
+      {back ? (
+        <Link to={back.path} className="mt-4 inline-block rounded-xl bg-slate-900 px-4 py-2 text-sm font-bold text-white">
+          {back.label}
+        </Link>
+      ) : (
+        <button type="button" onClick={onRetry} className="mt-4 rounded-xl bg-slate-900 px-4 py-2 text-sm font-bold text-white">
+          {t('picture.retry')}
+        </button>
+      )}
     </div>
   );
 }
@@ -302,6 +311,7 @@ function PuzzlePlay({ puzzleId, source, user, onUserRefresh }) {
   const [showWrong, setShowWrong] = useState(true);
 
   const [attempt, setAttempt] = useState(0);
+  const [missing, setMissing] = useState(false);
 
   // The page is keyed by puzzleId, so a new puzzle starts from fresh state.
   useEffect(() => {
@@ -317,11 +327,14 @@ function PuzzlePlay({ puzzleId, source, user, onUserRefresh }) {
       const ids = (list?.data?.[source.listKey] || []).map((x) => x.id);
       setNextId(ids[ids.indexOf(p.id) + 1] ?? null);
     }).catch((err) => {
-      if (live) setError(err?.response?.data?.error || t('picture.loadFailed'));
+      if (!live) return;
+      // 404 is "no such puzzle", 400 an id that cannot be one (/play/abc).
+      setMissing([400, 404].includes(err?.response?.status));
+      setError(err?.response?.data?.error || t('picture.loadFailed'));
     });
     return () => { live = false; };
   }, [puzzleId, source, attempt, t]);
-  const retry = () => { setError(''); setAttempt((n) => n + 1); };
+  const retry = () => { setError(''); setMissing(false); setAttempt((n) => n + 1); };
 
   const target = useMemo(() => (puzzle ? colorsFromGrid(puzzle.grid) : []), [puzzle]);
   // The 24 practice puzzles show all eight colours, as before; a creation shows
@@ -433,7 +446,10 @@ function PuzzlePlay({ puzzleId, source, user, onUserRefresh }) {
     setResult(null);
   };
 
-  if (!puzzle) return <LoadState error={error} onRetry={retry} />;
+  if (!puzzle) {
+    const back = missing ? { path: source.backPath, label: t(source.backKey) } : null;
+    return <LoadState error={error} onRetry={retry} back={back} />;
+  }
 
   const title = pickLocalized(lang, puzzle.title_en, puzzle.title_th);
   const hint = pickLocalized(lang, puzzle.hint_en, puzzle.hint_th);

@@ -374,7 +374,7 @@ export default function LessonPage({
             && !filesBeforeRun.some((item) => item.name.toLowerCase() === file.name.toLowerCase()));
           const availableSlots = Math.max(0, 2 - existingExtras);
           if (slide.allowFileCreation && createdFiles.length > availableSlots) {
-            setTerminalOutput((output) => [...output, { type: "hint", text: "สร้างไฟล์เพิ่มได้สูงสุด 2 ไฟล์" }]);
+            setTerminalOutput((output) => [...output, { type: "hint", text: t("lesson.files.maxExtra") }]);
           }
           setFilesBySlide((previous) => {
             let next = [...(previous[slideKey] ?? filesBeforeRun)];
@@ -709,11 +709,11 @@ export default function LessonPage({
 
               {slide.code && slide.files?.length > 0 && (
                 <div className="rounded-xl bg-pysim-surface-low p-4">
-                  <div className="mb-3 flex flex-wrap items-center gap-2" role="tablist" aria-label="ไฟล์ของบทเรียน">
+                  <div className="mb-3 flex flex-wrap items-center gap-2" role="tablist" aria-label={t("lesson.files.tabs")}>
                     {currentFiles.map((file) => <div key={file.name} className="flex items-center gap-1">
                       <button type="button" role="tab" aria-selected={activeFile === file.name} onClick={() => setActiveFiles((previous) => ({ ...previous, [codeFilesKey]: file.name }))}
                         className={`rounded-lg px-3 py-2 font-mono text-xs ${activeFile === file.name ? 'bg-slate-800 text-white' : 'bg-white text-slate-700'}`}>{file.name}</button>
-                      {slide.allowFileCreation && file.name !== starterFiles[0]?.name && <button type="button" aria-label={`ลบไฟล์ ${file.name}`} title="ลบไฟล์" onClick={() => {
+                      {slide.allowFileCreation && file.name !== starterFiles[0]?.name && <button type="button" aria-label={t("lesson.files.deleteNamed", { name: file.name })} title={t("lesson.files.delete")} onClick={() => {
                         setFilesBySlide((previous) => ({ ...previous, [codeFilesKey]: currentFiles.filter((item) => item.name !== file.name) }));
                         if (activeFile === file.name) setActiveFiles((previous) => ({ ...previous, [codeFilesKey]: starterFiles[0]?.name }));
                       }} className="rounded px-1 text-red-600 hover:bg-red-50">×</button>}
@@ -725,7 +725,7 @@ export default function LessonPage({
                       while (currentFiles.some((file) => file.name.toLowerCase() === name.toLowerCase())) name = `file${suffix++}.txt`;
                       setFilesBySlide((previous) => ({ ...previous, [codeFilesKey]: [...currentFiles, { name, content: '' }] }));
                       setActiveFiles((previous) => ({ ...previous, [codeFilesKey]: name }));
-                    }} className="rounded-lg border border-dashed border-slate-400 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">+ สร้างไฟล์</button>}
+                    }} className="rounded-lg border border-dashed border-slate-400 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">{t("lesson.files.create")}</button>}
                   </div>
                   <textarea
                     aria-label={`${t("lesson.codeAria")} ${activeFile || ''}`}

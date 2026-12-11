@@ -188,6 +188,10 @@ const getBranchMissionCopy = (subtopic, branchKey, t) => {
 export default function MiNi_Game({ lessonId, user, onUserRefresh, onNavigate }) {
   const params = useParams();
   const moduleId = Number(params.lessonId ?? lessonId ?? 1);
+  // /story/abc gave NaN, the loader skipped it and the page showed "loading"
+  // for ever (docs/bug-reports/2026-12-11-pentest.md, finding 6). An id that
+  // cannot be a lesson goes straight to the "not found" screen.
+  const isValidModuleId = Number.isInteger(moduleId) && moduleId > 0;
   const miniGameTutorial = getWebTutorial("mini-game-page");
 
   // Which language the problem text is rendered in. Falls back to Thai for any
@@ -671,7 +675,7 @@ useEffect(() => {
 
 // === ยุบรวมเหลือชุดเดียว ดึงข้อมูลครบจบในหนึ่งเดียว ไม่ยิงซ้ำซ้อน 100% ===
 useEffect(() => {
-    if (!moduleId) return;
+    if (!isValidModuleId) return;
 
     let active = true;
 
@@ -693,18 +697,10 @@ const loadGameData = async () => {
 
     if (!active) return;
 
-    // 1b. ดึง end dialogues (ถ้ามี)
-    try {
-      const endRes = await fetch(`${API_BASE}/api/mini-game/modules/${moduleId}/end-dialogues`);
-      if (endRes.ok) {
-        const endDialogues = await endRes.json();
-        if (Array.isArray(endDialogues) && endDialogues.length > 0) {
-          data.end_dialogues = endDialogues;
-        }
-      }
-    } catch {
-      // endpoint นี้ optional
-    }
+    // end_dialogues arrive with the module itself. A separate
+    // /end-dialogues request used to follow here; the server never had that
+    // route, so every story stage made a request that answered 404
+    // (docs/bug-reports/2026-12-11-pentest.md, finding 7).
 
     setModuleData(data);
 
@@ -749,7 +745,7 @@ const loadGameData = async () => {
 
     loadGameData();
     return () => { active = false; };
-  }, [moduleId, userId]);
+  }, [isValidModuleId, moduleId, userId]);
   
   // A stage change starts a fresh chat. The greeting reads the language through
   // a ref so switching language does not discard the code, chat or terminal.
@@ -758,7 +754,14 @@ const loadGameData = async () => {
     ? t("miniGame.stageGreeting", { title: currentSubtopic.title || moduleData?.title || t("miniGame.thisMiniGame") })
     : t("miniGame.greeting");
 
+  // The reset runs only when the stage changes. It reads the stage and its
+  // saved progress through a ref: progress updates after every submit, and
+  // re-running then would throw away the code on screen.
+  const stageStateRef = useRef(null);
+  stageStateRef.current = { currentSubtopic, progressBySubtopic };
+
   useEffect(() => {
+    const { currentSubtopic, progressBySubtopic } = stageStateRef.current;
     if (!currentSubtopic) return;
     const progress = progressBySubtopic[currentSubtopic.exercise_id];
     setCode(progress?.submitted_code || currentSubtopic.starter_code || 'print("Hello")');
@@ -1281,7 +1284,7 @@ if (result?.is_module_completed) {
   }
 };
 
-  if (loading) {
+  if (loading && isValidModuleId) {
     return (
       <div className="min-h-[70vh] px-4 py-8">
         <SkeletonLoading variant="workspace" label={t("miniGame.loadingLabel")} className="mx-auto max-w-6xl" />

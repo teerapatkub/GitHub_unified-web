@@ -6,8 +6,11 @@ const { rematchRoster } = require('./match-api');
 
 function installArcadeBots(app, db) {
   // A later account registration must not acquire control of an existing bot.
-  app.use('/api/arcade/rooms/:id', async (req, res, next) => {
-    if (!/^\d+$/.test(req.params.id)) return next();
+  // Numeric room ids only, in the path itself: server.js validates every :id
+  // with app.param, and Express runs that for middleware paths too, so a
+  // '/api/arcade/rooms/:id' prefix here would answer /rooms/create and
+  // /rooms/join with a 400 whenever this ran before those routes.
+  app.use(/^\/api\/arcade\/rooms\/(?<id>[0-9]+)(?=\/|$)/, async (req, res, next) => {
     try {
       const [[actor]] = await db.query('SELECT participant_kind FROM arcade_participants WHERE room_id = ? AND user_name = ?', [req.params.id, req.player.username]);
       if (actor?.participant_kind === 'bot') return res.status(403).json({ error: msg(req, 'arcade.humansOnly') });

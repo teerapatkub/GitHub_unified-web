@@ -85,7 +85,7 @@ function installAuth(app, db, admin, env = process.env, options = {}) {
   };
 
   app.use((req, res, next) => {
-    if (!req.path.startsWith('/api/auth/')) return next();
+    if (!routePath(req).startsWith('/api/auth/')) return next();
     const origin = req.get('origin');
     if (origin && !origins.has(origin)) return message(res, 403, msg(req, 'auth.originBlocked'));
     if (req.method !== 'GET' && limit('ip:' + req.ip, 40)) return message(res, 429, msg(req, 'auth.tooManyShort'));
@@ -335,26 +335,28 @@ function installAuth(app, db, admin, env = process.env, options = {}) {
 
   // No old password store is allowed to bypass Supabase confirmation or recovery.
   app.use((req, res, next) => {
-    if (['/login', '/register', '/api/login', '/api/register'].includes(req.path) && req.method === 'POST' || /^\/api\/(password\/|verify-email\/)/.test(req.path)) {
+    const path = routePath(req);
+    if (['/login', '/register', '/api/login', '/api/register'].includes(path) && req.method === 'POST' || /^\/api\/(password\/|verify-email\/)/.test(path)) {
       return message(res, 410, msg(req, 'auth.loginChanged'));
     }
     next();
   });
   app.use(async (req, res, next) => {
     const publicRoutes = ['/api/config/google'];
-    if (publicRoutes.includes(req.path) || !/^\/(api(?:\/|$)|rooms(?:\/|$)|user\/|shop(?:\/|$)|achievements\/|music\/)/.test(req.path)) return next();
+    const path = routePath(req);
+    if (publicRoutes.includes(path) || !/^\/(api(?:\/|$)|rooms(?:\/|$)|user\/|shop(?:\/|$)|achievements\/|music\/)/.test(path)) return next();
     try {
       req.player = await authenticate(req);
       if (!req.player) return message(res, 401, msg(req, 'common.signInAgain'));
       const mutating = !['GET', 'HEAD', 'OPTIONS'].includes(req.method);
       if (mutating && (req.get('x-pyarena-request') !== '1' || (req.get('origin') && !origins.has(req.get('origin'))))) return message(res, 403, msg(req, 'auth.badRequest'));
-      if (mutating && req.player.role !== 'admin' && Number(req.player.level) < 10 && /^\/api\/(competitive\/challenges|arcade\/rooms)/.test(req.path)) return message(res, 403, msg(req, 'auth.competitiveLocked'));
-      const adminOnly = /^\/api\/(admin|dashboard)(\/|$)/.test(req.path) || req.path === '/api/upload' || req.path === '/api/competitive/admin/overview' || /\/force-summary$/.test(req.path);
+      if (mutating && req.player.role !== 'admin' && Number(req.player.level) < 10 && /^\/api\/(competitive\/challenges|arcade\/rooms)/.test(path)) return message(res, 403, msg(req, 'auth.competitiveLocked'));
+      const adminOnly = /^\/api\/(admin|dashboard)(\/|$)/.test(path) || path === '/api/upload' || path === '/api/competitive/admin/overview' || /\/force-summary$/.test(path);
       if (adminOnly && req.player.role !== 'admin') return message(res, 403, msg(req, 'auth.adminRequired'));
       if (req.player.role !== 'admin') {
         if (!actorMatches(req.player, req.body) || !actorMatches(req.player, req.query)) return message(res, 403, msg(req, 'common.ownAccountOnly'));
-        const privateId = /^\/api\/(?:user\/profile|mailbox|user-stats|shop\/inventory)\/(\d+)(?:\/read-all)?$/.exec(req.path)?.[1];
-        const editedId = mutating && /^\/api\/profile\/(\d+)\//.exec(req.path)?.[1];
+        const privateId = /^\/api\/(?:user\/profile|mailbox|user-stats|shop\/inventory)\/(\d+)(?:\/read-all)?$/.exec(path)?.[1];
+        const editedId = mutating && /^\/api\/profile\/(\d+)\//.exec(path)?.[1];
         if ((privateId && Number(privateId) !== Number(req.player.user_id)) || (editedId && Number(editedId) !== Number(req.player.user_id))) return message(res, 403, msg(req, 'common.ownAccountOnly'));
       }
       next();
@@ -363,4 +365,12 @@ function installAuth(app, db, admin, env = process.env, options = {}) {
   app.get('/api/auth/me', (req, res) => { res.set('Cache-Control', 'no-store'); res.json(safeUser(req.player)); });
   return { accountEnabled, ready, origins };
 }
+// The path every check below compares, in lower case. Express matches routes
+// without regard to case unless told otherwise, and these checks used to
+// compare the path as typed: /API/admin/users reached the admin route with no
+// sign-in at all (docs/bug-reports/2026-12-11-pentest.md, finding 1). server.js
+// now also turns on case-sensitive routing; this keeps the checks right even
+// where a router is mounted without it.
+const routePath = (req) => String(req.path || '').toLowerCase();
+
 module.exports = { authSchemaSql, ensureAuthSchema, installAuth };

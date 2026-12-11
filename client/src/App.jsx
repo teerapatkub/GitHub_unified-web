@@ -324,8 +324,9 @@ function AppContent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.user_id, taskLang]);
 
+  const presenceUserId = user && !user.isGuest ? user.user_id : null;
   useEffect(() => {
-    if (!user || user.isGuest || !user.user_id) return;
+    if (!presenceUserId) return;
 
     const sendPresence = () => {
       const presence = getPresenceInfo(location.pathname);
@@ -333,7 +334,7 @@ function AppContent() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          userId: user.user_id,
+          userId: presenceUserId,
           currentPath: location.pathname,
           ...presence,
         }),
@@ -345,7 +346,7 @@ function AppContent() {
     sendPresence();
     const interval = setInterval(sendPresence, 30000);
     return () => clearInterval(interval);
-  }, [getPresenceInfo, location.pathname, user?.isGuest, user?.user_id]);
+  }, [getPresenceInfo, location.pathname, presenceUserId]);
 
   // === Login Success ===
   const handleLoginSuccess = async () => {

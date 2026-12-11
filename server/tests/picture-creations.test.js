@@ -94,7 +94,10 @@ test('creations API: lists, never sends answers, grades by rule, pays once', { t
   assert.doesNotMatch(JSON.stringify(list.body), /solution|def color/);
   assert.equal((await server.call('/api/picture-creations?size=16', { method: 'GET' })).body.creations.length, 1);
   assert.equal((await server.call('/api/picture-creations?size=64', { method: 'GET' })).status, 400);
-  for (const bad of ['abc', '0', '999']) assert.equal((await server.call(`/api/picture-creations/${bad}`, { method: 'GET' })).status, 404, bad);
+  // An id that cannot be one is refused before the lookup (pentest finding B);
+  // a well-formed id with no creation behind it is not found.
+  for (const bad of ['abc', '0']) assert.equal((await server.call(`/api/picture-creations/${bad}`, { method: 'GET' })).status, 400, bad);
+  assert.equal((await server.call('/api/picture-creations/999', { method: 'GET' })).status, 404);
   const one = await server.call('/api/picture-creations/1', { method: 'GET' });
   assert.equal(one.body.creation.solution_code, undefined);
   assert.match(one.body.creation.starter_code, /def color/);

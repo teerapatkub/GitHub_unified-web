@@ -1594,3 +1594,51 @@ locale ส่วนใหม่ `lessonLock.*`, เทส `server/tests/lesson-q
   - ตรวจว่าคำแปลยังเก็บสตริงไทยที่โปรแกรมต้องพิมพ์ไว้ครบ
   - ไม่แตะ code และ test case
 - เพิ่มโจทย์ใหม่: ยังส่งคำแปลถึงทุกฐานด้วย migration แบบ `migrate-problem-english.js` สคริปต์นี้ใช้ร่างคำแปลก่อนเท่านั้น
+
+## 2026-12-11 (ต่อ): ปิดช่องโหว่ 3 ข้อจากการทดสอบเจาะระบบ
+
+รายละเอียดเต็มอยู่ที่ `docs/bug-reports/2026-12-11-pentest.md`
+- **`server.js`**:
+  - เปิด `case sensitive routing` ทำให้ `/API/...` ไม่ match route อีกแล้ว
+  - client ไม่มี path ไหนใช้ตัวพิมพ์ใหญ่ ไม่กระทบ
+- **`auth/index.js`**: ด่านตรวจล็อกอิน แอดมิน และ CSRF เทียบ path แบบตัวพิมพ์เล็กทั้งหมด
+- **`POST /api/mailbox/:mailId/claim`** (ส่วนของ Person 2):
+  - รับเหรียญแบบ atomic ได้ครั้งเดียว
+  - ไม่อ่าน `user_id` จาก body แล้ว (client ส่งมาได้เหมือนเดิม ไม่เป็นปัญหา)
+- **`GET /api/profile/:userId`**:
+  - ไม่ส่ง `email` ให้ผู้เล่นคนอื่น
+  - ถ้าจะแสดงอีเมลบนหน้าโปรไฟล์ของคนอื่นในอนาคต ห้ามทำ
+
+## 2026-12-11 (ต่อ): ช่องโหว่และบั๊กข้อ 4–8 จากการทดสอบเจาะระบบ
+
+- **error 500 ทุกตัวส่งแค่ข้อความทั่วไป**: `server/runtime/hideServerErrors.js` ทำงานก่อนทุก route
+  - ถ้าต้องดูรายละเอียดของ error ให้ดูใน log ของ server ไม่ใช่ใน response
+  - ข้อความที่ตั้งใจให้ผู้เล่นเห็นต้องใช้ status 4xx
+- **ลบ `POST /user/update` แล้ว**: client ไม่ได้เรียกอยู่แล้ว
+- **`client/src/pages/MiNi_Game.jsx`** (ของ Person 1):
+  - id ที่ไม่ใช่เลขบทเรียนขึ้นหน้า "ไม่พบ" แทนการค้าง
+  - ไม่เรียก `/end-dialogues` อีก เพราะ server ส่ง `end_dialogues` มากับข้อมูลโมดูลแล้ว
+- **`client/src/pages/PicturePuzzlePage.jsx`**: โจทย์ที่ไม่มีอยู่ขึ้นปุ่มกลับแทน "ลองอีกครั้ง"
+- **เทส client ที่ไม่ผ่านอยู่ก่อน 3 ข้อ**: แก้ให้ผ่านแล้ว
+  - **`data/appTour.js`**: ลบขั้น `more-menu` ตัวที่ซ้ำ
+  - **`pictureGuide.js`**: ข้อความย้ายไปที่ `picture.guide.patterns.*`
+  - **`LessonPage.jsx`**: ข้อความไฟล์ย้ายไปที่ `lesson.files.*`
+
+## 2026-12-12: id ในพาธต้องเป็นตัวเลข และอัปเดต dependency ฝั่ง server
+
+- **id ในพาธ**: route ที่มี `:id`, `:userId`, `:lessonId`, `:moduleId`, `:roomId`, `:mailId`, `:historyId`, `:exerciseId` ตอบ 400 ก่อนถึง handler ถ้า id ไม่ใช่จำนวนเต็มบวกในช่วง int
+  - ตัวตรวจคือ `app.param` ใน `server.js`
+  - **ถ้าจะเพิ่ม route ที่ใช้ชื่อเหล่านี้กับค่าที่ไม่ใช่ตัวเลข (เช่น slug) ให้ตั้งชื่อพารามิเตอร์ใหม่**
+- **dependency ฝั่ง server**:
+  - ลบ `react-router-dom` (server ไม่ได้ใช้)
+  - `nodemailer` 10.6.6
+  - `multer`, `body-parser`, `follow-redirects`, `qs` ขึ้นเวอร์ชันที่แก้ช่องโหว่แล้ว
+- **dependency ฝั่ง client**: `i18next` 27 และ `react-i18next` 18 (ขึ้นจาก 25/16), `dompurify` 3.5.1, `react-router-dom` 7.18.7
+  - **หลัง pull ให้ `npm install` แล้วรีสตาร์ท `npm run dev`**: Vite จะ bundle dependency ใหม่
+  - **i18next 27**: ข้อความแปลที่เป็นค่าว่าง `""` จะไม่แสดงแล้ว แต่ไปใช้ภาษาอื่นแทน
+  - **react-i18next 18**: `Trans` ถอด HTML entity เสมอ
+- **คำเตือน hooks ของ ESLint ฝั่ง client เหลือ 0**: แตะ `MiNi_Game.jsx`, `AiTaskPage.jsx`, `LeaderboardPage.jsx`, `ShopPage.jsx` แบบไม่เปลี่ยนพฤติกรรม
+  - **`MiNi_Game.jsx`**: effect รีเซ็ตด่านอ่านด่านและ progress ผ่าน `stageStateRef`
+  - **ถ้าเพิ่มสิ่งที่ effect นั้นใช้ ให้อ่านจาก ref นี้**: อย่าเพิ่มลง deps ไม่อย่างนั้นโค้ดบนจอจะหายทุกครั้งที่ส่ง
+- **รางวัลแบบฝึกหัดและด่านเรื่องราว**: `POST /api/exercises/:exerciseId/submit` และ `POST /api/mini-game/modules/:moduleId/progress` จ่ายใน transaction ที่ล็อกแถว `users` ของผู้เล่น (`withPlayerLocked` ใน `server.js`)
+  - endpoint ใหม่ที่จ่ายรางวัลควรใช้ตัวเดียวกัน

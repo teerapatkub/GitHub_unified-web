@@ -14,6 +14,7 @@ module.exports = {
     en: 'Please sign out and sign in again.',
   },
   'common.snakeUserIdRequired': { th: 'ต้องระบุ user_id', en: 'user_id is required' },
+  'common.badId': { th: 'รหัสในลิงก์ไม่ถูกต้อง', en: 'The id in this link is not valid.' },
   'common.serverError': {
     th: 'เซิร์ฟเวอร์ขัดข้อง กรุณาลองอีกครั้ง',
     en: 'Something went wrong on the server. Please try again.',

@@ -130,7 +130,7 @@ export default function AiTaskPage({ mode = 'exercise', user, onUserRefresh }) {
     // loading screen, which would unmount the workspace and lose the learner's work.
     const sameSlot = shownForRef.current === `${userId}:${mode}`;
     fetchTask({ silent: sameSlot, forceNew: alwaysGenerateOnEnter });
-  }, [alwaysGenerateOnEnter, cacheKey, fetchTask, setTask, userId]);
+  }, [alwaysGenerateOnEnter, cacheKey, fetchTask, mode, setTask, userId]);
 
   const handleReroll = useCallback(async () => {
     if (!userId || !task || rerolling) return;

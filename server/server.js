@@ -3,6 +3,7 @@
 // precedence. The local file only fills values that were not provided.
 require('dotenv').config({ path: require('path').join(__dirname, '.env') });
 const { msg } = require('./i18n/messages');
+const { answerUncaughtErrors, hideServerErrorDetails } = require('./runtime/hideServerErrors');
 const { requestLang } = require('./i18n/lang');
 const { rankMail } = require('./competitiveMail');
 const express = require('express');
@@ -56,9 +57,42 @@ const protectLearningWrites = createAntiHackGuard({
 });
 
 const app = express();
+// Routes match the path exactly as written, letter case included. Left at
+// Express's default, /API/admin/users reached the admin route while the
+// sign-in check in auth/index.js looked for /api/ and let it through
+// (docs/bug-reports/2026-12-11-pentest.md, finding 1). Set before any route.
+app.set('case sensitive routing', true);
 app.set('trust proxy', trustProxySetting(process.env));
 const startupState = createStartupState();
 installStartupGate(app, startupState);
+// Before every route: a 500 never carries the server's insides to the player.
+app.use(hideServerErrorDetails);
+
+// Every id in a route path is a positive Postgres int. Anything else (abc, 1.5,
+// -1, 99999999999) used to reach the query and fail there: 47 routes answered
+// 500 to a mistyped link (docs/bug-reports/2026-12-11-pentest.md, finding 4
+// and second-round B). Now it is the player's 400, before any query runs.
+// Guests never reach these with a string id: the user-id routes already
+// refuse anyone whose id is not the one in the path. Same rule as lessonId in
+// lessonContentRoutes.js, which has its own router and its own check.
+const ID_PARAMS = {
+    id: 'common.badId',
+    userId: 'common.badId',
+    lessonId: 'lesson.badId',
+    moduleId: 'lesson.badId',
+    roomId: 'common.badId',
+    mailId: 'common.badId',
+    historyId: 'common.badId',
+    exerciseId: 'exercise.badId',
+};
+for (const [name, messageKey] of Object.entries(ID_PARAMS)) {
+    app.param(name, (req, res, next, value) => {
+        if (!/^[1-9][0-9]{0,9}$/.test(String(value)) || Number(value) > 2147483647) {
+            return res.status(400).json({ error: msg(req, messageKey) });
+        }
+        next();
+    });
+}
 // Probes must answer before any auth middleware: orchestrators call them
 // without a session. checkReadiness is defined further down, so resolve it
 // at request time.
@@ -246,6 +280,34 @@ const computeUserStreak = async (executor, userId) => {
         }
     }
     return streak;
+};
+
+// Runs `work(connection)` in a transaction that holds the player's users row
+// (FOR UPDATE). A reward endpoint reads "was this already paid?" and then pays;
+// with the row held, a second request for the same player waits for the first
+// to commit and then reads the answer it wrote. Returns undefined, without
+// calling work, when the player does not exist.
+const withPlayerLocked = async (userId, work) => {
+    const connection = await db.getConnection();
+    try {
+        await connection.beginTransaction();
+        const [lockedRows] = await connection.execute(
+            'SELECT user_id FROM users WHERE user_id = ? LIMIT 1 FOR UPDATE',
+            [userId]
+        );
+        if (lockedRows.length === 0) {
+            await connection.rollback();
+            return undefined;
+        }
+        const result = await work(connection);
+        await connection.commit();
+        return result;
+    } catch (error) {
+        try { await connection.rollback(); } catch (_) { /* the original error matters */ }
+        throw error;
+    } finally {
+        connection.release();
+    }
 };
 
 const applyXpRewardToUser = async (executor, userId, xpDelta = 0, coinDelta = 0) => {
@@ -2055,7 +2117,10 @@ app.get('/api/profile/:userId', async (req, res) => {
             user: {
                 user_id: user.user_id,
                 username: user.username,
-                email: user.email,
+                // Only to its owner or an admin: any player could read anyone's
+                // email here by counting up the ids (docs/bug-reports/
+                // 2026-12-11-pentest.md, finding 3).
+                ...(Number(req.player?.user_id) === userId || req.player?.role === 'admin' ? { email: user.email } : {}),
                 role: user.role,
                 created_at: user.created_at,
                 virtual_currency: Number(user.virtual_currency || 0),
@@ -2865,15 +2930,10 @@ app.post('/login', async (req, res) => {
     }
 });
 
-app.post('/user/update', async (req, res) => {
-    const { userId, newName } = req.body;
-    try {
-        await db.execute('UPDATE users SET username = ? WHERE user_id = ?', [newName, userId]);
-        res.json({ success: true });
-    } catch (e) {
-        res.status(500).json({ error: 'Update failed' });
-    }
-});
+// POST /user/update was removed on 2026-12-11: it renamed whichever user_id the
+// body named to whatever it said, empty names and HTML included, skipping the
+// 2-40 character rule sign-up enforces. Nothing in the client called it
+// (docs/bug-reports/2026-12-11-pentest.md, finding 5).
 
 // ==========================================
 // 3. API: Achievements & Game Rooms (ของเดิม)
@@ -5608,52 +5668,55 @@ app.post('/api/mailbox/:userId/read-all', async (req, res) => {
 
 app.post('/api/mailbox/:mailId/claim', async (req, res) => {
     const mailId = Number(req.params.mailId);
-    const { user_id: userId } = req.body;
+    // The signed-in player, never the body: the auth gate already refuses a
+    // body naming someone else, and this does not depend on that.
+    const userId = Number(req.player?.user_id);
 
-    if (!mailId || !userId) {
+    if (!Number.isSafeInteger(mailId) || mailId <= 0 || !userId) {
         return res.status(400).json({ error: msg(req, 'mailbox.needIds') });
     }
 
+    const connection = await db.getConnection();
     try {
-        const [mails] = await db.execute(
-            'SELECT * FROM user_mailbox WHERE mail_id = ? AND user_id = ?',
+        await connection.beginTransaction();
+        // Claiming and paying are one step. This used to read is_claimed and
+        // then write it, so ten claims sent together all read 0 and a
+        // 100-coin mail paid 1,000 (docs/bug-reports/2026-12-11-pentest.md,
+        // finding 2). Only the request whose UPDATE turns 0 into 1 gets a row
+        // back, and only it pays.
+        const [claim] = await connection.execute(
+            `UPDATE user_mailbox SET is_claimed = 1, is_read = 1
+              WHERE mail_id = ? AND user_id = ? AND COALESCE(is_claimed, 0) = 0
+              RETURNING attachment_coins`,
             [mailId, userId]
         );
-
-        if (mails.length === 0) {
-            return res.status(404).json({ error: msg(req, 'mailbox.notFound') });
-        }
-
-        const mail = mails[0];
-        if (Number(mail.is_claimed) === 1) {
-            return res.status(400).json({ error: msg(req, 'mailbox.alreadyClaimed') });
-        }
-
-        const coins = Number(mail.attachment_coins || 0);
-        const connection = await db.getConnection();
-
-        try {
-            await connection.beginTransaction();
-            await connection.execute(
-                'UPDATE user_mailbox SET is_claimed = 1, is_read = 1 WHERE mail_id = ?',
-                [mailId]
+        // An UPDATE comes back as a summary; its RETURNING rows ride in `.rows`.
+        const claimed = claim.rows || [];
+        if (claimed.length === 0) {
+            await connection.rollback();
+            const [mails] = await db.execute(
+                'SELECT 1 FROM user_mailbox WHERE mail_id = ? AND user_id = ?',
+                [mailId, userId]
             );
+            return mails.length === 0
+                ? res.status(404).json({ error: msg(req, 'mailbox.notFound') })
+                : res.status(400).json({ error: msg(req, 'mailbox.alreadyClaimed') });
+        }
+        const coins = Number(claimed[0].attachment_coins || 0);
+        if (coins > 0) {
             await connection.execute(
                 'UPDATE users SET virtual_currency = virtual_currency + ? WHERE user_id = ?',
                 [coins, userId]
             );
-            await connection.commit();
-        } catch (trxErr) {
-            await connection.rollback();
-            throw trxErr;
-        } finally {
-            connection.release();
         }
-
+        await connection.commit();
         res.json({ success: true, claimed_coins: coins });
     } catch (err) {
+        try { await connection.rollback(); } catch { /* the original error matters */ }
         console.error('Mailbox claim error:', err.message);
         res.status(500).json({ error: msg(req, 'common.serverError') });
+    } finally {
+        connection.release();
     }
 });
 
@@ -7081,10 +7144,10 @@ app.post('/api/exercises/:exerciseId/submit', protectLearningWrites, async (req,
             });
         }
 
-        let alreadyPassed = false;
-        let existingSubmissionId = null;
-        try {
-            const [existing] = await db.execute(
+        // The "already passed?" read, the submission write and the payout run
+        // with the player's row held, so two correct submits at once pay once.
+        const outcome = await withPlayerLocked(user_id, async (connection) => {
+            const [existing] = await connection.execute(
                 `SELECT submission_id, is_passed
                  FROM exercise_submissions
                  WHERE user_id = ? AND exercise_id = ?
@@ -7092,46 +7155,47 @@ app.post('/api/exercises/:exerciseId/submit', protectLearningWrites, async (req,
                  LIMIT 1`,
                 [user_id, exerciseId]
             );
-            alreadyPassed = Boolean(existing[0]?.is_passed);
-            existingSubmissionId = existing[0]?.submission_id || null;
-        } catch (_) {
-            alreadyPassed = false;
-        }
+            const alreadyPassed = Boolean(existing[0]?.is_passed);
+            const existingSubmissionId = existing[0]?.submission_id || null;
 
-        try {
             if (existingSubmissionId) {
-                await db.execute(
+                await connection.execute(
                     `UPDATE exercise_submissions
                      SET submitted_code = ?, is_passed = 1, submitted_at = CURRENT_TIMESTAMP
                      WHERE submission_id = ?`,
                     [submitted_code || '', existingSubmissionId]
                 );
             } else {
-                await db.execute(
+                await connection.execute(
                     `INSERT INTO exercise_submissions (user_id, exercise_id, submitted_code, is_passed, score)
                      VALUES (?, ?, ?, 1, 100)`,
                     [user_id, exerciseId, submitted_code || '']
                 );
             }
-        } catch (innerError) {
-            return res.status(500).json({ error: describeError(innerError) });
-        }
 
-        if (alreadyPassed) {
-            const [userRows] = await db.execute(
-                'SELECT user_id, username, level, xp, virtual_currency FROM users WHERE user_id = ? LIMIT 1',
-                [user_id]
-            );
+            if (alreadyPassed) {
+                const [userRows] = await connection.execute(
+                    'SELECT user_id, username, level, xp, virtual_currency FROM users WHERE user_id = ? LIMIT 1',
+                    [user_id]
+                );
+                return { alreadyPassed, user: userRows[0] || null };
+            }
+            return { alreadyPassed, user: await applyXpRewardToUser(connection, user_id, rewardXp, rewardCoins) };
+        });
+
+        if (!outcome) {
+            return res.status(404).json({ error: msg(req, 'profile.userNotFound') });
+        }
+        if (outcome.alreadyPassed) {
             return res.json({
                 success: true,
                 alreadyPassed: true,
                 xp_reward: 0,
                 currency_reward: 0,
-                user: userRows[0] || null,
+                user: outcome.user,
             });
         }
-
-        const updatedUser = await applyXpRewardToUser(db, user_id, rewardXp, rewardCoins);
+        const updatedUser = outcome.user;
 
         // Anything that can move an achievement metric checks afterwards.
         const newAchievements = await evaluateAchievements(user_id);
@@ -7553,58 +7617,67 @@ app.post('/api/mini-game/modules/:moduleId/progress', protectLearningWrites, asy
             });
         }
 
-        const [existingProgressRows] = await db.execute(
-            `SELECT progress_id, xp_reward, currency_reward
-             FROM mini_game_user_exercise_progress
-             WHERE user_id = ? AND exercise_id = ?
-             LIMIT 1`,
-            [user_id, exercise.exercise_id]
-        );
-        const existingProgress = existingProgressRows[0] || null;
-        const shouldGrantReward = !existingProgress;
+        // Read "already completed?", record it and pay with the player's row
+        // held, so two correct submits at once pay once.
+        const outcome = await withPlayerLocked(user_id, async (connection) => {
+            const [existingProgressRows] = await connection.execute(
+                `SELECT progress_id, xp_reward, currency_reward
+                 FROM mini_game_user_exercise_progress
+                 WHERE user_id = ? AND exercise_id = ?
+                 LIMIT 1`,
+                [user_id, exercise.exercise_id]
+            );
+            const existingProgress = existingProgressRows[0] || null;
+            const shouldGrantReward = !existingProgress;
 
-        const [submissionResult] = await db.execute(
-            `INSERT INTO mini_game_exercise_submissions (
-                user_id, exercise_id, submitted_code
-             ) VALUES (?, ?, ?)
-             ON CONFLICT (user_id, exercise_id) DO UPDATE SET
-                submitted_code = EXCLUDED.submitted_code,
-                submitted_at = CURRENT_TIMESTAMP`,
-            [
-                user_id,
-                exercise.exercise_id,
-                submitted_code,
-            ]
-        );
+            await connection.execute(
+                `INSERT INTO mini_game_exercise_submissions (
+                    user_id, exercise_id, submitted_code
+                 ) VALUES (?, ?, ?)
+                 ON CONFLICT (user_id, exercise_id) DO UPDATE SET
+                    submitted_code = EXCLUDED.submitted_code,
+                    submitted_at = CURRENT_TIMESTAMP`,
+                [
+                    user_id,
+                    exercise.exercise_id,
+                    submitted_code,
+                ]
+            );
 
-        await db.execute(
-            `INSERT INTO mini_game_user_exercise_progress (
-                user_id, exercise_id, is_completed, xp_reward, currency_reward, selected_branch_key
-             ) VALUES (?, ?, ?, ?, ?, ?)
-             ON CONFLICT (user_id, exercise_id) DO UPDATE SET
-                is_completed = GREATEST(mini_game_user_exercise_progress.is_completed, EXCLUDED.is_completed),
-                xp_reward = GREATEST(mini_game_user_exercise_progress.xp_reward, EXCLUDED.xp_reward),
-                currency_reward = GREATEST(mini_game_user_exercise_progress.currency_reward, EXCLUDED.currency_reward),
-                selected_branch_key = EXCLUDED.selected_branch_key,
-                updated_at = CURRENT_TIMESTAMP`,
-            [
-                user_id,
-                exercise.exercise_id,
-                true,
-                shouldGrantReward ? Number(exercise.xp_reward || 0) : 0,
-                shouldGrantReward ? Number(exercise.currency_reward || 0) : 0,
-                branchKey,
-            ]
-        );
+            await connection.execute(
+                `INSERT INTO mini_game_user_exercise_progress (
+                    user_id, exercise_id, is_completed, xp_reward, currency_reward, selected_branch_key
+                 ) VALUES (?, ?, ?, ?, ?, ?)
+                 ON CONFLICT (user_id, exercise_id) DO UPDATE SET
+                    is_completed = GREATEST(mini_game_user_exercise_progress.is_completed, EXCLUDED.is_completed),
+                    xp_reward = GREATEST(mini_game_user_exercise_progress.xp_reward, EXCLUDED.xp_reward),
+                    currency_reward = GREATEST(mini_game_user_exercise_progress.currency_reward, EXCLUDED.currency_reward),
+                    selected_branch_key = EXCLUDED.selected_branch_key,
+                    updated_at = CURRENT_TIMESTAMP`,
+                [
+                    user_id,
+                    exercise.exercise_id,
+                    true,
+                    shouldGrantReward ? Number(exercise.xp_reward || 0) : 0,
+                    shouldGrantReward ? Number(exercise.currency_reward || 0) : 0,
+                    branchKey,
+                ]
+            );
 
-        let xpReward = 0;
-        let coinReward = 0;
-        let updatedUser = null;
-        if (shouldGrantReward) {
-            xpReward = Number(exercise.xp_reward || 0);
-            coinReward = Number(exercise.currency_reward || 0);
-            updatedUser = await applyXpRewardToUser(db, user_id, xpReward, coinReward);
+            let xpReward = 0;
+            let coinReward = 0;
+            let updatedUser = null;
+            if (shouldGrantReward) {
+                xpReward = Number(exercise.xp_reward || 0);
+                coinReward = Number(exercise.currency_reward || 0);
+                updatedUser = await applyXpRewardToUser(connection, user_id, xpReward, coinReward);
+            }
+            return { existingProgress, xpReward, coinReward, updatedUser };
+        });
+        if (!outcome) {
+            return res.status(404).json({ error: msg(req, 'profile.userNotFound') });
         }
+        const { existingProgress, xpReward, coinReward, updatedUser } = outcome;
 
         // Anything that can move an achievement metric checks afterwards.
         const newAchievements = await evaluateAchievements(user_id);
@@ -8186,6 +8259,9 @@ if (fs.existsSync(path.join(clientDist, 'index.html'))) {
 } else {
     console.log('\u2139\uFE0F  ไม่พบไฟล์หน้าเว็บที่ build แล้ว — โหมดพัฒนาใช้ Vite เสิร์ฟที่ :5174 แทน');
 }
+
+// Last of all: an error no route caught is answered in JSON, without its stack.
+app.use(answerUncaughtErrors);
 
 if (require.main === module) {
   startApplication({

@@ -197,7 +197,10 @@ export default function Dashboard() {
     };
   }, [retryToken]);
 
-  const onlineUsers = Array.isArray(data?.onlineUsers) ? data.onlineUsers : [];
+  const onlineUsers = useMemo(
+    () => (Array.isArray(data?.onlineUsers) ? data.onlineUsers : []),
+    [data?.onlineUsers],
+  );
   const totalUsers = Number(data?.totalUsers || 0);
   const activeUsers = Number(data?.activeUsers ?? onlineUsers.length ?? 0);
   const lessonSummaries = Array.isArray(learningProgress?.lesson_summaries)

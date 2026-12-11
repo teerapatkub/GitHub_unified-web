@@ -22,4 +22,5 @@ module.exports = {
   },
   'exercise.listFailed': { th: 'โหลดแบบฝึกหัดไม่สำเร็จ', en: 'Error loading exercises' },
   'exercise.notFound': { th: 'ไม่พบแบบฝึกหัด', en: 'Exercise not found' },
+  'exercise.badId': { th: 'รหัสแบบฝึกหัดไม่ถูกต้อง', en: 'Invalid exercise id.' },
 };

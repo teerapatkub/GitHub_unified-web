@@ -14,6 +14,58 @@ import CosmeticTryButton from '../components/shop/CosmeticTryButton.jsx';
 import PurchaseConfirmDialog from '../components/shop/PurchaseConfirmDialog.jsx';
 
 
+// Pure helpers: they read only the item, so they live outside the component
+// and are not dependencies of fetchShop.
+const normalizePreviewData = (value) => {
+    if (!value) return null;
+    if (typeof value === 'object') return value;
+    try {
+        return JSON.parse(value);
+    } catch {
+        return value;
+    }
+};
+
+const getCategoryFromType = (type) => {
+    if (type === 'MOUSE_EFFECT') return 'effects';
+    if (type === 'PROFILE_FRAME' || type === 'PROFILE_BACKGROUND' || type === 'PROFILE_PICTURE') return 'avatars';
+    return 'themes';
+};
+
+const getIconFromItem = (item) => {
+    const imageUrl = item.preview_image || item.asset_url;
+    if (typeof imageUrl === 'string' && imageUrl.trim()) {
+        return { type: 'image', value: imageUrl };
+    }
+
+    const preview = normalizePreviewData(item.preview_data);
+    if (preview?.css_class) {
+        const labelByTheme = {
+            'theme-default': 'Py',
+            'theme-neon-cyberpunk': 'NE',
+            'theme-hacker': '</>',
+        };
+        return { type: 'text', value: labelByTheme[preview.css_class] || 'Aa' };
+    }
+    if (preview?.border) {
+        return { type: 'text', value: '[]' };
+    }
+
+    const firstEffect = Array.isArray(preview) ? preview[0] : null;
+    const visual = firstEffect?.visual || preview?.visual || preview?.icon || preview?.effect;
+
+    if (typeof visual === 'string' && visual.trim()) {
+        if (visual.startsWith('http') || visual.startsWith('/uploads')) {
+            return { type: 'image', value: visual };
+        }
+        return { type: 'text', value: visual };
+    }
+
+    if (item.type === 'MOUSE_EFFECT') return { type: 'text', value: '*' };
+    if (item.type === 'PROFILE_FRAME' || item.type === 'PROFILE_BACKGROUND') return { type: 'text', value: '[]' };
+    return { type: 'text', value: '#' };
+};
+
 export default function ShopPage() {
     const navigate = useNavigate();
     const { t, i18n } = useTranslation();
@@ -123,56 +175,6 @@ export default function ShopPage() {
         rare: 'text-pysim-primary',
         epic: 'text-purple-600',
         legendary: 'text-pysim-secondary',
-    };
-
-    const normalizePreviewData = (value) => {
-        if (!value) return null;
-        if (typeof value === 'object') return value;
-        try {
-            return JSON.parse(value);
-        } catch {
-            return value;
-        }
-    };
-
-    const getCategoryFromType = (type) => {
-        if (type === 'MOUSE_EFFECT') return 'effects';
-        if (type === 'PROFILE_FRAME' || type === 'PROFILE_BACKGROUND' || type === 'PROFILE_PICTURE') return 'avatars';
-        return 'themes';
-    };
-
-    const getIconFromItem = (item) => {
-        const imageUrl = item.preview_image || item.asset_url;
-        if (typeof imageUrl === 'string' && imageUrl.trim()) {
-            return { type: 'image', value: imageUrl };
-        }
-
-        const preview = normalizePreviewData(item.preview_data);
-        if (preview?.css_class) {
-            const labelByTheme = {
-                'theme-default': 'Py',
-                'theme-neon-cyberpunk': 'NE',
-                'theme-hacker': '</>',
-            };
-            return { type: 'text', value: labelByTheme[preview.css_class] || 'Aa' };
-        }
-        if (preview?.border) {
-            return { type: 'text', value: '[]' };
-        }
-
-        const firstEffect = Array.isArray(preview) ? preview[0] : null;
-        const visual = firstEffect?.visual || preview?.visual || preview?.icon || preview?.effect;
-
-        if (typeof visual === 'string' && visual.trim()) {
-            if (visual.startsWith('http') || visual.startsWith('/uploads')) {
-                return { type: 'image', value: visual };
-            }
-            return { type: 'text', value: visual };
-        }
-
-        if (item.type === 'MOUSE_EFFECT') return { type: 'text', value: '*' };
-        if (item.type === 'PROFILE_FRAME' || item.type === 'PROFILE_BACKGROUND') return { type: 'text', value: '[]' };
-        return { type: 'text', value: '#' };
     };
 
     const fetchShop = useCallback(async () => {
