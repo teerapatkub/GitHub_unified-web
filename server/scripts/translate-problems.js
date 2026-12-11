@@ -1,7 +1,13 @@
 /**
  * Fill in the English half of the problem bank.
  *
- *   node scripts/translate-problems.js [--mode lesson] [--limit 10] [--batch 5] [--dry]
+ *   node scripts/translate-problems.js [--mode lesson] [--ids 151,152] [--limit 10] [--batch 1] [--dry]
+ *
+ * Uses the local model through ai/llm.js (Ollama at LLM_BASE_URL), with its own
+ * model name LLM_TRANSLATE_MODEL and limit LLM_TRANSLATE_TIMEOUT_MS (default
+ * 5 minutes a request). Nothing leaves the machine. Ollama answers one request
+ * at a time, so run it when nobody is playing: a batch holds the model for the
+ * whole of its answer.
  *
  * Only 40 of the 192 problems (the Arcade ones) were ever written in two
  * languages, so switching the site to EN left the other 152 showing Thai. The
@@ -29,47 +35,60 @@
  * Re-running skips whatever is already translated, so a partial run - or a new
  * batch of problems added later - costs only the rows that still need it.
  */
-require('dotenv').config();
-const OpenAI = require('openai');
+const path = require('node:path');
 const { Client } = require('pg');
+const { createLlmCaller, llmSettingsFromEnv } = require('../ai/llm');
 
-const argv = process.argv.slice(2);
-// Accepts both --mode=lesson and --mode lesson; a flag with no value is true.
-const arg = (name, fallback) => {
-    const i = argv.findIndex((a) => a === `--${name}` || a.startsWith(`--${name}=`));
-    if (i === -1) return fallback;
-    if (argv[i].includes('=')) return argv[i].split('=').slice(1).join('=');
-    const next = argv[i + 1];
-    return next && !next.startsWith('--') ? next : true;
+// A batch of problems on a small local model takes minutes, not seconds, so
+// this job has its own, longer limit than LLM_TIMEOUT_MS.
+const DEFAULT_TRANSLATE_TIMEOUT_MS = 300000;
+
+const parseArgs = (argv) => {
+    // Accepts both --mode=lesson and --mode lesson; a flag with no value is true.
+    const arg = (name, fallback) => {
+        const i = argv.findIndex((a) => a === `--${name}` || a.startsWith(`--${name}=`));
+        if (i === -1) return fallback;
+        if (argv[i].includes('=')) return argv[i].split('=').slice(1).join('=');
+        const next = argv[i + 1];
+        return next && !next.startsWith('--') ? next : true;
+    };
+    return {
+        mode: arg('mode', null),
+        limit: Number(arg('limit', 0)) || 0,
+        // One problem per request by default: a 4B model gets a long JSON
+        // array wrong far more often than a single object.
+        batch: Math.max(1, Number(arg('batch', 1)) || 1),
+        dry: Boolean(arg('dry', false)),
+        // --force retranslates rows that already have English, for fixing a bad batch.
+        force: Boolean(arg('force', false)),
+        ids: String(arg('ids', '') || '').split(',').map((s) => s.trim()).filter(Boolean),
+    };
 };
-const MODE = arg('mode', null);
-const LIMIT = Number(arg('limit', 0)) || 0;
-const BATCH = Math.max(1, Number(arg('batch', 5)) || 5);
-const DRY = Boolean(arg('dry', false));
-// --force retranslates rows that already have English, for fixing a bad batch.
-const FORCE = Boolean(arg('force', false));
-const IDS = String(arg('ids', '') || '').split(',').map((s) => s.trim()).filter(Boolean);
 
-// Same key and model as the Lumi chatbot (NVIDIA_API_KEY / NVIDIA_AI_MODEL).
-// Deliberately NOT the Arcade code judge's key: that one runs at the end of every
-// round of every live match, and its token budget is not spare capacity for a
-// batch job. See the AI Models table in CLAUDE.md.
-const API_KEY = String(process.env.NVIDIA_API_KEY || '').trim();
-const MODEL = String(process.env.NVIDIA_AI_MODEL || '').trim();
-const TIMEOUT_MS = Number(process.env.NVIDIA_AI_TIMEOUT_MS || 90000);
-
-if (!API_KEY || !MODEL) {
-    console.error('NVIDIA_API_KEY / NVIDIA_AI_MODEL are not set in server/.env.');
-    console.error('The project no longer uses that provider: ship English as a migration instead (see migrate-problem-english.js).');
-    process.exit(1);
-}
-
-const ai = new OpenAI({
-    apiKey: API_KEY,
-    baseURL: 'https://integrate.api.nvidia.com/v1',
-    maxRetries: 0,
-    timeout: TIMEOUT_MS,
+// Its own model name, like every other job (CLAUDE.md, AI Models). Empty means
+// the job is off; there is no fallback to another job's model.
+const translationLlm = (env = process.env) => createLlmCaller({
+    ...llmSettingsFromEnv(env),
+    model: env.LLM_TRANSLATE_MODEL,
+    timeoutMs: Number(env.LLM_TRANSLATE_TIMEOUT_MS) || DEFAULT_TRANSLATE_TIMEOUT_MS,
+    job: 'translate',
 });
+
+// The same database the server uses: DATABASE_URL first, as db.js does.
+const dbClientConfig = (env = process.env) => {
+    const url = String(env.DATABASE_URL || env.POSTGRES_URL || '').trim();
+    const host = url ? (() => { try { return new URL(url).hostname; } catch { return ''; } })() : (env.PGHOST || 'localhost');
+    const mode = String(env.PGSSLMODE || '').trim().toLowerCase();
+    const local = !host || /^(localhost|127\.0\.0\.1|::1|db)$/i.test(host) || !host.includes('.');
+    const ssl = mode === 'disable' || (!mode && local) ? false : { rejectUnauthorized: false };
+    return url
+        ? { connectionString: url, ssl }
+        : {
+            host: env.PGHOST || 'localhost', port: Number(env.PGPORT || 5432),
+            user: env.PGUSER || 'postgres', password: String(env.PGPASSWORD ?? 'postgres'),
+            database: env.PGDATABASE || 'postgres', ssl,
+        };
+};
 
 const THAI_CLASS = '฀-๿';
 const THAI = new RegExp(`[${THAI_CLASS}]`);
@@ -127,18 +146,25 @@ const buildPrompt = (items) => {
         if (it.needHint) fields.push('"hint_en":"..."');
         return `{"id":${it.problem_id},${fields.join(',')}}`;
     }).join(',');
-    return `${blocks.join('\n\n')}\n\nReturn exactly this JSON array shape, same ids, same order:\n[${shape}]`;
+    return `${blocks.join('\n\n')}\n\nReturn exactly this JSON object shape, same ids, same order:\n{"items":[${shape}]}`;
 };
 
+// The reply is {"items": [...]}; a bare array or a single object is taken too.
 const parseReply = (raw) => {
     let text = String(raw || '').trim();
     // Models fence the JSON even when told not to.
     const fence = text.match(/```(?:json)?\s*([\s\S]*?)```/);
     if (fence) text = fence[1].trim();
-    const start = text.indexOf('[');
-    const end = text.lastIndexOf(']');
-    if (start === -1 || end === -1) throw new Error('reply contained no JSON array');
-    return JSON.parse(text.slice(start, end + 1));
+    const start = text.search(/[[{]/);
+    if (start === -1) throw new Error('reply contained no JSON');
+    const closing = text[start] === '[' ? ']' : '}';
+    const end = text.lastIndexOf(closing);
+    if (end === -1) throw new Error('reply contained no JSON');
+    const value = JSON.parse(text.slice(start, end + 1));
+    if (Array.isArray(value)) return value;
+    if (Array.isArray(value?.items)) return value.items;
+    if (value && typeof value === 'object' && (value.id ?? value.problem_id) != null) return [value];
+    throw new Error('reply JSON had no items array');
 };
 
 // A translation is accepted only if it still describes the same program.
@@ -174,12 +200,20 @@ const validate = (item, got) => {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-(async () => {
-    const c = new Client({
-        host: process.env.PGHOST || 'localhost', port: Number(process.env.PGPORT || 5432),
-        user: process.env.PGUSER || 'postgres', password: process.env.PGPASSWORD || 'postgres',
-        database: process.env.PGDATABASE || 'postgres',
-    });
+async function main(argv = process.argv.slice(2), env = process.env) {
+    const { mode: MODE, limit: LIMIT, batch: BATCH, dry: DRY, force: FORCE, ids: IDS } = parseArgs(argv);
+    const llm = translationLlm(env);
+    if (!llm.enabled) {
+        console.error('No local model is set for translation: set LLM_BASE_URL and LLM_TRANSLATE_MODEL in server/.env.');
+        console.error('Run it while no match is being played: Ollama answers one request at a time, so the');
+        console.error('server\'s own jobs wait behind each batch. Or ship English as a migration (migrate-problem-english.js).');
+        return 1;
+    }
+    if (llm.model === String(env.LLM_JUDGE_MODEL || '').trim() || llm.model === String(env.LLM_ADVICE_MODEL || '').trim()) {
+        console.log(`note: "${llm.model}" is also the Competitive/Arcade advice model - run this while nobody is playing.`);
+    }
+
+    const c = new Client(dbClientConfig(env));
     await c.connect();
 
     const where = [];
@@ -238,19 +272,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const runBatch = async (items, attempt = 1) => {
         let reply = null;
         try {
-            const completion = await ai.chat.completions.create({
-                model: MODEL,
-                messages: [
-                    { role: 'system', content: SYSTEM },
-                    { role: 'user', content: buildPrompt(items) },
-                ],
+            reply = await llm.call({
+                systemInstruction: SYSTEM,
+                messages: [{ role: 'user', content: buildPrompt(items) }],
                 temperature: 0.2,
-                top_p: 0.95,
-                max_tokens: 4096,
-                chat_template_kwargs: { thinking: false },
-                stream: false,
+                maxTokens: 4096,
+                json: true,
             });
-            reply = String(completion?.choices?.[0]?.message?.content || '');
         } catch (e) {
             console.log(`   request failed (attempt ${attempt}): ${e.message}`);
         }
@@ -307,5 +335,15 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         console.log(`\n${failures.length} could not be translated and were left untouched:`);
         failures.forEach((f) => console.log('  ' + f));
     }
-    process.exitCode = failures.length ? 1 : 0;
-})();
+    return failures.length ? 1 : 0;
+}
+
+if (require.main === module) {
+    require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
+    main().then((code) => { process.exitCode = code; }, (error) => {
+        console.error(error);
+        process.exitCode = 1;
+    });
+}
+
+module.exports = { main, parseArgs, pinnedStrings, thaiRuns, buildPrompt, parseReply, validate, translationLlm };

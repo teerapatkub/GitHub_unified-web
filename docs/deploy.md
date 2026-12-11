@@ -156,7 +156,7 @@ docker compose exec app node scripts/mark-auto-gradable.js --apply
 
 | ตัวแปร | ใช้ที่ไหน |
 |---|---|
-| `NVIDIA_API_KEY` `NVIDIA_AI_MODEL` `NVIDIA_AI_TIMEOUT_MS` | `npm run translate:problems` เท่านั้น (แปลโจทย์เป็นภาษาอังกฤษ, timeout 90000) แชทบอทเลิกใช้ NVIDIA แล้ว |
+| `LLM_TRANSLATE_MODEL` `LLM_TRANSLATE_TIMEOUT_MS` | `npm run translate:problems` เท่านั้น: แปลโจทย์เป็นภาษาอังกฤษด้วยโมเดลในเครื่องที่ `LLM_BASE_URL` (timeout เริ่มต้น 300000) ไม่มีตัวไหนในโปรเจคใช้ `NVIDIA_*` แล้ว |
 | `PYARENA_ENV_FILE` | `scripts/configure-supabase-auth.js`: ไฟล์ env ที่จะอ่าน (`server/.env.production.local`) |
 | `EMAIL_ASSET_BASE_URL` | `scripts/configure-supabase-auth.js`: ที่อยู่รูป Lumi ในอีเมลของ Supabase Auth (ใช้ `PUBLIC_BASE_URL` ถ้าไม่ตั้ง) |
 | `SUPABASE_ACCESS_TOKEN` `AUTH_SMTP_*` `AUTH_GOOGLE_CLIENT_ID` `AUTH_GOOGLE_CLIENT_SECRET` | `scripts/configure-supabase-auth.js` ผ่าน `server/.supabase-management.env` (ดูด้านล่าง) **ห้ามอยู่ใน `server/.env`** ถ้า production เจอ `SUPABASE_ACCESS_TOKEN`, `AUTH_SMTP_PASS` หรือ `AUTH_GOOGLE_CLIENT_SECRET` server จะไม่ขึ้น |

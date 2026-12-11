@@ -2,12 +2,12 @@
 //
 // The model runs on our own machine: Ollama's OpenAI-compatible endpoint at
 // LLM_BASE_URL (Spec 0004 - the project must run its own model rather than call
-// a provider with an API key). Lumi, the exercise generator, Competitive advice
-// and Arcade's post-match advice use it; the translation script follows.
+// a provider with an API key). Lumi, the exercise generator, Competitive advice,
+// Arcade's post-match advice and scripts/translate-problems.js use it.
 //
 // Each job names its own model in .env (LLM_CHAT_MODEL, LLM_JUDGE_MODEL,
-// LLM_ADVICE_MODEL) so they can be split onto different models later without a
-// code change, even while they all point at the same one. Leaving the base URL
+// LLM_ADVICE_MODEL, LLM_TRANSLATE_MODEL) so they can be split onto different
+// models later without a code change, even while they all point at the same one. Leaving the base URL
 // or a job's model empty turns that job off: the caller throws at once, and
 // every caller already has a non-AI fallback it must use instead.
 const OpenAI = require('openai');

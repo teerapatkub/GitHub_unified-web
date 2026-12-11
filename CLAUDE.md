@@ -206,9 +206,15 @@ npm run mark:gradable # (--apply) คำนวณ is_auto_gradable ใหม่
 ด้วย migration `server/migrate-problem-english.js` ที่แปลด้วยมือ
 
 **เพิ่มโจทย์ใหม่ → เขียน migration ใหม่แบบเดียวกัน** (เขียนเฉพาะช่องที่ยังว่าง และเฉพาะแถวที่ชื่อไทยตรง)
-`npm run translate:problems` **ยังใช้ไม่ได้** เพราะยังเรียก `NVIDIA_API_KEY` ซึ่งโปรเจคเลิกใช้แล้ว
-ยังไม่ได้ย้ายไปใช้ Ollama ผ่าน `server/ai/llm.js` เหมือนส่วนอื่น ถ้าย้ายเมื่อไหร่
-**ห้ามชี้ไปโมเดลของตัวตรวจโค้ด**
+migration คือสิ่งที่ส่งคำแปลไปถึงฐานของทุกคน รวมถึง production
+
+`npm run translate:problems` ใช้ร่างคำแปลก่อนเขียน migration ได้ ตั้งแต่ 2026-12-11 เรียกโมเดลในเครื่อง
+(Ollama) ผ่าน `server/ai/llm.js` ไม่ได้ใช้ `NVIDIA_API_KEY` แล้ว
+- ใช้ชื่อโมเดลของตัวเอง `LLM_TRANSLATE_MODEL` ไม่ยืมชื่อโมเดลของงานอื่น ถ้าว่างสคริปต์จะไม่ทำงาน
+- รอคำตอบได้นานสุด `LLM_TRANSLATE_TIMEOUT_MS` ต่อหนึ่ง request (ค่าเริ่มต้น 5 นาที)
+- **รันตอนไม่มีใครเล่นอยู่** เพราะ Ollama ตอบทีละ request งานแปลจะทำให้คำแนะนำของ Arcade/Competitive รอ
+- เขียนลงฐานที่ `DATABASE_URL` ชี้อยู่ ใส่ `--dry` เพื่อดูผลโดยไม่เขียน และ `--ids 151,152` เพื่อเลือกเฉพาะบางข้อ
+- เทสอยู่ที่ `tests/translate-problems.test.js` ใช้ Ollama ปลอม
 
 **แปลเฉพาะร้อยแก้ว** — title, description, hint เท่านั้น
 **ห้ามแตะ `starter_code`, `solution_code`, `test_cases`** เพราะคือสิ่งที่ใช้ตัดสินคำตอบ
