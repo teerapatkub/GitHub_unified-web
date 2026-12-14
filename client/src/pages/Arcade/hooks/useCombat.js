@@ -76,15 +76,19 @@ export default function useCombat({ playerState, setPlayerState, opponents, curr
     }
   };
 
-  const handleCodeChange = (value) => {
-    if (playerState.codeScope !== `${scope}:${playerState.name}` || playerState.hasSubmittedThisRound || playerState.eliminated) return;
+  // `previous` is the editor's text before this change. Comparing against
+  // playerState.code instead went wrong when typing fast: state can still be a
+  // keystroke behind the editor. Returns the code accepted, or null.
+  const handleCodeChange = (value, previous = playerState.code) => {
+    if (playerState.codeScope !== `${scope}:${playerState.name}` || playerState.hasSubmittedThisRound || playerState.eliminated) return null;
     if (checkEffectActive('timeFreeze') || checkEffectActive('blackout')) {
-      return;
+      return null;
     }
 
     // Scrambler, typo glitch and caps lock change only what is typed now.
-    const nextValue = applyTypingDebuffs(playerState.code || '', value || '', activeEffectTypes());
+    const nextValue = applyTypingDebuffs(previous || '', value || '', activeEffectTypes());
     setPlayerState(prev => ({ ...prev, code: nextValue }));
+    return nextValue;
   };
 
   return {

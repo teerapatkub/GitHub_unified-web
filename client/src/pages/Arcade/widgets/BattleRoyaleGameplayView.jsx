@@ -7,6 +7,7 @@ import ChoiceRoundPanel from './ChoiceRoundPanel.jsx';
 import { EXAMPLE_CASES_SHOWN, pyLiteral } from '../constants.js';
 import arcadeConfig from '../../../../../shared/arcadeConfig.json';
 import { editorFrameDebuffClass, debuffOverlayText } from '../debuffVisuals.js';
+import { createEditorSync, changedRange } from '../editor-sync.js';
 import '../arcade-effects.css';
 import InlineCodeText from '../../../components/ui/InlineCodeText.jsx';
 
@@ -86,6 +87,62 @@ export default function BattleRoyaleGameplayView({
   // Monaco registers its key handler once; read the current debuffs through a ref.
   const keyDownRef = useRef(handleEditorKeyDown);
   useEffect(() => { keyDownRef.current = handleEditorKeyDown; });
+
+  // The editor owns its text while the player types; playerState.code follows
+  // it. Only code the editor did not produce itself is written into it (a new
+  // round's starter code, a restored draft). See editor-sync.js for why.
+  const syncRef = useRef(createEditorSync());
+  const lastValueRef = useRef('');
+  const writingRef = useRef(false);
+  const codeRef = useRef(playerState.code);
+  useEffect(() => { codeRef.current = playerState.code; });
+
+  const writeToEditor = (editor, next) => {
+    const model = editor?.getModel();
+    if (!model) return;
+    const change = changedRange(model.getValue(), next);
+    lastValueRef.current = next;
+    if (!change) return;
+    const start = model.getPositionAt(change.start);
+    const end = model.getPositionAt(change.end);
+    writingRef.current = true;
+    try {
+      // Edit only the part that differs, so the caret stays where it was.
+      // The model, not the editor, so a locked (read-only) editor still updates.
+      model.pushEditOperations([], [{
+        range: { startLineNumber: start.lineNumber, startColumn: start.column, endLineNumber: end.lineNumber, endColumn: end.column },
+        text: change.text,
+        forceMoveMarkers: true,
+      }], () => null);
+    } finally {
+      writingRef.current = false;
+    }
+  };
+
+  const handleEditorChange = value => {
+    if (writingRef.current) return;
+    const previous = lastValueRef.current;
+    lastValueRef.current = value;
+    syncRef.current.emitted(value);
+    const accepted = handleCodeChange(value, previous);
+    if (accepted == null || accepted === value) return;
+    // A typing debuff rewrote what was typed. Put that into the editor now,
+    // before the next keystroke, rather than waiting for a render.
+    syncRef.current.emitted(accepted);
+    const editor = editorRef.current;
+    queueMicrotask(() => {
+      if (editor.getModel()?.getValue() === value) writeToEditor(editor, accepted);
+    });
+  };
+
+  useEffect(() => {
+    const editor = editorRef.current;
+    if (!editor?.getModel()) return;
+    const next = syncRef.current.incoming(playerState.code ?? '', editor.getValue());
+    if (next !== null) writeToEditor(editor, next);
+  // writeToEditor and editorRef are stable in what they touch; run on code only.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playerState.code]);
 
   // Once the answer is in it cannot be changed, so the editor stops being an
   // editor: it locks, and the rest of the round is spent watching. Items lock
@@ -343,10 +400,13 @@ export default function BattleRoyaleGameplayView({
                 height="100%"
                 defaultLanguage="python"
                 theme="vs-light"
-                value={playerState.code}
-                onChange={handleCodeChange}
+                defaultValue={playerState.code}
+                onChange={handleEditorChange}
                 onMount={(editor) => {
                   editorRef.current = editor;
+                  syncRef.current = createEditorSync();
+                  lastValueRef.current = editor.getValue();
+                  if (codeRef.current != null && codeRef.current !== editor.getValue()) writeToEditor(editor, codeRef.current);
                   editor.onKeyDown(event => keyDownRef.current({
                     key: event.browserEvent.key,
                     preventDefault: () => { event.preventDefault(); event.stopPropagation(); },
