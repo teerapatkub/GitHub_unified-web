@@ -136,7 +136,8 @@ function installArcadeMatchStart(app, db) {
       await connection.query(
         `UPDATE arcade_participants SET match_id = ?, score = 0, cash = 0, coins_awarded = 0, is_eliminated = 0,
          has_submitted = 0, pending_round_score = NULL, submitted_code = NULL, submitted_at = NULL,
-         score_multiplier_active = 0, draft_code = NULL, draft_updated_at = NULL, bot_state = '{}' WHERE room_id = ?`,
+         score_multiplier_active = 0, draft_code = NULL, draft_updated_at = NULL, bot_state = '{}',
+         round_marks = '[]'::jsonb, eliminated_round = NULL, eliminated_no_score = FALSE WHERE room_id = ?`,
         [matchId, room.room_id]
       );
       await connection.query('DELETE FROM arcade_effects WHERE room_id = ?', [room.room_id]);

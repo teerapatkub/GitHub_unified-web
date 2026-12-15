@@ -1,6 +1,7 @@
 const { defineMigration } = require('./index');
 const {
   ACHIEVEMENT_EASY_DIFFICULTY_VERSION,
+  ARCADE_TIEBREAK_VERSION,
   ARCADE_ACHIEVEMENT_REWARDS_VERSION,
   ARCADE_GUESS_PAYOUTS_VERSION,
   ARCADE_QUALITY_BREAKDOWN_VERSION,
@@ -351,7 +352,15 @@ const createInvokerViewsMigration = (up, signature) => defineMigration({
   up,
 });
 
+const createArcadeTiebreakMigration = (up, signature) => defineMigration({
+  version: ARCADE_TIEBREAK_VERSION,
+  name: 'arcade_tiebreak',
+  signature: signatureFor(up, signature),
+  up,
+});
+
 module.exports = {
+  createArcadeTiebreakMigration,
   createInvokerViewsMigration,
   createRlsEveryTableMigration,
   createProblemEnglishMigration,

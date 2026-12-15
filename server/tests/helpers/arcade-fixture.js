@@ -61,6 +61,7 @@ async function arcadeFixture(t, { beforeMigration, beforeShopMigration } = {}) {
   await require('../../problemsSchema').migrateArcadeRoundKinds(db);
   await require('../../arcade/migrate-spectators').migrateArcadeSpectators(db);
   await require('../../arcade/migrate-guess-payouts').migrateArcadeGuessPayouts(db);
+  await require('../../arcade/migrate-tiebreak').migrateArcadeTiebreak(db);
   const authSubjects = new Map();
   const authAdmin = { auth: {
     getUser: async token => {

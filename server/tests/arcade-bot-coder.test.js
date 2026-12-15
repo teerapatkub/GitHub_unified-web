@@ -73,3 +73,32 @@ test('a careless bot can send an answer with a typo still in it', () => {
   assert.notEqual(coder.draftOf(plan), problem.solution_code);
   assert.ok(coder.progressOf(plan) < 100);
 });
+
+// A seeded generator, so a rate can be measured without flaking.
+const seeded = seed => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+
+test('under Backspace Lock a bot mistypes at its full error rate and fixes it once the lock ends', () => {
+  let kept = 0;
+  for (let seed = 1; seed <= 50; seed++) {
+    const random = seeded(seed);
+    const plan = coder.typingPlan(problem.starter_code, problem.solution_code);
+    for (let i = 0; i < 12; i++) coder.typingStep(plan, { accuracy: 0.9, effects: new Set(['backspaceLock']), random });
+    if (plan.text !== plan.insert.slice(0, plan.text.length)) kept++;
+    let state;
+    do state = coder.typingStep(plan, { accuracy: 1, effects: new Set(), random });
+    while (state !== 'done');
+    assert.equal(coder.draftOf(plan), problem.solution_code, `seed ${seed}`);
+  }
+  // The answer is 'total += i'. Under the lock a letter slips one time in ten,
+  // against 3 in a hundred without it: measured 17/50 drafts against 7/50.
+  assert.ok(kept >= 14, `typo kept in ${kept}/50 drafts`);
+});
+
+test('a room on the retired mixed level plays its bots at easy strength and speed', () => {
+  assert.deepEqual(coder.skillFor('default'), coder.skillFor('easy'));
+  assert.equal(coder.speedFor('default'), coder.speedFor('easy'));
+  assert.ok(coder.skillFor('hard').passMin > coder.skillFor('easy').passMin);
+  // A keystroke-time multiplier: hard bots type faster than easy ones.
+  assert.ok(coder.speedFor('hard') < coder.speedFor('medium'));
+  assert.ok(coder.speedFor('medium') < coder.speedFor('easy'));
+});

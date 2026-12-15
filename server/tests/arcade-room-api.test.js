@@ -36,3 +36,28 @@ test('personal history cannot be used as an opponent answer key', async t => {
   const own = await call('/api/arcade/players/bob/history', { user: 'bob' });
   assert.equal(own.body.matches[0].rounds[0].code, 'historic secret');
 });
+
+// Audit 2026-12-15: the room poll listed all four drawn problems from round 1
+// on, so anyone could read rounds 2-4 from /api/arcade/tasks in advance.
+test('the room poll shows only the problems of rounds that have started', async t => {
+  const { call, db } = await arcadeFixture(t);
+  // An easy room draws rounds 1-3 from easy and its finale from medium.
+  await db.query("UPDATE arcade_rooms SET difficulty = 'easy'");
+  for (const [id, difficulty] of [[1, 'easy'], [2, 'easy'], [3, 'easy'], [4, 'medium']]) {
+    await db.query('INSERT INTO arcade_tasks (task_id, work_chars, difficulty) VALUES (?, 10, ?)', [id, difficulty]);
+  }
+  assert.equal((await call('/api/arcade/rooms/1/settings', { body: { host_name: 'alice', round_format: 'classic' } })).status, 200);
+  assert.equal((await call('/api/arcade/rooms/1/start', { user: 'alice', body: {} })).status, 200);
+  const [[drawn]] = await db.query('SELECT round_task_ids FROM arcade_rooms WHERE room_id = 1');
+  const ids = drawn.round_task_ids;
+  assert.equal(ids.length, 4);
+  const seen = async user => (await call('/api/arcade/rooms/1', { user })).body.room.round_task_ids;
+  assert.deepEqual(await seen('alice'), ids.slice(0, 1));
+  assert.deepEqual(await seen('outsider'), ids.slice(0, 1));
+  await db.query("UPDATE arcade_rooms SET phase = 'SHOP_2' WHERE room_id = 1");
+  assert.deepEqual(await seen('alice'), ids.slice(0, 2));
+  await db.query("UPDATE arcade_rooms SET phase = 'ROUND_3' WHERE room_id = 1");
+  assert.deepEqual(await seen('alice'), ids.slice(0, 3));
+  await db.query("UPDATE arcade_rooms SET phase = 'RESULT' WHERE room_id = 1");
+  assert.deepEqual(await seen('alice'), ids);
+});

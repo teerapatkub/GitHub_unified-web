@@ -1,6 +1,9 @@
+import { tieBreakText } from '../tieBreakText.js';
+
 export default function RoundSummaryView({ roundSummary, timeLeft, t, nextRoundLabel = '' }) {
   if (!roundSummary) return null;
   const { roundNum, entries } = roundSummary;
+  const decidedBy = tieBreakText(roundSummary.tieBreak, t);
 
   return (
     <div className="h-full w-full overflow-y-auto">
@@ -15,6 +18,12 @@ export default function RoundSummaryView({ roundSummary, timeLeft, t, nextRoundL
         </p>
         {nextRoundLabel && <p className="text-sm font-black text-pysim-on-surface-variant">{nextRoundLabel}</p>}
       </div>
+
+      {decidedBy && (
+        <p role="note" className="w-full rounded-2xl border border-pysim-outline-variant bg-pysim-surface-container px-4 py-3 text-sm font-bold text-pysim-on-surface-variant">
+          ⚖️ {decidedBy}
+        </p>
+      )}
 
       <div className="w-full bg-pysim-card rounded-3xl overflow-hidden shadow-sm border border-pysim-outline-variant">
         {entries.map((entry, idx) => (

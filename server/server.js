@@ -7887,6 +7887,7 @@ const {
   createProblemEnglishMigration,
   createRlsEveryTableMigration,
   createInvokerViewsMigration,
+  createArcadeTiebreakMigration,
   createAiTaskLangMigration,
   createBilingualFeedbackMigration,
   createContentEnMigration,
@@ -8157,6 +8158,11 @@ const applicationMigrations = [
   createInvokerViewsMigration(
     () => require('./migrate-invoker-views').migrateInvokerViews(db),
     require('fs').readFileSync(require.resolve('./migrate-invoker-views'), 'utf8'),
+  ),
+  // Level totals settled by play, not joining order (arcade/standings.js).
+  createArcadeTiebreakMigration(
+    () => require('./arcade/migrate-tiebreak').migrateArcadeTiebreak(db),
+    require('./arcade/migrate-tiebreak').migrateArcadeTiebreak.toString(),
   ),
 ];
 

@@ -4,7 +4,8 @@ import Editor from '@monaco-editor/react';
 import usePauseThemeScene from '../../../fx/usePauseThemeScene.js';
 import { EDITOR_FONT_FAMILY } from '../../../utils/editorFont.js';
 import ChoiceRoundPanel from './ChoiceRoundPanel.jsx';
-import { EXAMPLE_CASES_SHOWN, pyLiteral } from '../constants.js';
+import { EXAMPLE_CASES_SHOWN, pyLiteral, SHOP_ITEMS } from '../constants.js';
+import { activeDebuffs } from '../opponentDebuffs.js';
 import arcadeConfig from '../../../../../shared/arcadeConfig.json';
 import { editorFrameDebuffClass, debuffOverlayText } from '../debuffVisuals.js';
 import { createEditorSync, changedRange } from '../editor-sync.js';
@@ -402,8 +403,14 @@ export default function BattleRoyaleGameplayView({
                 theme="vs-light"
                 defaultValue={playerState.code}
                 onChange={handleEditorChange}
-                onMount={(editor) => {
+                onMount={(editor, monaco) => {
                   editorRef.current = editor;
+                  // Keep the editor on "\n" like the code from the server. A model
+                  // created empty takes the OS line ending, "\r\n" on Windows, and
+                  // then every line after the first differed from the last value,
+                  // so the typing debuffs rewrote code that was already there
+                  // ("return" became "RETURN" under Caps Lock Trap, audit 2026-12-15).
+                  editor.getModel()?.setEOL(monaco.editor.EndOfLineSequence.LF);
                   syncRef.current = createEditorSync();
                   lastValueRef.current = editor.getValue();
                   if (codeRef.current != null && codeRef.current !== editor.getValue()) writeToEditor(editor, codeRef.current);
@@ -586,6 +593,8 @@ export default function BattleRoyaleGameplayView({
               const isUnselectableTarget = Boolean(targetingItem) && !bot.eliminated && bot.isDebuffed;
               const clickable = canTarget || (!targetingItem && spectating && !bot.eliminated);
               const progress = bot.hasSubmitted ? 100 : Math.round(Math.min(100, bot.progress || 0));
+              // Re-read each second with the round timer, so a badge counts down and goes.
+              const debuffs = bot.eliminated || bot.hasSubmitted ? [] : activeDebuffs(bot.serverEffects, Date.now());
               return (
                 <li key={i}>
                   <button
@@ -621,7 +630,7 @@ export default function BattleRoyaleGameplayView({
                         <span className="mt-1 flex items-center gap-2">
                           <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-pysim-surface-container">
                             <span
-                              className={`block h-1.5 rounded-full transition-all duration-500 ${bot.hasSubmitted ? 'bg-pysim-success' : 'bg-pysim-accent-strong'}`}
+                              className={`block h-1.5 rounded-full transition-all duration-500 ${bot.hasSubmitted ? 'bg-pysim-success' : debuffs.length ? 'bg-pysim-warning-strong' : 'bg-pysim-accent-strong'}`}
                               style={{ width: `${progress}%` }}
                             />
                           </span>
@@ -630,6 +639,18 @@ export default function BattleRoyaleGameplayView({
                       ) : (
                         <span className={`block text-label font-bold ${bot.hasSubmitted ? 'text-pysim-success-strong' : 'text-pysim-label'}`}>
                           {bot.hasSubmitted ? `✅ ${t('submittedBadge')}` : `✍️ ${t('watchingTyping')}`}
+                        </span>
+                      )}
+                      {debuffs.length > 0 && (
+                        <span className="mt-1 flex flex-wrap gap-1">
+                          {debuffs.map(({ type, secondsLeft }) => {
+                            const item = SHOP_ITEMS.find(candidate => candidate.id === type);
+                            return (
+                              <span key={type} className="rounded-md bg-pysim-accent-container px-1.5 text-label font-bold text-pysim-accent-strong">
+                                {t('debuffSecondsLeft', { name: item ? `${item.icon} ${t(item.nameKey)}` : type, seconds: secondsLeft })}
+                              </span>
+                            );
+                          })}
                         </span>
                       )}
                     </span>

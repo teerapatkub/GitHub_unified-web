@@ -10,6 +10,7 @@
 // with typos it may or may not notice, and debuffs that slow it, stop it or
 // corrupt what it types. The text it has typed so far is a real draft other
 // players can watch once they have submitted.
+const config = require('../../shared/arcadeConfig.json');
 const { gradeSubmission } = require('../problemGrader');
 const { arcadeCodeJudge, heuristicCodeQualityScore } = require('./code-judge');
 
@@ -197,6 +198,12 @@ function correctLength(plan) {
   return n;
 }
 
+// How strong and how fast a room's bots are (arcadeConfig botSkillByDifficulty,
+// botSpeedByDifficulty). A room left on the retired mixed level plays as easy,
+// as the lobby already treats it.
+const skillFor = difficulty => config.botSkillByDifficulty[difficulty] || config.botSkillByDifficulty.easy;
+const speedFor = difficulty => config.botSpeedByDifficulty[difficulty] || config.botSpeedByDifficulty.easy;
+
 const PAUSE_FACTOR = 4; // thinking at the end of a line or after ':'
 const NEIGHBOURS = 'qwertyuiopasdfghjklzxcvbnm';
 const SCRAMBLE = { a: 'q', e: 'w', i: 'r', o: 't', u: 'y', s: 'd', t: 'f' };
@@ -227,7 +234,10 @@ function typingStep(plan, { accuracy, effects, random }) {
   }
   let ch = plan.insert[plan.next];
   plan.next++;
-  if (/[a-z]/i.test(ch) && random() > accuracy + (1 - accuracy) * 0.7) {
+  // Usually a bot catches most slips as it types. Under Backspace Lock it
+  // cannot take one back, so every slip it would have made stays in.
+  const slip = effects.has('backspaceLock') ? accuracy : accuracy + (1 - accuracy) * 0.7;
+  if (/[a-z]/i.test(ch) && random() > slip) {
     ch = NEIGHBOURS[Math.floor(random() * NEIGHBOURS.length)];
   }
   if (effects.has('keyScrambler') && SCRAMBLE[ch.toLowerCase()]) ch = SCRAMBLE[ch.toLowerCase()];
@@ -262,7 +272,7 @@ function huntingFactor(writePlan, fixPlan) {
 const progressOf = plan => (plan.insert.length ? Math.min(100, (correctLength(plan) / plan.insert.length) * 100) : 100);
 
 module.exports = {
-  MUTATIONS, PAUSE_FACTOR, candidateAnswers, buildFixBank, chooseFixAnswer, huntingFactor, buildBank, warmBank, readyBank, bankFailed, chooseAnswer, gradedFromBank,
+  MUTATIONS, PAUSE_FACTOR, skillFor, speedFor, candidateAnswers, buildFixBank, chooseFixAnswer, huntingFactor, buildBank, warmBank, readyBank, bankFailed, chooseAnswer, gradedFromBank,
   answerQuality,
   typingPlan, typingStep, stepCost, draftOf, progressOf, correctLength,
 };

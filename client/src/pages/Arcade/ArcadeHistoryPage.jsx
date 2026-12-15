@@ -54,7 +54,7 @@ export default function ArcadeHistoryPage({ user }) {
   const choice = (selected) => `min-h-[40px] px-3 rounded-xl text-xs font-bold border transition-colors ${selected ? 'bg-pysim-accent-strong text-pysim-on-primary border-pysim-accent-strong' : 'bg-pysim-card text-pysim-on-surface-variant border-pysim-outline-variant hover:bg-pysim-surface'}`;
   const filters = [
     { label: t('difficultyLabel'), value: difficulty, set: setDifficulty, key: 'difficulty', options: [
-      ['all', t('historyFilterAll')], ['default', t('difficultyDefault')], ['easy', t('difficultyEasy')], ['medium', t('difficultyMedium')], ['hard', t('difficultyHard')],
+      ['all', t('historyFilterAll')], ['easy', t('difficultyEasy')], ['medium', t('difficultyMedium')], ['hard', t('difficultyHard')],
     ] },
     { label: t('roundModeLabel'), value: pace, set: setPace, key: 'pace', options: [
       ['all', t('historyFilterAll')], ['standard', t('roundModeStandard')], ['quick', t('roundModeQuick')],

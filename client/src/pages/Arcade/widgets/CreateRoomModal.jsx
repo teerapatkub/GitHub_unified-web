@@ -82,7 +82,6 @@ export default function CreateRoomModal({ show, onClose, createForm, setCreateFo
           <p id={`${id}-difficulty`} className="block text-xs font-black text-pysim-label uppercase mb-1">{t('difficultyLabel')}</p>
           <div role="group" aria-labelledby={`${id}-difficulty`} aria-describedby={`${id}-difficulty-hint`} className="flex gap-2">
             {[
-              { id: 'default', label: t('difficultyDefault') },
               { id: 'easy', label: t('difficultyEasy') },
               { id: 'medium', label: t('difficultyMedium') },
               { id: 'hard', label: t('difficultyHard') }

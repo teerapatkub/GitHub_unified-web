@@ -216,6 +216,10 @@ module.exports = {
     th: 'หัวห้องต้องใช้คำสั่งออกจากห้องสำหรับตนเอง',
     en: 'The host has to use the leave command for themselves.',
   },
+  'arcade.kickDuringMatch': {
+    th: 'เตะผู้เล่นได้เฉพาะตอนที่ยังไม่เริ่มแข่งหรือจบแมตช์แล้ว',
+    en: 'Players can only be removed before or after a match.',
+  },
   'arcade.kickNotFound': { th: 'ไม่พบผู้เล่นในห้องนี้', en: 'That player is not in this room.' },
   'arcade.kicked': { th: 'เตะผู้เล่น {name} ออกจากห้องแล้ว', en: '{name} was removed from the room.' },
   'arcade.left': { th: 'ออกจากห้องเรียบร้อยแล้ว', en: 'You have left the room.' },

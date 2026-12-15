@@ -7,6 +7,7 @@ const coder = require('./bot-coder');
 const { arcadeCodeJudge, heuristicCodeQualityScore, normalizeCode } = require('./code-judge');
 const { loadArcadeProblem } = require('./round-problem');
 const { roundCashFor } = require('./round-cash');
+const { cutForRound } = require('./standings');
 const { roundKindOf, problemForKind, roundSeconds, isChoiceKind, gradeChoice } = require('./round-kinds');
 
 // A fix round starts from the AI's wrong answer, which already passes some
@@ -107,9 +108,8 @@ const ARCADE_ROUND_CASE_COUNTS = arcadeConfig.roundCaseCounts;
 //     answer was auto-submitted at the deadline half-written.
 //
 // Quality is not scaled: a fogged bot writes less code, not worse code.
-function synthesizeBotRoundScore({ totalCount, roundDuration, difficulty, random, bar }) {
-  const skill = arcadeConfig.botSkillByDifficulty[difficulty]
-      || arcadeConfig.botSkillByDifficulty.default;
+function synthesizeBotRound({ totalCount, roundDuration, difficulty, random, bar }) {
+  const skill = coder.skillFor(difficulty);
   const band = Math.min(1, Math.max(0, skill.passMin + random() * skill.passSpread));
   const passCount = totalCount === 0 ? 0
     : Math.min(totalCount, Math.max(0, Math.round(totalCount * band * bar.completion)));
@@ -117,7 +117,7 @@ function synthesizeBotRoundScore({ totalCount, roundDuration, difficulty, random
   const testScore = passRatio * 100;
   const qualityScore = skill.qualityMin + Math.floor(random() * skill.qualitySpread);
   const timeScore = passRatio * ((roundDuration - bar.timeUsed) / roundDuration) * 100;
-  return Math.round(testScore + qualityScore + timeScore);
+  return { score: Math.round(testScore + qualityScore + timeScore), pass: passCount, quality: qualityScore };
 }
 
 // Read a bot's bar (bot-ticker.js) for the round being settled. State left
@@ -155,13 +155,15 @@ function createArcadePhaseFinalizer({ db, judgeArcadeCode = args => arcadeCodeJu
     const submitted = Number(p.has_submitted) === 1;
     if (isChoiceKind(kind)) {
       // A bot that never picked in time scores nothing, like a player.
-      if (!submitted) return 0;
-      const { correct } = await gradeChoice(kind, problem, p.submitted_code);
+      if (!submitted) return { score: 0, pass: 0, quality: 0 };
+      const { correct, passed } = await gradeChoice(kind, problem, p.submitted_code);
       const elapsed = Number(p.submitted_elapsed_seconds);
       const timeUsed = Number.isFinite(elapsed) ? Math.max(0, Math.min(roundDuration, elapsed)) : roundDuration;
       const ratio = correct ? 1 : 0;
       const multiplied = Number(p.score_multiplier_active) === 1;
-      return Math.round((ratio * 200 + ratio * ((roundDuration - timeUsed) / roundDuration) * 100) * (multiplied ? 2 : 1));
+      const score = Math.round((ratio * 200 + ratio * ((roundDuration - timeUsed) / roundDuration) * 100) * (multiplied ? 2 : 1));
+      // The same measures a player's pick is recorded with (choice rounds below).
+      return { score, pass: passed, quality: ratio * 100 };
     }
     const code = (submitted ? p.submitted_code : p.draft_code) || '';
     // A fix round's bot typed from that round's own bank (bot-ticker.js).
@@ -177,7 +179,7 @@ function createArcadePhaseFinalizer({ db, judgeArcadeCode = args => arcadeCodeJu
     const multiplied = submitted
       ? Number(p.score_multiplier_active) === 1
       : await verifiedMultiplier(db, room.current_match_id, p.user_name, room.phase, phaseClock.deadlineMs - 1);
-    return Math.round((passRatio * 100 + quality + timeScore) * (multiplied ? 2 : 1));
+    return { score: Math.round((passRatio * 100 + quality + timeScore) * (multiplied ? 2 : 1)), pass: verdict.passed, quality };
   }
 
   async function gradeArcadeRoundSubmissions({ room, roundNum, participants, roundDuration, db, problem, taskId, kind }) {
@@ -349,34 +351,48 @@ function createArcadePhaseFinalizer({ db, judgeArcadeCode = args => arcadeCodeJu
 
       const phaseClock = await readPhaseClock(db, roomId);
       const roundStartMs = phaseClock.deadlineMs - roundDuration * 1000;
+      // Each result carries this round's mark: what the tie-break rules
+      // compare when totals are level (standings.js). elapsed is the second
+      // the answer arrived, from the database clock; null if never sent.
+      const sentElapsed = p => (Number(p.has_submitted) === 1 && Number.isFinite(Number(p.submitted_elapsed_seconds))
+        ? Number(p.submitted_elapsed_seconds) : null);
       const roundResults = await Promise.all(alive.map(async p => {
         const isBot = p.participant_kind === 'bot';
         const wroteCode = isBot && problem && p.bot_state?.phase === room.phase && p.bot_state?.answerId;
+        let result;
+        let elapsed = sentElapsed(p);
         if (wroteCode) {
-          return { participant: p, roundScore: await gradeBotAnswer({ p, taskId, problem, kind, roundDuration, room, phaseClock, db }) };
+          result = await gradeBotAnswer({ p, taskId, problem, kind, roundDuration, room, phaseClock, db });
+        } else if (isBot) {
+          const bar = botRoundBar(p.bot_state, room.phase, roundStartMs, roundDuration);
+          const synthetic = synthesizeBotRound({ totalCount, roundDuration, difficulty: room.difficulty, random, bar });
+          const doubled = await verifiedMultiplier(db, room.current_match_id, p.user_name, room.phase, phaseClock.deadlineMs - 1);
+          result = { ...synthetic, score: synthetic.score * (doubled ? 2 : 1) };
+          elapsed = bar.completion === 1 && bar.timeUsed < roundDuration ? bar.timeUsed : null;
+        } else {
+          const g = graded.get(p.id);
+          result = { score: g?.roundScore || 0, pass: g?.passCount || 0, quality: g?.quality || 0 };
         }
-        const roundScore = isBot
-          ? synthesizeBotRoundScore({ totalCount, roundDuration, difficulty: room.difficulty, random,
-            bar: botRoundBar(p.bot_state, room.phase, roundStartMs, roundDuration) })
-            * (await verifiedMultiplier(db, room.current_match_id, p.user_name, room.phase, phaseClock.deadlineMs - 1) ? 2 : 1)
-          : (graded.get(p.id)?.roundScore || 0);
-        return { participant: p, roundScore };
+        const roundScore = result.score;
+        return {
+          participant: p, roundScore,
+          mark: { round: roundNum, score: roundScore, pass: result.pass || 0, quality: result.quality || 0, elapsed },
+        };
       }));
 
       // Rank this round's performance only (not cumulative) for the summary.
       roundResults.sort((a, b) => b.roundScore - a.roundScore);
 
       // Cumulative-score elimination: a round's own score counts toward
-      // whether its owner survives it.
-      const eliminatedNames = new Set();
-      if (safeEliminateCount > 0) {
-        const cumulative = roundResults.map(({ participant, roundScore }) => ({
-          user_name: participant.user_name,
-          newScore: participant.score + roundScore
-        }));
-        cumulative.sort((a, b) => a.newScore - b.newScore);
-        for (const p of cumulative.slice(0, safeEliminateCount)) eliminatedNames.add(p.user_name);
-      }
+      // whether its owner survives it. Level totals are settled by play
+      // (standings.js), and if nobody on the line ever scored they all go.
+      const priorMarks = p => (Array.isArray(p.round_marks) ? p.round_marks.filter(m => Number(m.round) !== roundNum) : []);
+      const cut = cutForRound(roundResults.map(({ participant, roundScore, mark }) => ({
+        name: participant.user_name, id: participant.id,
+        total: participant.score + roundScore,
+        marks: [...priorMarks(participant), mark],
+      })), safeEliminateCount);
+      const eliminatedNames = new Set(cut.eliminated);
 
       // Shop money: a base for everyone, a smaller bonus for this round's
       // rank, and a comeback bonus for the lowest totals still in the match
@@ -387,14 +403,16 @@ function createArcadePhaseFinalizer({ db, judgeArcadeCode = args => arcadeCodeJu
         eliminated: eliminatedNames.has(participant.user_name),
       })));
 
-      for (const { participant, roundScore } of roundResults) {
+      for (const { participant, roundScore, mark } of roundResults) {
         await db.query(
-          `UPDATE arcade_participants SET score = score + ?, cash = cash + ?, has_submitted = 0, pending_round_score = NULL, submitted_code = NULL, submitted_at = NULL, score_multiplier_active = 0, draft_code = NULL, draft_updated_at = NULL WHERE id = ?`,
-          [roundScore, cash.get(participant.user_name).total, participant.id]
+          `UPDATE arcade_participants SET score = score + ?, cash = cash + ?, has_submitted = 0, pending_round_score = NULL, submitted_code = NULL, submitted_at = NULL, score_multiplier_active = 0, draft_code = NULL, draft_updated_at = NULL,
+            round_marks = ?::jsonb WHERE id = ?`,
+          [roundScore, cash.get(participant.user_name).total, JSON.stringify([...priorMarks(participant), mark]), participant.id]
         );
       }
       for (const name of eliminatedNames) {
-        await db.query(`UPDATE arcade_participants SET is_eliminated = 1 WHERE room_id = ? AND user_name = ?`, [roomId, name]);
+        await db.query(`UPDATE arcade_participants SET is_eliminated = 1, eliminated_round = ?, eliminated_no_score = ? WHERE room_id = ? AND user_name = ?`,
+          [roundNum, cut.noScore, roomId, name]);
       }
 
       const summary = {
@@ -408,7 +426,10 @@ function createArcadePhaseFinalizer({ db, judgeArcadeCode = args => arcadeCodeJu
             cashParts,
             eliminated: eliminatedNames.has(participant.user_name)
           };
-        })
+        }),
+        // Set when the line was decided by something other than the total:
+        // { rule, out, safe } or { rule: 'no_score' }.
+        tieBreak: cut.tieBreak,
       };
 
       // A small room (as few as 2 players) can reach a sole survivor
@@ -480,4 +501,4 @@ function createArcadePhaseFinalizer({ db, judgeArcadeCode = args => arcadeCodeJu
   };
 }
 
-module.exports = { createArcadePhaseFinalizer };
+module.exports = { createArcadePhaseFinalizer, ARCADE_ELIMINATE_COUNT };

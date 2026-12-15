@@ -55,9 +55,11 @@ test('a match draws problems that fit the clock, climb with difficulty and stay 
     assert.equal((await server.call(`/api/arcade/rooms/${id}/add-bot`, { body: {} })).status, 200);
     const started = await server.call(`/api/arcade/rooms/${id}/start`, { body: {} });
     assert.equal(started.status, 200, JSON.stringify(started.body));
-    const room = await server.call(`/api/arcade/rooms/${id}`, { method: 'GET' });
+    // Read the whole draw from the match record: the room poll shows a round's
+    // problem only once that round starts.
+    const { rows: [match] } = await db.query('SELECT round_task_ids FROM arcade_matches WHERE match_id = $1', [started.body.match_id]);
     await server.call(`/api/arcade/rooms/${id}/leave`, { body: {} });
-    return room.body?.room?.round_task_ids || [];
+    return match?.round_task_ids || [];
   };
 
   for (const mode of ['quick', 'standard']) {

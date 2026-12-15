@@ -15,6 +15,18 @@ function publicParticipants(rows) {
     ...(row.participant_kind === 'bot' ? { bot_progress: row.bot_state?.progress || 0 } : {}) }));
 }
 
+// The match draws all four problems at start, but a round's problem is only
+// shown when that round begins: ROUND_n, SUMMARY_n and SHOP_n show rounds 1..n,
+// and the whole line-up once the match is over. Sending all four from round 1
+// let anyone, even outside the room, look rounds 2-4 up in /api/arcade/tasks
+// and prepare the answers (audit 2026-12-15).
+function revealedRoundTaskIds(room) {
+  const ids = room.round_task_ids;
+  if (!Array.isArray(ids) || room.phase === 'RESULT' || room.phase === 'LOBBY') return ids;
+  const round = Number(/_(\d+)$/.exec(room.phase || '')?.[1]);
+  return Number.isInteger(round) ? ids.slice(0, round) : [];
+}
+
 function installArcadeRoomReads(app, db) {
   // New players receive a zeroed career record for the lobby stats card.
   app.get('/api/arcade/players/:user_name/stats', async (req, res) => {
@@ -60,6 +72,7 @@ function installArcadeRoomReads(app, db) {
       );
       const { password: storedPassword, server_now: serverNow, previous_match_ended_at: previousMatchEndedAt, ...roomSafe } = rooms[0];
       roomSafe.is_password_protected = Boolean(storedPassword);
+      roomSafe.round_task_ids = revealedRoundTaskIds(roomSafe);
       const lobbyParticipants = roomSafe.status === 'WAITING' && roomSafe.phase === 'LOBBY'
         ? rematchRoster(roomSafe, { ended_at: previousMatchEndedAt }, participants)
         : participants;

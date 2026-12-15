@@ -1,11 +1,21 @@
 const arcadeConfig = require('../../shared/arcadeConfig.json');
+const { finalOrder } = require('./standings');
 
 // The caller owns the room/participant locks and commits this with RESULT.
 async function settleArcadeRewards(connection, room) {
-  const [standings] = await connection.query(
-    'SELECT * FROM arcade_participants WHERE room_id = ? AND match_id = ? ORDER BY score DESC, joined_at ASC, id ASC',
+  const [seats] = await connection.query(
+    'SELECT * FROM arcade_participants WHERE room_id = ? AND match_id = ? ORDER BY id',
     [room.room_id, room.current_match_id]
   );
+  // Survivors first, then by how late a player went out, then those who lost
+  // for never scoring (one shared last rank). Level totals follow the same
+  // rules as the elimination itself (standings.js), never joining order.
+  const ordered = finalOrder(seats.map(p => ({
+    ...p, name: p.user_name, total: p.score || 0, marks: Array.isArray(p.round_marks) ? p.round_marks : [],
+    eliminated: Boolean(p.is_eliminated), eliminatedRound: p.eliminated_round, noScore: Boolean(p.eliminated_no_score),
+  })));
+  const standings = ordered.map(entry => entry.player);
+  const rankOf = new Map(ordered.map(entry => [entry.player.user_name, entry.rank]));
   // Lock accounts in a consistent order, even when the same people finish
   // different rooms concurrently. Bots/unregistered names have no wallet.
   // Spectators who guessed and then left the room are locked with the rest.
@@ -18,7 +28,8 @@ async function settleArcadeRewards(connection, room) {
   // A spectator who named the winner gets a small fixed reward (Spec 0005 #24).
   // Paid with the receipt below, which is written once per match, so a settle
   // that runs twice cannot pay it twice. It changes no player's score or cash.
-  const winner = standings[0]?.user_name;
+  // No survivor (everyone lost for never scoring) means no winner to guess.
+  const winner = standings[0] && !standings[0].eliminated ? standings[0].user_name : null;
   const [guesses] = await connection.query('SELECT user_name, guessed_name FROM arcade_spectator_guesses WHERE match_id = ?',
     [room.current_match_id]);
   const guessedRight = new Set(guesses.filter(guess => guess.guessed_name === winner).map(guess => guess.user_name));
@@ -39,8 +50,11 @@ async function settleArcadeRewards(connection, room) {
       continue;
     }
     const player = standings[index];
-    const rank = index + 1;
-    const coins = Number(arcadeConfig.coinRewardByRank[String(rank)] ?? arcadeConfig.coinRewardParticipation ?? 0);
+    const rank = rankOf.get(player.user_name);
+    const won = player.user_name === winner;
+    // Losing for never scoring pays nothing (design 2026-12-15).
+    const coins = player.noScore ? 0
+      : Number(arcadeConfig.coinRewardByRank[String(rank)] ?? arcadeConfig.coinRewardParticipation ?? 0);
     const guessCoins = guessedRight.has(account.username) ? guessReward : 0;
     const [inserted] = await connection.query(`INSERT INTO arcade_reward_receipts
       (match_id, user_id, user_name, final_rank, score, cash, coins, guess_coins)
@@ -59,13 +73,14 @@ async function settleArcadeRewards(connection, room) {
         total_score = arcade_player_stats.total_score + EXCLUDED.total_score,
         total_cash_earned = arcade_player_stats.total_cash_earned + EXCLUDED.total_cash_earned,
         updated_at = CURRENT_TIMESTAMP`,
-    [account.username, rank === 1 ? 1 : 0, rank, player.score || 0, player.cash || 0]);
+    [account.username, won ? 1 : 0, player.noScore ? null : rank, player.score || 0, player.cash || 0]);
     await connection.query('UPDATE arcade_participants SET coins_awarded = ? WHERE id = ? AND match_id = ?', [coins, player.id, room.current_match_id]);
     player.coins_awarded = coins;
   }
-  const finalStandings = standings.map((player, index) => ({
-    name: player.user_name, rank: index + 1, score: player.score || 0,
-    eliminated: Boolean(player.is_eliminated), coins: player.coins_awarded || 0
+  const finalStandings = standings.map(player => ({
+    name: player.user_name, rank: rankOf.get(player.user_name), score: player.score || 0,
+    eliminated: Boolean(player.is_eliminated), coins: player.coins_awarded || 0,
+    ...(player.noScore ? { noScore: true } : {}),
   }));
   await connection.query('UPDATE arcade_matches SET ended_at = CURRENT_TIMESTAMP, final_standings = ? WHERE match_id = ? AND ended_at IS NULL', [JSON.stringify(finalStandings), room.current_match_id]);
   await connection.query('UPDATE arcade_round_history SET match_ended_at = CURRENT_TIMESTAMP WHERE match_id = ? AND match_ended_at IS NULL', [room.current_match_id]);

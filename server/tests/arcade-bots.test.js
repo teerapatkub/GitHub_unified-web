@@ -80,10 +80,13 @@ test('server bots buy with real cash and concurrent ticks apply one shared attac
   await f.give('cashSteal');
   await f.phase('ROUND_2');
   assert.deepEqual(await Promise.all([f.tick(), f.tick()]), [[], []]);
-  assert.equal((await f.read()).cash, 4700);
+  // Everyone on 0 and the bot last by seat: it aims at bob, the seat just
+  // above it (bot-ticker.js pickTarget). One steal, however many ticks.
+  assert.equal((await f.read('bob')).cash, 4700);
+  assert.equal((await f.read()).cash, 5000);
   assert.equal((await f.room()).participants.find(p => p.user_name === f.botName).cash, 4650);
   await f.tick();
-  assert.equal((await f.read()).cash, 4700);
+  assert.equal((await f.read('bob')).cash, 4700);
 });
 
 test('a client cannot act through a bot row even if an account later takes that name', async t => {
@@ -138,23 +141,26 @@ test('bot shields block one hit and a saved revenge target outranks the score le
 
 test('bot multiplier is consumed server-side and doubles only its activation round score', async t => {
   const f = await botMatch(t);
+  // Scored at medium strength (arcadeConfig botSkillByDifficulty.medium): pass
+  // 0.3 + roll x 0.65, quality 40 + roll x 50.
+  await f.db.query("UPDATE arcade_rooms SET difficulty = 'medium'");
   await f.phase('ROUND_2');
   await f.give('scoreMultiplier');
   await f.tick();
   await f.expire();
-  // Deterministic randomness is a system boundary: default difficulty with
-  // 3 cases gives 1 pass, quality 35, and a bar that filled the instant the
-  // round opened earns time 33.33 = 102; owned multiplier makes 204.
+  // Deterministic randomness is a system boundary: roll 0 with 3 cases gives
+  // 1 pass (33.33), quality 40, and a bar that filled the instant the round
+  // opened earns time 33.33 = 107; owned multiplier makes 214.
   await f.finishBot(f.botName, 0);
   await settleDueArcadeRooms({db:f.db,random:()=>0,judgeArcadeCode:async()=>({score:0})});
-  assert.equal((await f.room()).participants.find(p=>p.user_name===f.botName).score,204);
+  assert.equal((await f.room()).participants.find(p=>p.user_name===f.botName).score,214);
   await f.db.query("UPDATE arcade_rooms SET phase = 'ROUND_3', phase_deadline = clock_timestamp() - INTERVAL '1 second'");
   await f.db.query('UPDATE arcade_participants SET is_eliminated = 0');
   await f.finishBot(f.botName, 0);
   await settleDueArcadeRooms({db:f.db,random:()=>0,judgeArcadeCode:async()=>({score:0})});
-  // Round 3's problem has 2 cases; the default band now starts at 20%, which
-  // rounds to no passes, so only quality 35 is added - and no multiplier.
-  assert.equal((await f.room()).participants.find(p=>p.user_name===f.botName).score,239);
+  // Round 3's problem has 2 cases; 30% of 2 rounds to 1 pass (50), quality 40,
+  // instant bar 50 = 140 - and no multiplier this time.
+  assert.equal((await f.room()).participants.find(p=>p.user_name===f.botName).score,354);
 });
 
 test('bot AOE is shared by both players and retry after a database fault has no partial effects', async t => {
@@ -227,6 +233,9 @@ const settleRound = f => settleDueArcadeRooms({ db: f.db, random: () => 0, judge
 
 test('an ink-fogged bot finishes later and scores less than an identical unattacked bot', async t => {
   const f = await botMatch(t, { bots: 2 });
+  // Scored at medium strength (arcadeConfig botSkillByDifficulty.medium): pass
+  // 0.3 + roll x 0.65, quality 40 + roll x 50.
+  await f.db.query("UPDATE arcade_rooms SET difficulty = 'medium'");
   const [clear, fogged] = f.botNames;
   await f.roundAt('ROUND_2', 30);
   const start = { phase: 'ROUND_2', progress: 0, stepsToFinish: 20, lastProgress: Date.now() - 30000, lastUse: Date.now() };
@@ -245,15 +254,18 @@ test('an ink-fogged bot finishes later and scores less than an identical unattac
   assert.equal(await progressOf(fogged), 100);
   await f.expire();
   await settleRound(f);
-  // Same skill roll for both: 1 of 3 cases (33.33) and quality 35. Only the
+  // Same skill roll for both: 1 of 3 cases (33.33) and quality 40. Only the
   // speed leg differs - 1/3 x 36/60 = 20 for the clear bot, 1/3 x 6/60 = 3.33
   // for the fogged one.
-  assert.equal(await f.scoreOf(clear), 88);
-  assert.equal(await f.scoreOf(fogged), 72);
+  assert.equal(await f.scoreOf(clear), 93);
+  assert.equal(await f.scoreOf(fogged), 77);
 });
 
 test('a bot frozen until the deadline is scored on the share of its bar it filled', async t => {
   const f = await botMatch(t, { bots: 2 });
+  // Scored at medium strength (arcadeConfig botSkillByDifficulty.medium): pass
+  // 0.3 + roll x 0.65, quality 40 + roll x 50.
+  await f.db.query("UPDATE arcade_rooms SET difficulty = 'medium'");
   const [finished, frozen] = f.botNames;
   await f.roundAt('ROUND_2', 30);
   await f.finishBot(finished, 30);
@@ -263,25 +275,31 @@ test('a bot frozen until the deadline is scored on the share of its bar it fille
   assert.equal((await f.room()).participants.find(p => p.user_name === frozen).bot_progress, 50);
   await f.expire();
   await settleDueArcadeRooms({ db: f.db, random: () => 0.99, judgeArcadeCode: async () => ({ score: 0 }) });
-  // Skill roll 0.99 on default: 79% of 3 cases and quality 79. Finished at the
-  // halfway mark: 2 cases (66.67) + 79 + 2/3 x 1/2 = 33.33 -> 179. Half a bar:
-  // round(3 x 0.79 x 0.5) = 1 case (33.33) + 79 + no speed points -> 112.
-  assert.equal(await f.scoreOf(finished), 179);
-  assert.equal(await f.scoreOf(frozen), 112);
+  // Skill roll 0.99: 94% of 3 cases and quality 40 + 49 = 89. Finished at the
+  // halfway mark: 3 cases (100) + 89 + 1 x 1/2 = 50 -> 239. Half a bar:
+  // round(3 x 0.94 x 0.5) = 1 case (33.33) + 89 + no speed points -> 122.
+  assert.equal(await f.scoreOf(finished), 239);
+  assert.equal(await f.scoreOf(frozen), 122);
 });
 
 test('a bot that never worked this round earns only its quality score', async t => {
   const f = await botMatch(t);
+  // Scored at medium strength (arcadeConfig botSkillByDifficulty.medium): pass
+  // 0.3 + roll x 0.65, quality 40 + roll x 50.
+  await f.db.query("UPDATE arcade_rooms SET difficulty = 'medium'");
   await f.roundAt('ROUND_2', 30);
   // Progress saved from last round belongs to last round.
   await f.setBot(f.botName, { phase: 'ROUND_1', progress: 100, finishedAt: Date.now() - 60000 });
   await f.expire();
   await settleRound(f);
-  assert.equal(await f.scoreOf(f.botName), 35);
+  assert.equal(await f.scoreOf(f.botName), 40);
 });
 
 test('a Quick Mode bot fills its bar in the same share of the round as in a standard round', async t => {
   const f = await botMatch(t);
+  // Scored at medium strength (arcadeConfig botSkillByDifficulty.medium): pass
+  // 0.3 + roll x 0.65, quality 40 + roll x 50.
+  await f.db.query("UPDATE arcade_rooms SET difficulty = 'medium'");
   await f.db.query("UPDATE arcade_rooms SET round_duration_mode = 'quick'");
   await f.roundAt('ROUND_2', 15, 30);
   await f.setBot(f.botName, { phase: 'ROUND_2', progress: 0, stepsToFinish: 20, lastProgress: Date.now() - 15000, lastUse: Date.now() });
@@ -291,7 +309,8 @@ test('a Quick Mode bot fills its bar in the same share of the round as in a stan
   assert.equal((await f.room()).participants.find(p => p.user_name === f.botName).bot_progress, 100);
   await f.expire();
   await settleRound(f);
-  assert.equal(await f.scoreOf(f.botName), 88);
+  // 1 of 3 cases (33.33) + quality 40 + 1/3 x 18/30 = 20 -> 93.
+  assert.equal(await f.scoreOf(f.botName), 93);
 });
 
 // Playtest 2026-10-17: bots spent their attacks on the score leader even after
@@ -504,15 +523,18 @@ test('a cautious leader buys a shield and no bot ever buys AI Helper', async t =
   }
 });
 
-test('a bot aims at the rival fighting it for survival, not the runaway leader', async t => {
+// Three alive and two go out in round 2, so only first place survives: the
+// bot in second has to pass alice, however far ahead she is - bob behind it
+// cannot save it (bot-ticker.js pickTarget reads the elimination line).
+test('a bot under the line aims at the player it must pass to survive', async t => {
   const f = await botMatch(t);
   await f.phase('ROUND_2');
   await f.db.query("UPDATE arcade_participants SET bot_profile = 'bot_bughunter', score = 300 WHERE participant_kind = 'bot'");
   await f.db.query("UPDATE arcade_participants SET score = CASE user_name WHEN 'alice' THEN 999 ELSE 290 END WHERE participant_kind = 'human'");
   await f.give('inkFog');
   await f.tick();
-  assert.equal((await f.read('bob')).attackEffects[0]?.attacker, f.botName);
-  assert.deepEqual((await f.read()).attackEffects, []);
+  assert.equal((await f.read()).attackEffects[0]?.attacker, f.botName);
+  assert.deepEqual((await f.read('bob')).attackEffects, []);
 });
 
 test('a bot writing a real answer saves its Score Booster and presses it as it submits', async t => {

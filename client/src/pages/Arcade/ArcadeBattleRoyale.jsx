@@ -53,6 +53,7 @@ import { isSpectating } from './spectatorView.js';
 import { resultCoinBreakdown } from './resultReward.js';
 import useRoundView from './hooks/useRoundView.js';
 import SpectatorPanel from './widgets/SpectatorPanel.jsx';
+import { tieBreakText } from './tieBreakText.js';
 import { nextRoundKind, roundKindLabelKey, isChoiceKind } from './roundKinds.js';
 
 export default function ArcadeBattleRoyale({ user: propUser, onLogout }) {
@@ -885,11 +886,20 @@ export default function ArcadeBattleRoyale({ user: propUser, onLogout }) {
               // a different winner or rank from client-side participant state.
               const allPlayers = (currentRoom?.final_standings || [])
                 .map(p => ({ ...p, isPlayer: p.name === playerState.name }));
-              const winner = allPlayers[0];
-              if (!winner) return null;
+              if (!allPlayers.length) return null;
+              // Everyone lost for never scoring: there is no winner to crown
+              // (server/arcade/standings.js).
+              const winner = allPlayers[0].eliminated ? null : allPlayers[0];
+              const decidedBy = tieBreakText(currentRoom?.last_round_summary?.tieBreak, t);
 
               return (
                 <>
+                  {!winner ? (
+                  <div className="bg-pysim-card p-8 rounded-3xl shadow-xl border border-pysim-outline-variant w-full">
+                    <h2 className="text-2xl font-black text-pysim-on-surface">{t('noWinnerTitle')}</h2>
+                    <p className="text-sm text-pysim-label mt-2">{t('noWinnerDesc')}</p>
+                  </div>
+                  ) : (
                   <div className="bg-pysim-card p-8 rounded-3xl shadow-xl border border-pysim-outline-variant w-full relative overflow-hidden">
                     <div className="absolute top-0 left-0 right-0 h-2 bg-gradient-to-r from-pysim-warning to-pysim-warning"></div>
                     <div className="p-4 bg-pysim-warning-container rounded-full text-pysim-warning-strong inline-block mb-3 shadow-inner">
@@ -901,16 +911,27 @@ export default function ArcadeBattleRoyale({ user: propUser, onLogout }) {
                     </div>
                     <p className="text-sm text-pysim-label font-mono mt-1">{t('finalScoreLabel')} <span className="text-pysim-success-strong font-bold">{winner.score} {t('ptsUnit')}</span></p>
                   </div>
+                  )}
+                  {decidedBy && (
+                    <p role="note" className="w-full rounded-2xl border border-pysim-outline-variant bg-pysim-surface-container px-4 py-3 text-sm font-bold text-pysim-on-surface-variant">
+                      ⚖️ {decidedBy}
+                    </p>
+                  )}
 
                   {/* Placement List */}
                   <div className="w-full bg-pysim-card rounded-3xl overflow-hidden shadow-sm border border-pysim-outline-variant">
                     {allPlayers.map((p) => (
                       <div key={p.name} className={`flex justify-between items-center p-5 border-b border-pysim-outline-variant last:border-0 ${p.isPlayer ? 'bg-pysim-accent-container/50 font-black' : 'hover:bg-pysim-surface'}`}>
                         <div className="flex items-center gap-4">
-                          <span className={`w-8 text-center text-xs font-black ${p.rank === 1 ? 'text-pysim-warning-strong' : 'text-pysim-label'}`}>#{p.rank}</span>
+                          <span className={`w-8 text-center text-xs font-black ${p.rank === 1 && !p.eliminated ? 'text-pysim-warning-strong' : 'text-pysim-label'}`}>#{p.rank}</span>
                           <span className={`text-xs ${p.eliminated ? 'text-pysim-label line-through font-normal' : 'text-pysim-on-surface-variant'}`}>
                             {p.name} {p.isPlayer ? t('youSuffix') : ""}
                           </span>
+                          {p.noScore && (
+                            <span className="text-label font-black uppercase tracking-wider bg-pysim-surface-container text-pysim-label px-2 py-1 rounded-lg">
+                              {t('lostNoScore')}
+                            </span>
+                          )}
                         </div>
                         <span className="text-pysim-success-strong font-mono text-xs font-bold">{p.score} {t('ptsUnit')}</span>
                       </div>
@@ -938,7 +959,9 @@ export default function ArcadeBattleRoyale({ user: propUser, onLogout }) {
                     <div>
                       <h3 className="text-xs font-black text-pysim-label uppercase tracking-widest">{t('coinsEarnedTitle')}</h3>
                       <p className="text-xs text-pysim-label mt-1">
-                        {coins > 0 ? t('coinsEarnedHint') : t('coinsNoneHint')}
+                        {coins > 0 ? t('coinsEarnedHint')
+                          : (currentRoom?.final_standings || []).some(p => p.name === playerState.name && p.noScore)
+                            ? t('coinsNoScoreHint') : t('coinsNoneHint')}
                       </p>
                     </div>
                   </div>

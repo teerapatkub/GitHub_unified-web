@@ -248,3 +248,22 @@ test('remain, leave and start retries keep one two-seat rematch and its old resu
   const [[oldMatch]] = await db.query('SELECT ended_at FROM arcade_matches WHERE match_id = ?', [firstMatch]);
   assert.ok(oldMatch.ended_at);
 });
+
+// Audit 2026-12-15: a host kicked the player tied with them in round 3 and won
+// the match alone; the kicked player lost their rank and coins.
+test('the host cannot kick a player while a match is being played', async t => {
+  const { call } = await arcadeFixture(t);
+  assert.equal((await call('/api/arcade/rooms/1/start', { user: 'alice', body: {} })).status, 200);
+  const kicked = await call('/api/arcade/rooms/1/kick', { user: 'alice', body: { target_user_name: 'bob' } });
+  assert.equal(kicked.status, 409);
+  const state = (await call('/api/arcade/rooms/1', { user: 'bob' })).body;
+  assert.ok(state.participants.some(p => p.user_name === 'bob'));
+});
+
+test('the host can still kick a player in the lobby', async t => {
+  const { call } = await arcadeFixture(t);
+  const kicked = await call('/api/arcade/rooms/1/kick', { user: 'alice', body: { target_user_name: 'bob' } });
+  assert.equal(kicked.status, 200);
+  const state = (await call('/api/arcade/rooms/1', { user: 'alice' })).body;
+  assert.deepEqual(state.participants.map(p => p.user_name), ['alice']);
+});

@@ -52,15 +52,19 @@ test('final standings include bots and break tied scores consistently without pa
   await db.query("INSERT INTO arcade_participants (room_id, user_name, participant_kind, bot_profile) VALUES (1, 'Bot_Test', 'bot', 'bot_pyninja')");
   const room = await finishableMatch(db, call);
   // An already-eliminated bot has a fixed score, so no synthetic random score is involved.
-  await db.query("UPDATE arcade_participants SET score = CASE WHEN user_name = 'Bot_Test' THEN 1000 ELSE 500 END, is_eliminated = CASE WHEN user_name = 'Bot_Test' THEN 1 ELSE 0 END");
+  // All three tie at 500 with no round results recorded, so nothing in play
+  // tells alice and bob apart and the row order settles it (standings.js;
+  // real rounds always leave results). Bob goes out in round 2 and so ranks
+  // above the bot, which was already out.
+  await db.query("UPDATE arcade_participants SET score = 500, is_eliminated = CASE WHEN user_name = 'Bot_Test' THEN 1 ELSE 0 END");
   await createArcadePhaseFinalizer({ db })(room);
   const state = (await call('/api/arcade/rooms/1')).body;
-  assert.deepEqual(state.room.final_standings.map(p => [p.name, p.rank, p.coins]),
-    [['Bot_Test', 1, 0], ['alice', 2, COINS[2]], ['bob', 3, COINS[3]]]);
+  assert.deepEqual(state.room.final_standings.map(p => [p.name, p.rank, p.coins, p.eliminated]),
+    [['alice', 1, COINS[1], false], ['bob', 2, COINS[2], true], ['Bot_Test', 3, 0, true]]);
   assert.equal((await call('/api/arcade/players/Bot_Test/stats')).body.stats.matches_played, 0);
-  assert.equal((await call('/api/arcade/players/alice/stats')).body.stats.wins, 0);
-  assert.equal((await call('/api/auth/me')).body.virtual_currency, COINS[2]);
-  assert.equal((await call('/api/auth/me', { user: 'bob' })).body.virtual_currency, COINS[3]);
+  assert.equal((await call('/api/arcade/players/alice/stats')).body.stats.wins, 1);
+  assert.equal((await call('/api/auth/me')).body.virtual_currency, COINS[1]);
+  assert.equal((await call('/api/auth/me', { user: 'bob' })).body.virtual_currency, COINS[2]);
 });
 
 test('a fault paying the second account leaves no partial payout or completed history', async t => {
@@ -125,4 +129,16 @@ test('a post-commit hook failure and a restarted ticker cannot repay a completed
   await settleDueArcadeRooms({ db });
   assert.equal((await call('/api/auth/me')).body.virtual_currency, COINS[1]);
   assert.equal((await call('/api/arcade/players/alice/stats')).body.stats.matches_played, 1);
+});
+
+// Audit 2026-12-15: in a 0-0 match the player knocked out in round 2 was ranked
+// first and paid the winner's coins, above the player who survived to the end.
+test('a survivor ranks above an eliminated player with the same score', async t => {
+  const { db, call } = await arcadeFixture(t);
+  const room = await finishableMatch(db, call);
+  await db.query("UPDATE arcade_participants SET score = 0, is_eliminated = CASE WHEN user_name = 'alice' THEN 1 ELSE 0 END");
+  await createArcadePhaseFinalizer({ db })(room);
+  const state = (await call('/api/arcade/rooms/1')).body;
+  assert.deepEqual(state.room.final_standings.map(p => [p.name, p.rank, p.coins]),
+    [['bob', 1, COINS[1]], ['alice', 2, COINS[2]]]);
 });

@@ -119,6 +119,13 @@ function installArcadeRoomMembership(app, db) {
         await connection.rollback();
         return res.status(403).json({ error: msg(req, 'arcade.hostOnly') });
       }
+      // Only between matches. A kick mid-match removes the player from the
+      // standings and their coins, so a host could kick whoever was beating
+      // them (audit 2026-12-15). Someone who stops playing is swept as stale.
+      if (room.phase !== 'LOBBY' && room.phase !== 'RESULT') {
+        await connection.rollback();
+        return res.status(409).json({ error: msg(req, 'arcade.kickDuringMatch') });
+      }
       const targetName = req.body.target_user_name;
       if (!targetName || targetName === req.player.username) {
         await connection.rollback();

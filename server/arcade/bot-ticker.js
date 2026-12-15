@@ -4,6 +4,7 @@ const profiles = require('../../shared/arcadeBotProfiles.json');
 const { activeSelfEffects } = require('./self-effects');
 const { activeAttackEffects } = require('./attacks');
 const { useOwnedItem, typingAttackWasted } = require('./use-item');
+const { ARCADE_ELIMINATE_COUNT } = require('./phase-finalizer');
 const { readPhaseClock } = require('./phase-clock');
 const coder = require('./bot-coder');
 const { loadArcadeProblem } = require('./round-problem');
@@ -34,7 +35,7 @@ function standingsFor(player, participants) {
   };
 }
 
-function offerValue(item, { profile, standings, memory, state }) {
+function offerValue(item, { profile, standings, memory, state, aggression = profile.aggression }) {
   const holds = id => state.inventory.some(i => i.id === id);
   const close = Math.max(0, 1 - standings.gap / 300); // 1 = neck and neck
   if (item.id === 'aiHelper') return 0; // a hint is no use to a bot
@@ -46,42 +47,65 @@ function offerValue(item, { profile, standings, memory, state }) {
   if (item.id === 'cashSteal' || item.id === 'taxCollection') return profile.greed * Math.min(1, standings.richest / 1500) * 0.6;
   const weight = ATTACK_WEIGHT[item.id] || 0.4;
   const crowd = item.type === 'aoe' ? Math.min(1, (standings.alive - 1) / 3) : 1;
-  return profile.aggression * weight * (0.3 + 0.7 * close) * crowd;
+  return aggression * weight * (0.3 + 0.7 * close) * crowd;
 }
 
-function buyForBot(player, state, profile, random, { participants, memory, phase }) {
+// The room's item appetite (arcadeConfig botItemsByDifficulty); a room left
+// on the retired mixed level plays as easy.
+const itemsFor = difficulty => config.botItemsByDifficulty[difficulty] || config.botItemsByDifficulty.easy;
+
+function buyForBot(player, state, profile, random, { participants, memory, phase, difficulty }) {
   if (state.inventory.length >= config.maxInventory) return;
   const finalShop = phase === 'SHOP_3';
   // Keep a little cash back for the next shop, unless this is the last one.
   const reserve = finalShop ? 0 : Math.round(300 * profile.caution);
   const standings = standingsFor(player, participants);
+  const items = itemsFor(difficulty);
+  const aggression = profile.aggression * items.aggressionScale;
   const options = config.shopItems
     .filter(item => item.price <= player.cash - reserve
       && (item.type !== 'aoe' || state.inventory.filter(i => i.type === 'aoe').length < config.maxAoeHeld))
-    .map(item => ({ item, value: offerValue(item, { profile, standings, memory, state }) * (0.8 + 0.4 * random()) }))
-    .filter(option => option.value > 0.25)
+    .map(item => ({ item, value: offerValue(item, { profile, standings, memory, state, aggression }) * (0.8 + 0.4 * random()) }))
+    .filter(option => option.value > 0)
     .sort((a, b) => b.value - a.value);
-  if (!options.length) return;
-  const { item } = options[0];
-  player.cash -= item.price;
-  state.inventory.push({ ...item, instance_id: randomUUID() });
+  // Once a shop, a bot that has bought nothing yet may buy what it values most
+  // even if nothing tempts it past the bar - a calm bot still arms itself.
+  if (memory.buyRoll?.phase !== phase) memory.buyRoll = { phase, yes: random() < items.buyChance };
+  const tempted = options.filter(option => option.value > 0.25);
+  const choice = tempted[0] || (memory.buyRoll.yes && memory.boughtPhase !== phase ? options[0] : null);
+  if (!choice) return;
+  player.cash -= choice.item.price;
+  state.inventory.push({ ...choice.item, instance_id: randomUUID() });
+  memory.boughtPhase = phase;
 }
 
-// Who is worth hitting: a player near this bot's score (the elimination fight
-// is with them, not with a runaway leader), someone who hit it if it holds a
-// grudge, and only while they are still typing.
-function pickTarget(player, opponents, memory, profile, now, phase) {
+// Who is worth hitting is read off the elimination line (cut = how many go
+// out this round). A bot on or under the line hits whoever is just above it -
+// passing them is how it survives; a safe bot hits whoever is just below - the
+// one who could pass it. Rank distance, not points, so a player far behind on
+// points is still the bot's neighbour if no one is between them. A grudge
+// against whoever hit it adds to that. Humans and bots weigh the same. Only
+// those still typing and not already under a debuff are worth an item.
+function pickTarget(player, opponents, memory, profile, now, phase, cut = 0) {
+  const ranked = [player, ...opponents].sort((a, b) => b.score - a.score || a.id - b.id);
+  const rankOf = p => ranked.findIndex(r => r.id === p.id);
+  const mine = rankOf(player);
+  const line = ranked.length - cut;
+  const aimUp = cut === 0 || mine >= line;
   const typing = opponents.filter(p => !p.has_submitted
     && !(p.participant_kind === 'bot' && (p.bot_state?.phase === phase) && (p.bot_state?.progress || 0) >= 85)
     && !activeAttackEffects(p.attack_effects, phase, now).length);
-  const threat = p => 1 / (1 + Math.abs(p.score - player.score) / 100)
-    + (memory.revengeTarget === p.user_name ? profile.vengeance : 0)
-    + (p.score > player.score ? 0.2 : 0);
+  const threat = p => {
+    const distance = rankOf(p) - mine; // negative: above this bot
+    return 1 / Math.abs(distance)
+      + ((distance < 0) === aimUp ? 0.5 : 0)
+      + (memory.revengeTarget === p.user_name ? profile.vengeance : 0);
+  };
   return typing.sort((a, b) => threat(b) - threat(a) || a.id - b.id)[0] || null;
 }
 
 async function useForBot(db, room, player, state, memory, now, phaseDeadlineMs, random, profile) {
-  if (random() >= 0.35 + 0.5 * profile.aggression) return;
+  if (random() >= 0.35 + 0.5 * profile.aggression * itemsFor(room.difficulty).aggressionScale) return;
   // A debuff landing with a few seconds left changes nothing.
   if (phaseDeadlineMs - now < 8000) return;
   const [opponents] = await db.query(`SELECT p.*, s.attack_effects FROM arcade_participants p
@@ -96,7 +120,9 @@ async function useForBot(db, room, player, state, memory, now, phaseDeadlineMs, 
     if (item.id === 'scoreMultiplier' && memory.plan) continue;
     let targetName;
     if (item.type === 'attack') {
-      targetName = pickTarget(player, opponents, memory, profile, now, room.phase)?.user_name;
+      const round = Number(String(room.phase).split('_')[1]) || 0;
+      const cut = Math.min(ARCADE_ELIMINATE_COUNT[round] || 0, opponents.length);
+      targetName = pickTarget(player, opponents, memory, profile, now, room.phase, cut)?.user_name;
       if (!targetName) continue;
     } else if (item.type === 'aoe') {
       if (opponents.filter(p => !p.has_submitted).length < 2) continue;
@@ -146,7 +172,8 @@ function advanceProgress(memory, stepMs, now) {
 
 // Debuffs that stop the keyboard, and ones that make typing slower.
 const STOPS_TYPING = new Set(['inkFog', 'timeFreeze', 'blackout']);
-const SLOWS_TYPING = new Set(['mirrorMode', 'screenShake', 'screenDimmer']);
+// Under Backspace Lock a bot types with care: a slip now stays until the lock ends.
+const SLOWS_TYPING = new Set(['mirrorMode', 'screenShake', 'screenDimmer', 'backspaceLock']);
 
 const roundTaskId = room => {
   const ids = Array.isArray(room.round_task_ids) ? room.round_task_ids : null;
@@ -191,7 +218,7 @@ function choiceProblem(db, taskId) {
 
 function decideChoice({ room, kind, problem, writeBank, memory, random, roundNum }) {
   const options = choiceOptions(kind, problem) || [];
-  const skill = config.botSkillByDifficulty[room.difficulty] || config.botSkillByDifficulty.default;
+  const skill = coder.skillFor(room.difficulty);
   const target = Math.min(1, Math.max(0, skill.passMin + random() * skill.passSpread));
   const written = coder.chooseAnswer(writeBank, target, random);
   const right = rightOption(kind, problem, writeBank);
@@ -207,7 +234,7 @@ function decideChoice({ room, kind, problem, writeBank, memory, random, roundNum
         : wrong[Math.floor(random() * wrong.length)];
   memory.choice = pick?.id || null;
   memory.answerId = 'choice';
-  memory.thinkTotal = roundSeconds(room, roundNum) * 1000 * (0.25 + 0.5 * random());
+  memory.thinkTotal = roundSeconds(room, roundNum) * 1000 * (0.25 + 0.5 * random()) * coder.speedFor(room.difficulty);
   memory.thinkMs = memory.thinkTotal;
 }
 
@@ -224,11 +251,11 @@ function warmRoundAnswers(db, taskIds, kinds = []) {
 // strength stays where botSkillByDifficulty puts it; a longer answer takes
 // longer, but only by the square root of its length, within 0.7-1.6x. Pauses
 // at line ends count against the same budget.
-function answerKeystrokeMs(profile, plan, steps) {
+function answerKeystrokeMs(profile, plan, steps, difficulty) {
   const chars = Math.max(1, plan.insert.length);
   const pauses = (plan.insert.match(/[\n:]/g) || []).length * (coder.PAUSE_FACTOR - 1);
   const lengthFactor = Math.min(1.6, Math.max(0.7, Math.sqrt(chars / config.botReferenceAnswerChars)));
-  return profile.typingSpeedMs * steps * lengthFactor / (chars + pauses);
+  return profile.typingSpeedMs * steps * lengthFactor * coder.speedFor(difficulty) / (chars + pauses);
 }
 
 // Being hit rattles a bot for a few seconds after the debuff itself; a calm
@@ -359,7 +386,7 @@ async function tickArcadeBots(db, roomId, random = Math.random) {
           memory.lastProgress = now; // still reading the problem
         } else {
           if (!memory.plan) {
-            const skill = config.botSkillByDifficulty[room.difficulty] || config.botSkillByDifficulty.default;
+            const skill = coder.skillFor(room.difficulty);
             const target = Math.min(1, Math.max(0, skill.passMin + random() * skill.passSpread));
             const answer = bank.writeStarter
               ? coder.chooseFixAnswer(bank, writeBank, target, random)
@@ -368,11 +395,11 @@ async function tickArcadeBots(db, roomId, random = Math.random) {
             memory.bankKey = bankKey;
             memory.answerId = answer.id;
             memory.plan = coder.typingPlan(bank.starter, answer.code);
-            memory.charMs = answerKeystrokeMs(profile, memory.plan, memory.stepsToFinish);
+            memory.charMs = answerKeystrokeMs(profile, memory.plan, memory.stepsToFinish, room.difficulty);
             if (bank.writeStarter) {
               // Hunting for the bug: as long as writing this answer would take.
               const writePlan = coder.typingPlan(bank.writeStarter, answer.code);
-              memory.charMs = answerKeystrokeMs(profile, writePlan, memory.stepsToFinish)
+              memory.charMs = answerKeystrokeMs(profile, writePlan, memory.stepsToFinish, room.difficulty)
                 * coder.huntingFactor(writePlan, memory.plan);
             }
           }
@@ -397,7 +424,7 @@ async function tickArcadeBots(db, roomId, random = Math.random) {
       const frozen = effects.some(e => e.type === 'timeFreeze' || e.type === 'inkFog');
       if (frozen) memory.lastProgress = now;
       else {
-        if (room.phase.startsWith('ROUND_') && !writesCode && !choiceRound) advanceProgress(memory, profile.typingSpeedMs * roundPaceScale(room), now);
+        if (room.phase.startsWith('ROUND_') && !writesCode && !choiceRound) advanceProgress(memory, profile.typingSpeedMs * roundPaceScale(room) * coder.speedFor(room.difficulty), now);
         if (room.phase.startsWith('SHOP_') && memory.chatPhase !== room.phase) {
           memory.chatPhase = room.phase;
           const said = chatFor(player, room, profile, memory, random);
@@ -408,7 +435,7 @@ async function tickArcadeBots(db, roomId, random = Math.random) {
         }
         if (room.phase.startsWith('SHOP_') && now - (memory.lastBuy || 0) >= config.botBuyAttemptIntervalMs) {
           memory.lastBuy = now;
-          buyForBot(player, state, profile, random, { participants, memory, phase: room.phase });
+          buyForBot(player, state, profile, random, { participants, memory, phase: room.phase, difficulty: room.difficulty });
         }
         if (/^ROUND_[2-4]$/.test(room.phase) && now - (memory.lastUse || 0) >= config.botItemUseIntervalMs) {
           memory.lastUse = now;
@@ -427,4 +454,4 @@ async function tickArcadeBots(db, roomId, random = Math.random) {
     connection.release();
   }
 }
-module.exports = { tickArcadeBots, warmRoundAnswers, loadArcadeProblem, roundTaskId };
+module.exports = { tickArcadeBots, warmRoundAnswers, loadArcadeProblem, roundTaskId, pickTarget, buyForBot };

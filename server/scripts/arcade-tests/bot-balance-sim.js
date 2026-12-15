@@ -22,20 +22,34 @@ const { problemForKind } = require('../../arcade/round-kinds');
 
 // Mean unattacked bot round score under the progress-bar scoring (Monte Carlo
 // in project_logs/2026-10-18/0440-arcade-debuffs-cost-bots-points.md, 3 cases).
-const BEFORE = { easy: 92.2, default: 133.4, medium: 164.8, hard: 184.1 };
+const BEFORE = { easy: 92.2, medium: 164.8, hard: 184.1 };
 const ROUND_SECONDS = 60;
-const POOLS = { easy: ['easy'], default: ['easy', 'medium'], medium: ['medium'], hard: ['hard'] };
+const POOLS = { easy: ['easy'], medium: ['medium'], hard: ['hard'] };
+// A room level's bots: how well (botSkillByDifficulty) and how fast
+// (botSpeedByDifficulty) they write.
+const levelOf = difficulty => ({ ...coder.skillFor(difficulty), speed: coder.speedFor(difficulty) });
+
+// Reference players for the beat-rate table, scored as a person's round is:
+// tests passed, quality scaled by them, and the time left when they sent.
+const human = (pass, quality, sentAt) => pass * 100 + quality * (0.5 + 0.5 * pass)
+  + (sentAt === null ? 0 : pass * ((ROUND_SECONDS - sentAt) / ROUND_SECONDS) * 100);
+const REFERENCE = {
+  idle: human(0, 0, null),
+  half: human(0.5, 60, 45),
+  correctSlow: human(1, 80, 50),
+  correctFast: human(1, 95, 20),
+};
 
 // A fix round (ADR 0010) types from its own bank: the AI's wrong answer as the
 // starter and give-up, edits of it as attempts (arcade/bot-coder.js buildFixBank).
 const fixStart = bank => ({ starter: bank.fixBank.starter, answers: bank.fixBank, fix: true, writeStarter: bank.starter });
 
 // Same as bot-ticker.js answerKeystrokeMs.
-function keystrokeMs(profile, plan, steps) {
+function keystrokeMs(profile, plan, steps, speed) {
   const chars = Math.max(1, plan.insert.length);
   const pauses = (plan.insert.match(/[\n:]/g) || []).length * (coder.PAUSE_FACTOR - 1);
   const lengthFactor = Math.min(1.6, Math.max(0.7, Math.sqrt(chars / config.botReferenceAnswerChars)));
-  return profile.typingSpeedMs * steps * lengthFactor / (chars + pauses);
+  return profile.typingSpeedMs * steps * lengthFactor * speed / (chars + pauses);
 }
 
 function simulateRound(bank, profile, skill, random, start = { starter: bank.starter, answers: bank }) {
@@ -43,10 +57,10 @@ function simulateRound(bank, profile, skill, random, start = { starter: bank.sta
   const answer = start.fix ? coder.chooseFixAnswer(start.answers, bank, target, random) : coder.chooseAnswer(start.answers, target, random);
   const plan = coder.typingPlan(start.starter, answer.code);
   const steps = 14 + Math.floor(random() * 11);
-  let charMs = keystrokeMs(profile, plan, steps);
+  let charMs = keystrokeMs(profile, plan, steps, skill.speed);
   if (start.fix) {
     const writePlan = coder.typingPlan(start.writeStarter, answer.code);
-    charMs = keystrokeMs(profile, writePlan, steps) * coder.huntingFactor(writePlan, plan);
+    charMs = keystrokeMs(profile, writePlan, steps, skill.speed) * coder.huntingFactor(writePlan, plan);
   }
   let elapsed = 0;
   let finished = false;
@@ -105,7 +119,7 @@ function simulateRound(bank, profile, skill, random, start = { starter: bank.sta
   console.log('difficulty  before  after   change  finished  sent-with-typo');
   for (const difficulty of Object.keys(BEFORE)) {
     const pool = POOLS[difficulty].flatMap(d => banks[d]);
-    const skill = config.botSkillByDifficulty[difficulty];
+    const skill = levelOf(difficulty);
     let total = 0; let finished = 0; let typos = 0;
     for (let i = 0; i < rounds; i++) {
       const r = simulateRound(pool[Math.floor(random() * pool.length)], profiles[i % profiles.length], skill, random);
@@ -122,7 +136,7 @@ function simulateRound(bank, profile, skill, random, start = { starter: bank.sta
   let outOfBand = 0;
   for (const difficulty of Object.keys(BEFORE)) {
     const pool = POOLS[difficulty].flatMap(d => banks[d]).filter(bank => bank.fixBank);
-    const skill = config.botSkillByDifficulty[difficulty];
+    const skill = levelOf(difficulty);
     let write = 0; let fix = 0;
     for (let i = 0; i < rounds; i++) {
       const bank = pool[Math.floor(random() * pool.length)];
@@ -139,7 +153,7 @@ function simulateRound(bank, profile, skill, random, start = { starter: bank.sta
   // quarters of the way into the round; right earns 200 plus time.
   for (const kind of ['predict', 'review']) for (const difficulty of Object.keys(BEFORE)) {
     const pool = POOLS[difficulty].flatMap(d => banks[d]).filter(bank => bank[kind]);
-    const skill = config.botSkillByDifficulty[difficulty];
+    const skill = levelOf(difficulty);
     let write = 0; let predict = 0;
     for (let i = 0; i < rounds; i++) {
       const bank = pool[Math.floor(random() * pool.length)];
@@ -149,7 +163,7 @@ function simulateRound(bank, profile, skill, random, start = { starter: bank.sta
       // Not knowing, half the time it guesses among the options (bot-ticker.js).
       const right = random() < written.passed / written.total
         || (random() < 0.5 && random() < 1 / bank[kind]);
-      const used = 0.25 + 0.5 * random();
+      const used = (0.25 + 0.5 * random()) * skill.speed;
       predict += right ? 200 + (1 - used) * 100 : 0;
     }
     const change = (predict / write - 1) * 100;
@@ -158,6 +172,42 @@ function simulateRound(bank, profile, skill, random, start = { starter: bank.sta
   }
   if (outOfBand) {
     console.log(`\n${outOfBand} row(s) more than 15% from write.`);
+    process.exitCode = 1;
+  }
+
+  // Does the room level mean what it says? Four bots of different personas
+  // per write round against fixed reference players (spec 2026-12-15
+  // arcade-bot-strength): an easy room is survivable for someone who passes
+  // half the tests and not for someone who sends nothing; in a medium room a
+  // player who solves it slowly loses to about half the bots; in a hard room
+  // the best bot is close to someone who solves it fast.
+  const TARGETS = [
+    { level: 'easy', against: 'half', measure: 'bots', min: 0, max: 0.35 },
+    { level: 'easy', against: 'idle', measure: 'any', min: 0.95, max: 1 },
+    { level: 'medium', against: 'correctSlow', measure: 'bots', min: 0.4, max: 0.6 },
+    { level: 'hard', against: 'correctFast', measure: 'best', min: 0.25, max: 0.5 },
+  ];
+  console.log('\nlevel   against       measure       rate   target');
+  let missed = 0;
+  for (const target of TARGETS) {
+    const pool = POOLS[target.level].flatMap(d => banks[d]);
+    const skill = levelOf(target.level);
+    const bar = REFERENCE[target.against];
+    let hits = 0; let total = 0;
+    for (let i = 0; i < rounds; i++) {
+      const seats = [...profiles].sort(() => random() - 0.5).slice(0, 4);
+      const scores = seats.map(profile => simulateRound(pool[Math.floor(random() * pool.length)], profile, skill, random).score);
+      if (target.measure === 'bots') { hits += scores.filter(score => score > bar).length; total += scores.length; }
+      if (target.measure === 'any') { hits += scores.some(score => score > bar); total++; }
+      if (target.measure === 'best') { hits += Math.max(...scores) > bar; total++; }
+    }
+    const rate = hits / total;
+    const ok = rate >= target.min && rate <= target.max;
+    if (!ok) missed++;
+    console.log(`${target.level.padEnd(6)}  ${`${target.against} ${bar.toFixed(0)}`.padEnd(12)}  ${{ bots: 'each bot', any: 'any of 4', best: 'best of 4' }[target.measure].padEnd(12)}  ${(rate * 100).toFixed(0).padStart(4)}%   ${(target.min * 100).toFixed(0)}-${(target.max * 100).toFixed(0)}%${ok ? '' : '  MISSED'}`);
+  }
+  if (missed) {
+    console.log(`\n${missed} level target(s) missed.`);
     process.exitCode = 1;
   }
 })().catch(error => { console.error(error.message); process.exit(1); });
