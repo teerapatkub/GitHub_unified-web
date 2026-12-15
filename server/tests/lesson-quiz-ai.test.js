@@ -24,19 +24,57 @@ test('draft cannot be changed, reused for another lesson or used after expiry', 
   try { assert.throws(() => verifyDraft(token, 3), { status: 400 }); } finally { Date.now = now; }
 });
 
-test('the local model receives the lesson content and the quiz shape; bad answers are refused', async () => {
-  const result = await generatePair('lesson Python print', { model: 'local-model', ask: async (request) => {
-    assert.equal(request.data, 'lesson Python print');
-    const variants = request.schema.properties.pre.items.anyOf;
+test('Gemini receives lesson content and server key; quota and malformed responses are safe', async () => {
+  const env = { GEMINI_LESSON_API_KEY: 'secret-test', GEMINI_LESSON_MODEL: 'test-model' };
+  await assert.rejects(generatePair('lesson', { env: {} }), { status: 503 });
+  const result = await generatePair('lesson Python print', { env, fetchImpl: async (url, options) => {
+    assert.ok(url.includes('test-model'));
+    assert.ok(!url.includes('secret-test'));
+    assert.equal(options.headers['x-goog-api-key'], 'secret-test');
+    assert.equal(JSON.parse(options.body).contents[0].parts[0].text, 'lesson Python print');
+    const variants = JSON.parse(options.body).generationConfig.responseSchema.properties.pre.items.anyOf;
     assert.ok(variants.find(v => v.properties.type.enum[0] === 'choice').required.includes('correct'));
     assert.ok(variants.find(v => v.properties.type.enum[0] === 'choice').required.includes('options'));
     assert.ok(variants.find(v => v.properties.type.enum[0] === 'fill').required.includes('answer'));
-    return pair();
+    return { ok: true, json: async () => ({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify(pair()) }] } }] }) };
   } });
   assert.equal(result.pair.pre.length, 5);
-  assert.equal(result.model, 'local-model');
-  await assert.rejects(generatePair('lesson', { ask: async () => ({ pre: [] }) }), { status: 422 });
-  await assert.rejects(generatePair('lesson', { ask: async () => { throw Object.assign(new Error('busy'), { status: 429 }); } }), { status: 429 });
+  await assert.rejects(generatePair('lesson', { env, fetchImpl: async () => ({ ok: false, status: 429 }) }), { status: 429 });
+  await assert.rejects(generatePair('lesson', { env, fetchImpl: async () => ({ ok: true, json: async () => ({ candidates: [] }) }) }), { status: 422 });
+  await assert.rejects(generatePair('lesson', { env, fetchImpl: async () => { throw new Error('secret-test'); } }), error => error.status === 504 && !error.message.includes('secret-test'));
+});
+
+test('malformed quiz choices are regenerated with precise feedback and original lesson context', async () => {
+  let calls = 0;
+  const result = await generatePair('Numbers and Strings lesson', {
+    env: { GEMINI_LESSON_API_KEY: 'test', GEMINI_LESSON_MODEL: 'test' },
+    fetchImpl: async (_url, options) => {
+      const request = JSON.parse(options.body);
+      assert.equal(request.contents[0].parts[0].text, 'Numbers and Strings lesson');
+      const draft = pair();
+      calls++;
+      if (calls === 1) draft.pre[0].options[1] = draft.pre[0].options[0];
+      else assert.match(request.contents[0].parts[1].text, /Pre-test ข้อ 1: ตัวเลือกซ้ำกัน/);
+      return { ok: true, json: async () => ({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify(draft) }] } }] }) };
+    },
+  });
+  assert.equal(calls, 2);
+  assert.equal(result.pair.pre.length, 5);
+  assert.equal(result.pair.post.length, 5);
+});
+
+test('invalid answer indexes fail after three attempts without weakening validation', async () => {
+  let calls = 0;
+  await assert.rejects(generatePair('lesson', {
+    env: { GEMINI_LESSON_API_KEY: 'test' },
+    fetchImpl: async () => {
+      calls++;
+      const draft = pair();
+      draft.post[2].correct = 'A';
+      return { ok: true, json: async () => ({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify(draft) }] } }] }) };
+    },
+  }), error => error.status === 422 && error.message.includes('Post-test ข้อ 3'));
+  assert.equal(calls, 3);
 });
 
 async function fixture(t, options = {}) {

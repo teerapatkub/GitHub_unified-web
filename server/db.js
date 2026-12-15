@@ -1777,6 +1777,13 @@ db.ensureMiniGameChoicesSchema = async () => {
         await problemMigrationInputs.migrateProblems(db);
     } else if (relationKind && relationKind !== 'v') {
         throw new Error(`Cannot update mini_game_exercises view: found relation kind "${relationKind}"`);
+    } else if (relationKind === 'v') {
+        // This view predates the unified problem bank and has a different
+        // column shape (including branch_key and a jsonb test_cases_json).
+        // PostgreSQL cannot remove/retype columns with CREATE OR REPLACE VIEW.
+        // The migration runs transactionally, and this view has no dependent
+        // views, so rebuild it to the current problem-mode shape safely.
+        await db.query('DROP VIEW public.mini_game_exercises');
     }
 
     await db.query(`

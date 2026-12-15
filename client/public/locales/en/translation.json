@@ -1406,7 +1406,23 @@
     "postRanges": "Reward {{rewardMin}}–{{rewardMax}} coins · time {{timeMin}}–{{timeMax}} seconds",
     "postsLeftToday": "{{remaining}} posts left today ({{limit}} a day)",
     "postsUsedUp": "You have posted {{limit}} times today. You can post again tomorrow.",
-    "ownChallenge": "Your challenge"
+    "ownChallenge": "Your challenge",
+    "lessonTopics": {
+      "label": "Lesson topic",
+      "hint": "Pick chapter 1–9 from the lessons, then write a problem yourself or generate one from that chapter.",
+      "hintAdmin": "Pick chapter 1–9 from the lessons to generate a hard problem from that chapter's content.",
+      "empty": "No lesson topics yet.",
+      "loadFailed": "Could not load the lesson topics.",
+      "retry": "Try again",
+      "loading": "Loading lesson topics…",
+      "chapter": "Chapter {{n}} · {{title}}",
+      "pick": "Please choose a lesson"
+    },
+    "needOneCase": "Add at least one test case before posting the problem.",
+    "leaderboardCard": {
+      "stats": "Challenges: {{n}} • average {{avg}}/100",
+      "total": "{{score}} total points"
+    }
   },
   "competitiveGenerator": {
     "generate": "Generate a problem automatically",
@@ -1435,7 +1451,8 @@
       "rewriting": "The AI is fixing the problem (try {{n}}/3)…",
       "testing": "Running the solution against the test cases…",
       "waiting": "Your turn in {{s}} s; it will start by itself"
-    }
+    },
+    "changed": "The topic or type has changed. Generate again to match your selection."
   },
   "celebration": {
     "continue": "Continue",

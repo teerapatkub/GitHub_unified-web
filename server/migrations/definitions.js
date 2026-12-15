@@ -1,5 +1,7 @@
 const { defineMigration } = require('./index');
 const {
+  SURVEY_ORDER_COMPATIBILITY_VERSION,
+  SURVEY_OPTIONS_ORDER_COMPATIBILITY_VERSION,
   ACHIEVEMENT_EASY_DIFFICULTY_VERSION,
   ARCADE_TIEBREAK_VERSION,
   ARCADE_ACHIEVEMENT_REWARDS_VERSION,
@@ -352,6 +354,20 @@ const createInvokerViewsMigration = (up, signature) => defineMigration({
   up,
 });
 
+const createSurveyOrderCompatibilityMigration = (up, signature) => defineMigration({
+  version: SURVEY_ORDER_COMPATIBILITY_VERSION,
+  name: 'survey_order_compatibility',
+  signature: signatureFor(up, signature),
+  up,
+});
+
+const createSurveyOptionsOrderCompatibilityMigration = (up, signature) => defineMigration({
+  version: SURVEY_OPTIONS_ORDER_COMPATIBILITY_VERSION,
+  name: 'survey_options_order_compatibility',
+  signature: signatureFor(up, signature),
+  up,
+});
+
 const createArcadeTiebreakMigration = (up, signature) => defineMigration({
   version: ARCADE_TIEBREAK_VERSION,
   name: 'arcade_tiebreak',
@@ -360,6 +376,8 @@ const createArcadeTiebreakMigration = (up, signature) => defineMigration({
 });
 
 module.exports = {
+  createSurveyOrderCompatibilityMigration,
+  createSurveyOptionsOrderCompatibilityMigration,
   createArcadeTiebreakMigration,
   createInvokerViewsMigration,
   createRlsEveryTableMigration,

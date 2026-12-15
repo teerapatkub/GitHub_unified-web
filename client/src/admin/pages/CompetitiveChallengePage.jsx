@@ -11,6 +11,7 @@ import {
   Trash2,
 } from "lucide-react";
 import CompetitiveGenerator from '../../components/CompetitiveGenerator';
+import CompetitiveLessonTopics from '../../components/CompetitiveLessonTopics';
 import AdminNavbar from "../components/AdminNavbar";
 import { API_BASE } from '../../config/api.js';
 
@@ -22,9 +23,9 @@ const challengePlans = [
     key: "daily",
     label: "โจทย์รายวัน",
     shortLabel: "รายวัน",
-    description: "เวลา 30 นาที เปิดรับ 1 วัน",
+    description: "เวลาทำ 1 วันนับจากรับโจทย์ เปิดรับ 1 วัน",
     reward: 800,
-    timeLimit: 1800,
+    timeLimit: 86400,
     durationDays: 1,
     difficulty: "Daily Hard",
     icon: CalendarDays,
@@ -33,9 +34,9 @@ const challengePlans = [
     key: "weekly",
     label: "โจทย์รายสัปดาห์",
     shortLabel: "รายสัปดาห์",
-    description: "เวลา 90 นาที เปิดรับ 7 วัน",
+    description: "เวลาทำ 7 วันนับจากรับโจทย์ เปิดรับ 7 วัน",
     reward: 2500,
-    timeLimit: 5400,
+    timeLimit: 604800,
     durationDays: 7,
     difficulty: "Weekly Expert",
     icon: Flame,
@@ -55,13 +56,13 @@ const textareaCls =
   "w-full rounded-2xl border border-pysim-outline-variant/50 bg-white px-4 py-3 text-sm font-semibold text-pysim-on-surface outline-none transition focus:border-pysim-primary focus:ring-4 focus:ring-pysim-primary-fixed";
 
 export default function CompetitiveChallengePage() {
+  const [selectedLesson, setSelectedLesson] = useState(null);
   const [form, setForm] = useState({
     title: "",
     description: "",
     challengeScope: "daily",
     reward: challengePlans[0].reward,
     timeLimit: challengePlans[0].timeLimit,
-    category: "Python",
     testCases: [emptyCase()],
   });
   const [saving, setSaving] = useState(false);
@@ -196,7 +197,6 @@ export default function CompetitiveChallengePage() {
         challengeScope: "daily",
         reward: challengePlans[0].reward,
         timeLimit: challengePlans[0].timeLimit,
-        category: "Python",
         testCases: [emptyCase()],
       });
       setNotice(`โพสต์${plan.label}สำเร็จแล้ว #${data.challenge_id}`);
@@ -245,7 +245,8 @@ export default function CompetitiveChallengePage() {
             )}
           </section>
 
-          <CompetitiveGenerator topic={form.category} scope={form.challengeScope} disabled={saving} onApply={draft => setForm(current => ({ ...current, title: draft.title, description: draft.description, testCases: draft.testCases.map(c => ({ lines: c.input.split('\n'), expected: c.expected })) }))} />
+          <CompetitiveLessonTopics selected={selectedLesson} onChange={setSelectedLesson} disabled={saving} />
+          <CompetitiveGenerator key={`${selectedLesson?.moduleId}-${form.challengeScope}`} moduleId={selectedLesson?.moduleId} topic={selectedLesson?.title || 'กรุณาเลือกบทเรียน'} scope={form.challengeScope} disabled={saving || !selectedLesson} onApply={draft => setForm(current => ({ ...current, title: draft.title, description: draft.description, testCases: draft.testCases.map(c => ({ lines: c.input.split('\n'), expected: c.expected })) }))} />
 
           <section className="grid gap-6 lg:grid-cols-[1fr_360px]">
             <div className="rounded-3xl border border-pysim-outline-variant/50 bg-white p-6 shadow-sm">
@@ -322,13 +323,14 @@ export default function CompetitiveChallengePage() {
                 <label className="block">
                   <span className="mb-2 flex items-center gap-2 text-xs font-black uppercase tracking-widest text-pysim-outline">
                     <Clock3 className="h-4 w-4 text-pysim-primary" />
-                    เวลา (วินาที)
+                    เวลาทำหลังรับโจทย์ (ชั่วโมง)
                   </span>
                   <input
                     type="number"
                     min="1"
-                    value={form.timeLimit}
-                    onChange={(event) => updateForm("timeLimit", Number(event.target.value))}
+                    step="1"
+                    value={form.timeLimit / 3600}
+                    onChange={(event) => updateForm("timeLimit", Number(event.target.value) * 3600)}
                     className={inputCls}
                   />
                 </label>
@@ -342,22 +344,6 @@ export default function CompetitiveChallengePage() {
                   </p>
                 </div>
 
-                <label className="block">
-                  <span className="mb-2 block text-xs font-black uppercase tracking-widest text-pysim-outline">หมวด</span>
-                  <select
-                    value={form.category}
-                    onChange={(event) => updateForm("category", event.target.value)}
-                    className={inputCls}
-                  >
-                    <option>Python</option>
-                    <option>Loop</option>
-                    <option>If-Else</option>
-                    <option>List</option>
-                    <option>String</option>
-                    <option>Function</option>
-                    <option>Math</option>
-                  </select>
-                </label>
               </div>
             </aside>
           </section>

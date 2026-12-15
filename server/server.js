@@ -27,8 +27,8 @@ const { publicArcadeTask } = require('./arcade/public-task');
 // The single answer-checker. See server/problemGrader.js for why there is only
 // one now, and server/problemsSchema.js for the problem bank it grades against.
 const { gradeSubmission, screenUnverifiedSubmission } = require('./problemGrader');
-const { createCompetitiveAiRouter, generateChallenge, TOPICS: COMPETITIVE_TOPICS } = require('./competitiveAi');
-const { createCompetitivePool, migrateCompetitivePool } = require('./competitivePool');
+const { createCompetitiveAiRouter } = require('./competitiveAi');
+const { migrateCompetitivePool } = require('./competitivePool');
 const { POSTS_PER_DAY, validateChallengeNumbers, countPostsToday, postingQuota } = require('./competitivePosting');
 const { gradeMiniGameSubmission } = require('./miniGameGrader');
 // The single definition of how far through a lesson a learner is - see the
@@ -196,16 +196,7 @@ app.use('/api', createPlacementRouter(db, {
 }));
 app.use('/api/themes', createThemeRouter(db));
 app.use('/api/admin/lessons', createLessonAdminRouter(db));
-// Problems written ahead of time while the model is free (competitivePool.js);
-// the refill timer starts with the other background jobs.
-const competitivePool = createCompetitivePool({
-    db,
-    generate: (request, options) => generateChallenge(request, options),
-    isModelIdle: () => chatLlm.isIdle(),
-    topics: COMPETITIVE_TOPICS.filter((topic) => topic !== 'Python'),
-    perTopic: Number(process.env.COMPETITIVE_POOL_PER_TOPIC ?? 3),
-});
-app.use('/api/competitive/challenges', createCompetitiveAiRouter({ pool: competitivePool }));
+app.use('/api/competitive/challenges', createCompetitiveAiRouter({ db }));
 app.use('/api/admin/student-progress', createStudentProgressRouter(db));
 
 
@@ -6704,10 +6695,6 @@ const startBackgroundJobs = () => {
         if (timer.unref) timer.unref();
     }
 
-    // COMPETITIVE_POOL_PER_TOPIC=0 turns the refill off.
-    if (chatLlm.enabled && Number(process.env.COMPETITIVE_POOL_PER_TOPIC ?? 3) > 0) {
-        competitivePool.start();
-    }
 };
 
 // ==========================================
@@ -7846,12 +7833,14 @@ const refreshArcadeRoundKinds = () => {
         .catch((err) => console.warn('⚠️ คำนวณรูปแบบรอบของ Arcade ไม่สำเร็จ:', describeError(err)));
 };
 
-const { getMigrationStatus, runMigrations } = require('./migrations');
+const { assertMigrationsReady, getMigrationStatus, runMigrations } = require('./migrations');
 const {
   createApplicationSchemaMigration,
   createAuthProvisioningMigration,
   createDataApiSecurityMigration,
   createMiniGameChoicesMigration,
+  createSurveyOrderCompatibilityMigration,
+  createSurveyOptionsOrderCompatibilityMigration,
   createSchemaCleanupMigration,
   createTutorialsSeenMigration,
   createArcadeQualityBreakdownMigration,
@@ -7993,6 +7982,52 @@ const applicationMigrations = [
       require('./problemsSchema').runMigration.toString(),
       db.miniGameExercisesViewSql,
     ].join('\n-- migration input --\n'),
+  ),
+  createSurveyOrderCompatibilityMigration(
+    async () => {
+      const [columns] = await db.query(`
+        SELECT column_name
+        FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND table_name = 'survey_questions'
+          AND column_name IN ('order', 'sort_order')
+      `);
+      const names = new Set(columns.map((column) => column.column_name));
+      if (!names.has('order')) {
+        await db.query('ALTER TABLE public.survey_questions ADD COLUMN "order" INTEGER DEFAULT 0');
+      }
+      if (names.has('sort_order')) {
+        await db.query(`
+          UPDATE public.survey_questions
+             SET "order" = sort_order
+           WHERE sort_order IS NOT NULL AND COALESCE("order", 0) = 0
+        `);
+      }
+    },
+    'Add the current survey order column when an earlier deployment used sort_order; retain the old column and copy its values.',
+  ),
+  createSurveyOptionsOrderCompatibilityMigration(
+    async () => {
+      const [columns] = await db.query(`
+        SELECT column_name
+        FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND table_name = 'survey_options'
+          AND column_name IN ('order', 'sort_order')
+      `);
+      const names = new Set(columns.map((column) => column.column_name));
+      if (!names.has('order')) {
+        await db.query('ALTER TABLE public.survey_options ADD COLUMN "order" INTEGER DEFAULT 0');
+      }
+      if (names.has('sort_order')) {
+        await db.query(`
+          UPDATE public.survey_options
+             SET "order" = sort_order
+           WHERE sort_order IS NOT NULL AND COALESCE("order", 0) = 0
+        `);
+      }
+    },
+    'Add the current survey option order column when an earlier deployment used sort_order; retain the old column and copy its values.',
   ),
   // Integer achievement coins, sort_order instead of the reserved "order",
   // the aiHelper description and two broken lesson code slides (report review).
@@ -8178,13 +8213,8 @@ const checkSupabaseAuth = createSupabaseAuthCheck({
 const checkReadiness = async () => {
     await checkSupabaseAuth();
     await db.healthcheck();
-    const status = await getMigrationStatus(db, applicationMigrations, { allowNewer: true });
-    if (!status.ready) {
-        if (status.incompatibleVersions?.length) {
-            throw new Error(`Database contains migration versions unknown to this server: ${status.incompatibleVersions.join(', ')}`);
-        }
-        throw new Error(`Pending database migrations: ${status.pendingVersions.join(', ')}`);
-    }
+    const status = await getMigrationStatus(db, applicationMigrations);
+    assertMigrationsReady(status);
     return status;
 };
 
@@ -8192,8 +8222,8 @@ const prepareApplication = async ({ checkAuth = checkSupabaseAuth } = {}) => {
     await checkAuth();
     await db.ready;
     await playerAuth.ready;
-    const status = await runMigrations(db, applicationMigrations, { allowNewer: true });
-    if (!status.ready) throw new Error('Database migrations are incomplete');
+    const status = await runMigrations(db, applicationMigrations);
+    assertMigrationsReady(status);
     startBackgroundJobs();
     recomputeGradabilityAfterInstall();
     refreshArcadeRoundKinds();

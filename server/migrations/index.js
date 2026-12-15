@@ -19,7 +19,95 @@ const HISTORICAL_FINGERPRINTS = Object.freeze({
     applied: '8c9265911bc8d2dadbade7190308d2ec791af3e441def0b2b480715ce09ea895',
     current: 'd8dc162c488575994f322131575bb72190fe8ee8770843fa099d2241467c86cc',
   },
+  '202610280001': {
+    name: 'mini_game_choices',
+    applied: ['45554aae5d9caff4c86c5fc7c02e525624971878221426e20d50700e3fae179c'],
+    current: '7f706013ea1db6914d16464e567d14a98fde49a138db8b9192340d2dbd76da15',
+  },
 });
+
+// Exact applied migrations present in the Supabase project used by this app.
+// They are not part of this branch's migration list. Accept only these exact
+// version/name/checksum triples; any unlisted or altered migration still
+// blocks startup.
+const COMPATIBLE_EXTERNAL_FINGERPRINTS = Object.freeze({
+  '202610260001': {
+    name: 'arcade_receipt_achievement_rewards',
+    checksum: '6f2f2ae51adf62549070a3a5922002677143b3d7ed809fc0670f5727984e44e5',
+  },
+  '202610260002': {
+    name: 'achievements_easy_difficulty',
+    checksum: 'c3197605dc1fcb34bcaebad49a524cf56778124e28691b17127bdcbc4d6db227',
+  },
+  '202610260003': {
+    name: 'arcade_round_kinds',
+    checksum: 'a3388b5cb97183e4aeb5018e5e4860397b84692c4325e859543a0073d54a3d54',
+  },
+  '202610260004': {
+    name: 'arcade_spectator_guesses',
+    checksum: '4c1a9722caf4c59bae4328518ecac4e470176e21d40b57cf08bd7c58a1739384',
+  },
+  '202610270001': {
+    name: 'arcade_guess_payouts',
+    checksum: '232e08655c4fdbf4866489e6826a8a3a8feb27d9eee2363e83744ca8fd9f3f38',
+  },
+  '202611090001': {
+    name: 'schema_cleanup_report_review',
+    checksum: '6b039477a99fc83cfc7a471afbcc78cd9ef3f3801464ba5cdccc5aa8373d95df',
+  },
+  '202611160001': {
+    name: 'competitive_generated_pool',
+    checksum: '18de8bd68add2fd9596ea865d55b88146e856827c930f0a6d2694c58cceabf82',
+  },
+  '202611170001': {
+    name: 'cosmetic_prices_sets_and_rewards',
+    checksum: 'eeeeb3f7b37f97d662c8f1ee41fbdd6fb756d77033d13fc084960d697e354a89',
+  },
+  '202611170002': {
+    name: 'classic_set_click_effects',
+    checksum: '0d4c06e08d8ed8d4cf65549eab2b67dfbdefceb273e7cdab78ab4f810426c306',
+  },
+  '202611170003': {
+    name: 'forest_theme_artwork',
+    checksum: '1edd14c21c68366fda7707eb799684cf1e70cae7a8c1b593d3d46f94f0ec15b2',
+  },
+  '202611170004': {
+    name: 'theme_artwork_ocean_monster_winter_space',
+    checksum: 'f4868259fab4c340c049927de15ef13e9a9fd7102cd6bb1d8406ae9d940441c5',
+  },
+  '202611170005': {
+    name: 'theme_artwork_sakura_cyber_pixel_lantern',
+    checksum: '37fb393fa5df8fad58d5bac888d6639a616497f1b3a6769a331a574dde09d536',
+  },
+  '202611170006': {
+    name: 'level_curve_total_xp',
+    checksum: '29d90ad95520b8725041753703583daab5339df47b73f15189d94d8034792bbf',
+  },
+  '202611170007': {
+    name: 'level_reward_achievements',
+    checksum: '5756aa1a32ff8b3f7aeb8d0950983155c49dbca49d311e80de4429c5c9112410',
+  },
+  '202611180001': {
+    name: 'level_sync_with_xp',
+    checksum: 'bc3f7b9271e5579001904c9f0a14b12697b064c4dcc1270923bd4fc89670a4c7',
+  },
+  '202611180002': {
+    name: 'english_names_for_thai_only_content',
+    checksum: 'e9ef563b8942fdf65bdbf3ffbb5f9ba2f65a00fdb55d4c2dad33aa8d74daeddf',
+  },
+});
+
+const assertMigrationsReady = (status) => {
+  if (status.ready) return;
+  const reasons = [];
+  if (status.pendingVersions?.length) {
+    reasons.push(`Pending database migrations: ${status.pendingVersions.join(', ')}`);
+  }
+  if (status.incompatibleVersions?.length) {
+    reasons.push(`Database contains migration versions unknown to this server: ${status.incompatibleVersions.join(', ')}`);
+  }
+  throw new Error(reasons.join('; ') || 'Database migrations are incomplete');
+};
 
 const defineMigration = ({ version, name, signature, up }) => {
   if (!/^\d{12,20}$/.test(String(version || ''))) {
@@ -132,7 +220,12 @@ const getMigrationStatus = async (db, migrations, { allowNewer = false } = {}) =
     .map((migration) => migration.version);
   const appliedVersions = [...applied.keys()].sort();
   const knownVersions = new Set(ordered.map((migration) => migration.version));
-  const incompatibleVersions = appliedVersions.filter((version) => !knownVersions.has(version));
+  const incompatibleVersions = appliedVersions.filter((version) => {
+    if (knownVersions.has(version)) return false;
+    const compatible = COMPATIBLE_EXTERNAL_FINGERPRINTS[version];
+    const row = applied.get(version);
+    return !compatible || row.name !== compatible.name || row.checksum !== compatible.checksum;
+  });
 
   return {
     ready: pendingVersions.length === 0 && (allowNewer || incompatibleVersions.length === 0),
@@ -145,6 +238,7 @@ const getMigrationStatus = async (db, migrations, { allowNewer = false } = {}) =
 
 module.exports = {
   MIGRATION_TABLE,
+  assertMigrationsReady,
   defineMigration,
   getMigrationStatus,
   runMigrations,

@@ -6,6 +6,7 @@ const test = require('node:test');
 const express = require('express');
 
 const {
+  assertMigrationsReady,
   defineMigration,
   getMigrationStatus,
   runMigrations,
@@ -223,6 +224,37 @@ test('an older binary is not ready against migration versions it does not know',
     incompatibleVersions: ['202610120002'],
   });
   assert.equal((await getMigrationStatus(database, [core], { allowNewer: true })).ready, true);
+});
+
+test('known external content migrations are accepted only with exact names and checksums', async () => {
+  const database = new MemoryMigrationDatabase();
+  const core = defineMigration({
+    version: '202610120001', name: 'core_schema', signature: 'core-v1', up: async () => {},
+  });
+  await runMigrations(database, [core]);
+  const external = {
+    version: '202611180002',
+    name: 'english_names_for_thai_only_content',
+    checksum: 'e9ef563b8942fdf65bdbf3ffbb5f9ba2f65a00fdb55d4c2dad33aa8d74daeddf',
+  };
+  database.applied.set(external.version, external);
+  assert.equal((await runMigrations(database, [core])).ready, true);
+  for (const altered of [{ ...external, name: 'different_migration' }, { ...external, checksum: 'changed' }]) {
+    database.applied.set(external.version, altered);
+    const status = await getMigrationStatus(database, [core]);
+    assert.equal(status.ready, false);
+    assert.deepEqual(status.incompatibleVersions, [external.version]);
+  }
+});
+
+test('startup diagnostics identify pending and unknown migration versions', () => {
+  assert.doesNotThrow(() => assertMigrationsReady({ ready: true }));
+  assert.throws(() => assertMigrationsReady({
+    ready: false, pendingVersions: [], incompatibleVersions: ['202611180002'],
+  }), /unknown to this server: 202611180002/);
+  assert.throws(() => assertMigrationsReady({
+    ready: false, pendingVersions: ['202610120001'], incompatibleVersions: ['202611180002'],
+  }), /Pending database migrations: 202610120001; .*unknown to this server: 202611180002/);
 });
 
 test('readiness status stays read-only before the migration table exists', async () => {

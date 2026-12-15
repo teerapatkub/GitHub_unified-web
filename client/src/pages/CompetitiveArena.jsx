@@ -1,8 +1,6 @@
 import CompetitiveGenerator from '../components/CompetitiveGenerator';
-import usePauseThemeScene from '../fx/usePauseThemeScene.js';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { pickLocalized } from '../utils/problemText.js';
 import { 
   Trophy, 
   BookOpen, 
@@ -26,43 +24,55 @@ import {
   ListChecks,
   Trash2,
   ShoppingBag,
-  Flame,
-  X,
-  Check
+  Flame
 } from 'lucide-react';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import Editor from '@monaco-editor/react';
-import { EDITOR_FONT_FAMILY } from '../utils/editorFont.js';
 import { requestJson } from '../config/api-client.js';
 import ModeEntryHeader from '../components/ModeEntryHeader';
 import TourHost from '../components/tour/TourHost.jsx';
 import SkeletonLoading from '../components/ui/Skeleton.jsx';
-import { toast } from '../components/ui/toast.js';
-import InlineCodeText from '../components/ui/InlineCodeText.jsx';
+
+const arenaFallbacks = {
+  acceptChallenge: 'Accept Challenge',
+  accepted: 'Open Editor',
+  activeSolversSuffix: 'active solvers',
+  backToHub: 'Back to Hub',
+  claimBtn: 'Claim',
+  claimed: 'Claimed',
+  closeEditor: 'Close editor',
+  codeOutput: 'Code Output',
+  codeOutputPlaceholder: 'Run tests to see output here.',
+  feedTitle: 'Competitive Challenges',
+  forceSummary: 'Force Summary',
+  forceSummaryWarning: 'Summarize this test challenge immediately.',
+  mailboxEmpty: 'No mail yet.',
+  mailboxTitle: 'Mailbox',
+  noActiveChallenges: 'No active challenges yet.',
+  openEditor: 'Open editor',
+  postChallenge: 'Post a challenge',
+  postDesc: 'Description',
+  postSubmit: 'Post',
+  postTitle: 'Title',
+  rewardCoins: 'Reward coins',
+  runTests: 'Run tests',
+  saved: 'Saved',
+  saving: 'Saving',
+  solverReward: 'Solver reward',
+  submitCode: 'Submit code',
+  submitted: 'Submitted',
+  timeRemaining: 'Time remaining',
+  unlimitedTime: 'Unlimited time',
+};
 
 const scoringRubric = [
-  { key: 'correctness', weight: 50, icon: ShieldCheck, color: 'text-emerald-600', bg: 'bg-emerald-50' },
-  { key: 'complexity', weight: 20, icon: Gauge, color: 'text-blue-600', bg: 'bg-blue-50' },
-  { key: 'cleanCode', weight: 30, icon: Sparkles, color: 'text-violet-600', bg: 'bg-violet-50' },
+  { key: 'correctness', label: 'Correctness', weight: 50, icon: ShieldCheck, color: 'text-emerald-600', bg: 'bg-emerald-50' },
+  { key: 'complexity', label: 'Efficiency', weight: 20, icon: Gauge, color: 'text-blue-600', bg: 'bg-blue-50' },
+  { key: 'cleanCode', label: 'Clean Code', weight: 30, icon: Sparkles, color: 'text-violet-600', bg: 'bg-violet-50' },
 ];
 
 const defaultPostTestCases = [
   { input: '', expected: '' },
-];
-
-const MAX_TOPICS = 3; // matches the server's MAX_TOPICS (competitiveAi.js)
-
-// category is the topic id sent to the server and stays as is; guide is a key
-// translated at render.
-const challengeTemplates = [
-  { category: 'Loop', guide: 'competitiveArena.guide.loop' },
-  { category: 'If-Else', guide: 'competitiveArena.guide.ifElse' },
-  { category: 'List', guide: 'competitiveArena.guide.list' },
-  { category: 'String', guide: 'competitiveArena.guide.string' },
-  { category: 'Function', guide: 'competitiveArena.guide.function' },
-  { category: 'Nested Loop', guide: 'competitiveArena.guide.nestedLoop' },
-  { category: 'Dictionary', guide: 'competitiveArena.guide.dictionary' },
-  { category: 'Math', guide: 'competitiveArena.guide.math' },
 ];
 
 const challengeScopeMeta = {
@@ -84,27 +94,22 @@ const getChallengeScopeMeta = (challenge) => (
 
 const getInputLines = (value) => String(value ?? '').split(/\r?\n/);
 
-// Console lines are kept as { k, o } (key and options) and translated when
-// drawn, so the console follows a language switch. { raw } is text from the server.
-const msg = (k, o) => ({ k: `competitiveArena.console.${k}`, o });
-
-const buildScoreLine = (scoreBreakdown) => {
-  if (!scoreBreakdown) return msg('rubricPending');
-  return msg('scoreLine', {
-    correctness: scoreBreakdown.correctness,
-    efficiency: scoreBreakdown.complexity,
-    clean: scoreBreakdown.cleanCode,
-    speed: scoreBreakdown.speedBonus || 0,
-  });
+const buildScoreLine = (scoreBreakdown, t) => {
+  if (!scoreBreakdown) return t('competitiveArena.console.rubricPending');
+  return t('competitiveArena.console.scoreLine', { correctness: scoreBreakdown.correctness, efficiency: scoreBreakdown.complexity, clean: scoreBreakdown.cleanCode, speed: scoreBreakdown.speedBonus || 0 });
 };
 
-const buildAiReviewLine = (scoreBreakdown) => {
-  if (!scoreBreakdown) return null;
+const buildAiReviewLine = (scoreBreakdown, t) => {
+  if (!scoreBreakdown) return '';
   if (scoreBreakdown.aiReviewed) {
-    return scoreBreakdown.aiApproved ? msg('aiApproved') : msg('aiNeedsFix');
+    return scoreBreakdown.aiApproved
+      ? t('competitiveArena.console.aiApproved')
+      : t('competitiveArena.console.aiNeedsFix');
   }
-  if (scoreBreakdown.aiUnavailable) return msg('aiUnavailable');
-  return null;
+  if (scoreBreakdown.aiUnavailable) {
+    return t('competitiveArena.console.aiUnavailable');
+  }
+  return '';
 };
 
 const parseChallengeTestCases = (challenge) => {
@@ -171,10 +176,7 @@ const formatChallengeExpiresAt = (value, language) => {
   if (!value) return '';
   const date = new Date(value);
   if (!Number.isFinite(date.getTime())) return '';
-  // A date in another year says which year (bug report L7).
-  const otherYear = date.getFullYear() !== new Date().getFullYear();
   return new Intl.DateTimeFormat(language === 'th' ? 'th-TH' : 'en-US', {
-    ...(otherYear ? { year: 'numeric' } : {}),
     month: 'short',
     day: 'numeric',
     hour: '2-digit',
@@ -198,12 +200,21 @@ const getLoadErrorKey = (error, fallback) => {
 };
 
 export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
-  const { t, i18n } = useTranslation();
+  const { t: translate, i18n } = useTranslation();
+  const t = (key, fallback) => {
+    if (key.startsWith('arena.')) {
+      return translate(key, arenaFallbacks[key.replace('arena.', '')] || fallback || key);
+    }
+    return translate(key, fallback);
+  };
 
   // States for Challenges Feed
   const [challenges, setChallenges] = useState([]);
+  const [leaderboard, setLeaderboard] = useState([]);
   const [feedError, setFeedError] = useState('');
   const [feedLoaded, setFeedLoaded] = useState(false);
+  const [leaderboardError, setLeaderboardError] = useState('');
+  const [leaderboardLoaded, setLeaderboardLoaded] = useState(false);
   const [actionError, setActionError] = useState('');
 
   // Mailbox States
@@ -215,14 +226,10 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
 
   // Editor Workspace Drawer States
   const [isEditorOpen, setIsEditorOpen] = useState(false);
-  // No theme scene over the code editor (UI review 2026-11-18).
-  usePauseThemeScene(isEditorOpen);
   const [activeTabs, setActiveTabs] = useState([]); // Array of challenge objects
   const [activeTabId, setActiveTabId] = useState(null);
   const [editorCode, setEditorCode] = useState("");
-  // { sep, lines } of descriptors from msg() or { raw }, drawn through t() below.
-  const [consoleOutput, setConsoleOutput] = useState(null);
-  const say = (...lines) => setConsoleOutput({ sep: '\n', lines });
+  const [consoleOutput, setConsoleOutput] = useState("");
   const [saveStatus, setSaveStatus] = useState(""); // saving, saved
   
   // Post Challenge Form States
@@ -231,16 +238,24 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
   const [postDesc, setPostDesc] = useState("");
   const [postReward, setPostReward] = useState(300);
   const [postTimeLimit, setPostTimeLimit] = useState(300);
-  // Posts left today and the allowed ranges, from the server (3 a day for a
-  // player; see server/competitivePosting.js). Null until loaded.
-  const [postQuota, setPostQuota] = useState(null);
-  const [postError, setPostError] = useState('');
   const [postTestCases, setPostTestCases] = useState(defaultPostTestCases);
-  // Lesson topics for "Generated โจทย์": up to MAX_TOPICS together, e.g.
-  // List + Loop (fix list item 5). They only steer generation - nothing about
-  // them is posted - so changing them leaves the form as it is.
-  const [selectedTopics, setSelectedTopics] = useState([challengeTemplates[0].category]);
-  const [topicLimitHit, setTopicLimitHit] = useState(false);
+  const [challengeTemplates, setChallengeTemplates] = useState([]);
+  const [selectedLessonTemplate, setSelectedLessonTemplate] = useState(null);
+  const [topicsError, setTopicsError] = useState('');
+  const [topicsReload, setTopicsReload] = useState(0);
+  useEffect(() => {
+    let cancelled = false;
+    setTopicsError('');
+    requestJson('/api/competitive/challenges/topics').then(topics => {
+      if (cancelled) return;
+      setChallengeTemplates(topics);
+      setSelectedLessonTemplate(current => topics.find(topic => topic.moduleId === current?.moduleId) || topics[0] || null);
+      if (!topics.length) setTopicsError(translate('competitiveArena.lessonTopics.empty'));
+    }).catch(() => {
+      if (!cancelled) setTopicsError(translate('competitiveArena.lessonTopics.loadFailed'));
+    });
+    return () => { cancelled = true; };
+  }, [topicsReload, translate]);
   const [isRunningTests, setIsRunningTests] = useState(false);
   const [now, setNow] = useState(Date.now());
 
@@ -266,7 +281,9 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
       const en = String(c.title_en || '').trim();
       if (en) return en;
     }
-    if (Number(c.is_test) === 1) return testChallengeTitle(c.title);
+    if (Number(c.is_test) === 1) {
+      return testChallengeTitle(c.title);
+    }
     return c.title;
   };
 
@@ -287,9 +304,7 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
       const challengeTitle = mail.title.replace("ผลการประลองโจทย์: ", ""); // i18n-ignore: matches the server's Thai mail text, not shown
       return t('competitiveArena.mail.title', { title: testChallengeTitle(challengeTitle) });
     }
-    // System mail carries both languages (title_en); one an administrator wrote
-    // has only its own text, which pickLocalized falls back to.
-    return pickLocalized(i18n.language, mail.title_en, mail.title);
+    return mail.title;
   };
 
   const getLocalizedMailContent = (mail) => {
@@ -304,7 +319,7 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
         title: testChallengeTitle(challengeMatch ? challengeMatch[1] : ""),
       });
     }
-    return pickLocalized(i18n.language, mail.content_en, mail.content);
+    return mail.content;
   };
 
   // Fetch mailbox list
@@ -342,32 +357,22 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
     }
   };
 
-  // The feed refresh only opens the first accepted tab when none is open, so it
-  // reads the open tab through a ref. Depending on activeTabId itself would
-  // refetch the feed every time the player switched tabs.
-  const activeTabIdRef = useRef(activeTabId);
-  useEffect(() => {
-    activeTabIdRef.current = activeTabId;
-  }, [activeTabId]);
-
   // Fetch challenges feed
-  const userId = user?.user_id;
-  const fetchChallenges = useCallback(async () => {
-    if (!userId) return;
+  const fetchChallenges = async () => {
+    if (!user) return;
     try {
-      const data = await requestJson(`/api/competitive/challenges?userId=${encodeURIComponent(userId)}`);
+      const data = await requestJson(`/api/competitive/challenges?userId=${encodeURIComponent(user.user_id)}`);
       if (!Array.isArray(data)) throw new Error('Invalid challenges response');
       setChallenges(data);
       setFeedError('');
       setFeedLoaded(true);
-      fetchMailbox(userId);
+      fetchMailbox(user.user_id);
       
       // Update active tabs if they were modified on the backend
       const acceptedChallenges = data.filter(c => Number(c.is_accepted) === 1);
       if (acceptedChallenges.length > 0) {
         setActiveTabs(acceptedChallenges);
-        if (!activeTabIdRef.current) {
-          activeTabIdRef.current = acceptedChallenges[0].challenge_id;
+        if (!activeTabId) {
           setActiveTabId(acceptedChallenges[0].challenge_id);
           setEditorCode(getInitialEditorCode(acceptedChallenges[0]));
         }
@@ -377,15 +382,28 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
       setFeedError(getLoadErrorKey(e, 'feedLoadError'));
       setFeedLoaded(true);
     }
-  }, [userId, fetchMailbox]);
+  };
 
-  // Keyed on the account id, not the user object: a coin or XP update replaces
-  // the object and used to refetch the whole feed. Switching accounts without
-  // a reload now refetches, which the old [user] also did but the timeout
-  // effect below did not.
+  const fetchLeaderboard = async () => {
+    if (!user) return;
+    try {
+      const data = await requestJson(`/api/competitive/leaderboard?userId=${encodeURIComponent(user.user_id)}`);
+      if (!Array.isArray(data)) throw new Error('Invalid arena leaderboard response');
+      setLeaderboard(data);
+      setLeaderboardError('');
+      setLeaderboardLoaded(true);
+    } catch (e) {
+      console.error("Error fetching arena leaderboard:", e);
+      setLeaderboardError(getLoadErrorKey(e, 'leaderboardLoadError'));
+    }
+  };
+
   useEffect(() => {
-    fetchChallenges();
-  }, [fetchChallenges]);
+    if (user) {
+      fetchChallenges();
+      fetchLeaderboard();
+    }
+  }, [user]);
 
   useEffect(() => {
     if (mailboxOpen && user?.user_id) {
@@ -400,17 +418,17 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
 
   useEffect(() => {
     if (isActiveExpired) {
-      say(msg('timeUpLost'));
+      setConsoleOutput(translate('competitiveArena.console.timeUpLost'));
       const syncTimeoutMailbox = async () => {
         await fetchChallenges();
-        if (userId) {
-          await fetchMailbox(userId);
+        if (user?.user_id) {
+          await fetchMailbox(user.user_id);
           setMailboxOpen(true);
         }
       };
       syncTimeoutMailbox();
     }
-  }, [isActiveExpired, activeTabId, fetchMailbox, fetchChallenges, userId]);
+  }, [isActiveExpired, activeTabId, fetchMailbox]);
 
   // Handle Tab Switch
   const handleTabChange = (challengeId) => {
@@ -422,7 +440,7 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
     if (target) {
       setEditorCode(getInitialEditorCode(target));
     }
-    setConsoleOutput(null);
+    setConsoleOutput("");
   };
 
   // Debounced auto-save draft code
@@ -496,10 +514,10 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
   const handleSubmitCode = async () => {
     if (!user || !activeTabId) return;
     if (isActiveExpired) {
-      say(msg('timeUpZero'));
+      setConsoleOutput(t('competitiveArena.console.timeUpZero'));
       return;
     }
-    say(msg('submitting'), msg('runningCases'));
+    setConsoleOutput(`${t('competitiveArena.console.submitting')}\n${t('competitiveArena.console.runningCases')}`);
     try {
       const res = await requestJson(`/api/competitive/challenges/${activeTabId}/submit`, {
         method: 'POST',
@@ -508,38 +526,39 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
       });
       if (res.success) {
         const creatorBonusLine = Number(res.creatorBonusCoins || 0) > 0
-          ? msg('creatorBonus', { coins: res.creatorBonusCoins })
-          : null;
-        say(
-          msg('submitted'),
-          msg('tests', { passed: res.passed, total: res.total }),
-          msg('finalScore', { score: res.score }),
-          msg('rewardMail', { coins: res.rewardCoins || 0 }),
+          ? t('competitiveArena.console.creatorBonus', { coins: res.creatorBonusCoins })
+          : '';
+        setConsoleOutput([
+          t('competitiveArena.console.submitted'),
+          t('competitiveArena.console.tests', { passed: res.passed, total: res.total }),
+          t('competitiveArena.console.finalScore', { score: res.score }),
+          t('competitiveArena.console.rewardMail', { coins: res.rewardCoins || 0 }),
           creatorBonusLine,
-          buildAiReviewLine(res.breakdown),
-          buildScoreLine(res.breakdown),
-          res.feedback ? msg('feedback', { text: res.feedback }) : null,
-        );
+          buildAiReviewLine(res.breakdown, t),
+          buildScoreLine(res.breakdown, t),
+          res.feedback ? t('competitiveArena.console.feedback', { text: res.feedback }) : '',
+        ].filter(Boolean).join('\n'));
         await fetchChallenges();
+        await fetchLeaderboard();
         await fetchMailbox(user.user_id);
         setIsEditorOpen(false);
         setMailboxOpen(true);
       } else {
-        say(msg('error', { message: res.error }));
+        setConsoleOutput(t('competitiveArena.console.error', { message: res.error }));
       }
     } catch (error) {
-      say({ k: 'competitiveArena.console.error', o: { message: error.detail || error.message || t('competitiveArena.console.connFailed') } });
+      setConsoleOutput(t('competitiveArena.console.error', { message: error.detail || error.message || t('competitiveArena.console.connFailed') }));
     }
   };
 
   const handleRunTests = async () => {
     if (!user || !activeTabId) return;
     if (isActiveExpired) {
-      say(msg('timeUpNoRun'));
+      setConsoleOutput(t('competitiveArena.console.timeUpNoRun'));
       return;
     }
     setIsRunningTests(true);
-    say(msg('runningServer'));
+    setConsoleOutput(t('competitiveArena.console.runningServer'));
 
     try {
       const data = await requestJson(`/api/competitive/challenges/${activeTabId}/run-tests`, {
@@ -548,16 +567,18 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
         body: JSON.stringify({ user_id: user.user_id, code: editorCode })
       });
       if (!data.success) {
-        setConsoleOutput({ sep: '\n', lines: [{ k: 'competitiveArena.console.error', o: { message: data.error || t('competitiveArena.console.runFailed') } }] });
+        setConsoleOutput(t('competitiveArena.console.error', { message: data.error || t('competitiveArena.console.runFailed') }));
         return;
       }
 
-      setConsoleOutput({
-        sep: '\n\n',
-        lines: [msg('runComplete', { passed: data.passed, total: data.total }), msg('runNote')],
-      });
+      const lines = [
+        t('competitiveArena.console.runComplete', { passed: data.passed, total: data.total }),
+        t('competitiveArena.console.runNote'),
+      ];
+
+      setConsoleOutput(lines.join('\n\n'));
     } catch (error) {
-      say({ k: 'competitiveArena.console.error', o: { message: error.detail || t('competitiveArena.console.runConnFailed') } });
+      setConsoleOutput(t('competitiveArena.console.error', { message: error.detail || t('competitiveArena.console.runConnFailed') }));
     } finally {
       setIsRunningTests(false);
     }
@@ -590,7 +611,7 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
         method: 'POST'
       });
       if (data.success) {
-        toast(t('competitiveArena.summaryDone'), 'success');
+        alert(t('competitiveArena.summaryDone'));
         fetchChallenges();
         fetchMailbox(user.user_id);
       }
@@ -601,22 +622,9 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
   };
 
   // Post a New Challenge from the Feed creator box
-  const fetchPostQuota = useCallback(async () => {
-    try {
-      setPostQuota(await requestJson('/api/competitive/post-quota'));
-    } catch {
-      // The form still works without it; the server enforces the limit anyway.
-    }
-  }, []);
-
-  useEffect(() => {
-    if (showPostForm) fetchPostQuota();
-  }, [showPostForm, fetchPostQuota]);
-
   const handleCreatePost = async (e) => {
     e.preventDefault();
     if (!postTitle || !postDesc) return;
-    setPostError('');
     let normalizedTestCases = postTestCases
       .map((testCase) => ({
         input: String(testCase.input || ''),
@@ -624,9 +632,8 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
       }))
       .filter((testCase) => testCase.expected.trim() !== '');
 
-    // The server refuses the same: with one input, printing the answer passes.
-    if (new Set(normalizedTestCases.map((testCase) => testCase.input.trim())).size < 2) {
-      setPostError(t('competitiveArena.needTwoCases'));
+    if (normalizedTestCases.length === 0) {
+      alert(t('competitiveArena.needOneCase'));
       return;
     }
     
@@ -653,13 +660,9 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
       setShowPostForm(false);
       setActionError('');
       fetchChallenges();
-      fetchPostQuota();
     } catch(e) {
       console.error("Error creating post:", e);
-      // The server's own reason (out-of-range reward, daily limit reached) is
-      // already in the player's language; anything else gets the general text.
-      setPostError(e?.kind === 'http' && e.detail ? e.detail : t(`arena.${getLoadErrorKey(e, 'actionFailed')}`));
-      fetchPostQuota();
+      setActionError(getLoadErrorKey(e, 'actionFailed'));
     }
   };
 
@@ -703,28 +706,14 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
     setPostTestCases((cases) => cases.length > 1 ? cases.filter((_, caseIndex) => caseIndex !== index) : cases);
   };
 
-  // Picking a topic used to wipe the title, description and test cases, so
-  // trying a second topic lost what had been written. It no longer touches
-  // the form; the last topic cannot be cleared, there is always one.
-  const toggleTopic = (category) => {
-    setTopicLimitHit(false);
-    setSelectedTopics((current) => {
-      if (current.includes(category)) {
-        return current.length > 1 ? current.filter((item) => item !== category) : current;
-      }
-      if (current.length >= MAX_TOPICS) {
-        setTopicLimitHit(true);
-        return current;
-      }
-      // Keep the list's own order whatever the click order was.
-      return challengeTemplates.map((item) => item.category).filter((item) => item === category || current.includes(item));
-    });
+  const applyChallengeTemplate = (template) => {
+    setSelectedLessonTemplate(template);
+    setPostTitle("");
+    setPostDesc("");
+    setPostReward(300);
+    setPostTimeLimit(300);
+    setPostTestCases(defaultPostTestCases);
   };
-  const selectedTemplates = challengeTemplates.filter((template) => selectedTopics.includes(template.category));
-  const topicLabel = selectedTopics.join(' + ');
-  const consoleText = consoleOutput
-    ? consoleOutput.lines.filter(Boolean).map((line) => (line.k ? t(line.k, line.o) : line.raw)).join(consoleOutput.sep)
-    : '';
 
   return (
     <div className={`${!isEditorOpen ? 'mode-entry mode-entry--competitive ' : ''}min-h-screen bg-pysim-surface text-slate-800 flex flex-col font-sans antialiased overflow-x-hidden relative`}>
@@ -732,63 +721,56 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
       <ModeEntryHeader mode="competitive" user={user} onLogout={onLogout}>
         <button type="button" className="mode-entry-button relative" data-tour="competitive-mailbox" onClick={() => setMailboxOpen(true)} aria-label={`${t('arena.mailboxTitle')} (${unreadCount})`} title={t('arena.mailboxTitle')}>
           <Mail aria-hidden="true" /><span className="app-action-label">{t('arena.mailboxTitle')}</span>
-          {unreadCount > 0 && <span className="absolute -right-1 -top-1 rounded-full bg-rose-600 px-1.5 text-label text-white">{unreadCount}</span>}
+          {unreadCount > 0 && <span className="absolute -right-1 -top-1 rounded-full bg-rose-600 px-1.5 text-[10px] text-white">{unreadCount}</span>}
         </button>
       </ModeEntryHeader>
+
+      <div data-mode-transition-content className="mode-entry-intro mx-auto mb-6 flex w-full max-w-6xl flex-wrap items-center justify-between gap-4 px-4">
+        <div data-tour="competitive-intro" className="flex items-center gap-3 rounded-2xl border border-blue-100 bg-white px-4 py-3 shadow-sm">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600 text-white">
+            <Trophy className="h-5 w-5" />
+          </span>
+          <div>
+            <h1 className={!isEditorOpen ? "mode-entry-title text-slate-800" : "text-sm font-black text-slate-800"}>Competitive Arena</h1>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-blue-500">{t('competitiveArena.subtitle')}</p>
+          </div>
+        </div>
+
+        <div data-tour="competitive-scoring" className={`${!isEditorOpen ? 'flex flex-wrap' : 'grid grid-cols-3'} gap-2 text-[10px] font-black uppercase text-slate-500`}>
+          {scoringRubric.map((item) => {
+            const Icon = item.icon;
+            return (
+              <div key={item.key} className={`flex items-center gap-2 rounded-xl px-3 py-2 ${item.bg}`}>
+                <Icon className={`h-3.5 w-3.5 ${item.color}`} />
+                <span>{t(`competitiveArena.rubric.${item.key}`, { weight: item.weight })}</span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
 
       {/* Lumi's first-visit tour (Person 3, docs/handoff-to-person-1.md); kept
           off while the editor drawer is open. */}
       <TourHost tourId="competitive-feed" user={user} autoStart={!isEditorOpen && feedLoaded} />
 
       {/* 2. BODY CONTENT (SPLIT-SCREEN DRAWER LAYOUT) */}
-      <div data-mode-transition-content className="mode-entry-feed max-w-6xl mx-auto w-full flex-1 flex relative px-4 pt-6">
+      <div data-mode-transition-content className="mode-entry-feed max-w-6xl mx-auto w-full flex-1 flex relative px-4">
         
         {/* LEFT COLUMN: SOCIAL FEED (50% or 100%) */}
         <div className={`transition-all duration-300 flex flex-col items-center overflow-y-auto ${isEditorOpen ? 'w-full md:w-1/2 pr-0 md:pr-4' : 'w-full'}`}>
           <div className="w-full space-y-6">
             
             {/* POST CHALLENGE BOX (like Facebook write post) */}
-            {/* The page title, the scoring rule and "post a problem" are one
-                card: the title used to be a separate floating chip above it,
-                and a "top players" box and a count heading sat between it and
-                the problems (UI review 2026-11-18, user's request). The full
-                ranking is on the site leaderboard page. */}
-            <div className="mode-entry-card bg-white border border-slate-200 rounded-3xl p-5 shadow-sm">
-              <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 pb-4">
-                <div data-tour="competitive-intro" className="flex min-w-0 items-center gap-3">
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white">
-                    <Trophy className="h-5 w-5" aria-hidden="true" />
-                  </span>
-                  <div className="min-w-0">
-                    <h1 className={!isEditorOpen ? "mode-entry-title text-slate-800" : "text-lg font-black text-slate-800"}>{t('competitiveArena.arenaTitle')}</h1>
-                    <p className="text-sm font-semibold text-blue-600">{t('competitiveArena.subtitle')}</p>
-                  </div>
+            <div data-tour="competitive-post" className="mode-entry-card bg-white border border-slate-200 rounded-3xl p-5 shadow-sm">
+              <div className="flex items-center space-x-3 mb-4">
+                <div className="w-10 h-10 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-center">
+                  <User className="h-4 w-4 text-slate-400" />
                 </div>
-                <div data-tour="competitive-scoring" className="flex flex-wrap gap-2 text-label font-bold text-slate-600">
-                  {scoringRubric.map((item) => {
-                    const Icon = item.icon;
-                    return (
-                      <div key={item.key} className={`flex items-center gap-2 rounded-xl px-3 py-2 ${item.bg}`}>
-                        <Icon className={`h-3.5 w-3.5 ${item.color}`} aria-hidden="true" />
-                        <span>{t(`competitiveArena.rubric.${item.key}`, { weight: item.weight })}</span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-              <div data-tour="competitive-post" className={`flex flex-wrap items-center justify-between gap-3 pt-4 ${showPostForm ? 'mb-4' : ''}`}>
-                <div className="min-w-0">
-                  <p className="text-sm font-bold text-slate-800">{t('competitiveArena.postPrompt')}</p>
-                  <p className="text-xs text-slate-500">{t('competitiveArena.postHint')}</p>
-                </div>
-                <button
-                  type="button"
+                <button 
                   onClick={() => setShowPostForm(!showPostForm)}
-                  aria-expanded={showPostForm}
-                  className="mode-entry-action inline-flex items-center gap-2 rounded-xl border border-blue-200 bg-white px-4 py-2.5 text-sm font-bold text-blue-700 transition-colors hover:bg-blue-50"
+                  className="mode-entry-action flex-1 text-left px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-400 text-xs font-bold hover:bg-slate-100 transition-colors"
                 >
-                  {showPostForm ? <X className="h-4 w-4" aria-hidden="true" /> : <PlusCircle className="h-4 w-4" aria-hidden="true" />}
-                  {showPostForm ? t('competitiveArena.close') : t('arena.postChallenge')}
+                  {t('arena.postChallenge')}...
                 </button>
               </div>
 
@@ -804,53 +786,39 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
                     <div className="rounded-2xl border border-blue-100 bg-blue-50/50 p-4">
                       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
                         <div>
-                          <p id="topic-picker-label" className="text-label font-black uppercase tracking-widest text-blue-600">{t('competitiveArena.topicLabel')}</p>
-                          <p className="mt-1 text-label font-semibold text-slate-500">
-                            {t('competitiveArena.topicHint', { max: MAX_TOPICS })}
-                          </p>
+                          <p className="text-[10px] font-black uppercase tracking-widest text-blue-600">{t('competitiveArena.lessonTopics.label')}</p>
+                          <p className="mt-1 text-[11px] font-semibold text-slate-500">{t('competitiveArena.lessonTopics.hint')}</p>
                         </div>
-                        <div className="rounded-xl bg-white px-3 py-2 text-label font-black uppercase tracking-widest text-blue-600 ring-1 ring-blue-100" aria-live="polite">
-                          {topicLabel}
+                        <div className="rounded-xl bg-white px-3 py-2 text-[10px] font-black uppercase tracking-widest text-blue-600 ring-1 ring-blue-100">
+                          {selectedLessonTemplate?.title}
                         </div>
                       </div>
-                      <div role="group" aria-labelledby="topic-picker-label" className="flex flex-wrap gap-2">
-                        {challengeTemplates.map((template) => {
-                          const picked = selectedTopics.includes(template.category);
-                          return (
-                            <button
-                              key={template.category}
-                              type="button"
-                              aria-pressed={picked}
-                              onClick={() => toggleTopic(template.category)}
-                              className={`inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-label font-black transition-colors ${picked ? 'border-blue-500 bg-blue-600 text-white' : 'border-blue-100 bg-white text-slate-600 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700'}`}
-                            >
-                              {picked ? <Check className="h-3 w-3" aria-hidden="true" /> : null}
-                              {template.category}
-                            </button>
-                          );
-                        })}
-                      </div>
-                      {topicLimitHit ? (
-                        <p role="status" className="mt-2 text-label font-bold text-amber-700">
-                          {t('competitiveArena.topicLimit', { max: MAX_TOPICS })}
-                        </p>
-                      ) : null}
-                      <ul className="mt-3 space-y-1 rounded-xl bg-white/80 px-3 py-2 text-label font-semibold leading-relaxed text-slate-500 ring-1 ring-blue-100">
-                        {selectedTemplates.map((template) => (
-                          <li key={template.category}><span className="font-black text-slate-700">{template.category}:</span> {t(template.guide)}</li>
+                      {topicsError && <p role="alert" className="mb-3 text-sm text-red-700">{topicsError} <button type="button" onClick={() => setTopicsReload(value => value + 1)} className="underline">{t('competitiveArena.lessonTopics.retry')}</button></p>}
+                      {!topicsError && !challengeTemplates.length && <p role="status">{t('competitiveArena.lessonTopics.loading')}</p>}
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                        {challengeTemplates.map((template) => (
+                          <button
+                            key={template.moduleId}
+                            type="button"
+                            onClick={() => applyChallengeTemplate(template)}
+                            aria-pressed={selectedLessonTemplate?.moduleId === template.moduleId}
+                            className={`rounded-xl border px-3 py-2 text-left text-xs font-bold leading-relaxed transition-colors ${selectedLessonTemplate?.moduleId === template.moduleId ? 'border-blue-500 bg-blue-600 text-white' : 'border-blue-100 bg-white text-slate-600 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700'}`}
+                          >
+                            {t('competitiveArena.lessonTopics.chapter', { n: template.number, title: template.title })}
+                          </button>
                         ))}
-                      </ul>
+                      </div>
+                      <p className="mt-3 rounded-xl bg-white/80 px-3 py-2 text-[11px] font-semibold leading-relaxed text-slate-500 ring-1 ring-blue-100">
+                        {selectedLessonTemplate?.guide}
+                      </p>
                     </div>
 
-                    <CompetitiveGenerator topics={selectedTopics} onApply={draft => {
+                    <CompetitiveGenerator key={selectedLessonTemplate?.moduleId || 'loading'} moduleId={selectedLessonTemplate?.moduleId} disabled={!selectedLessonTemplate} topic={selectedLessonTemplate?.title || t('competitiveArena.lessonTopics.pick')} onApply={draft => {
                       setPostTitle(draft.title); setPostDesc(draft.description); setPostTestCases(draft.testCases);
-                      // Drafts from before the server suggested terms have none.
-                      if (Number(draft.rewardCoins) > 0) setPostReward(Number(draft.rewardCoins));
-                      if (Number(draft.timeLimitSec) > 0) setPostTimeLimit(Number(draft.timeLimitSec));
                     }} />
 
                     <div>
-                      <label className="block text-label font-black uppercase text-slate-400 mb-1">{t('arena.postTitle')}</label>
+                      <label className="block text-[10px] font-black uppercase text-slate-400 mb-1">{t('arena.postTitle')}</label>
                       <input 
                         type="text" 
                         required 
@@ -861,7 +829,7 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
                       />
                     </div>
                     <div>
-                      <label className="block text-label font-black uppercase text-slate-400 mb-1">{t('arena.postDesc')}</label>
+                      <label className="block text-[10px] font-black uppercase text-slate-400 mb-1">{t('arena.postDesc')}</label>
                       <textarea 
                         required
                         value={postDesc}
@@ -874,26 +842,18 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
 
                     <div className="grid grid-cols-2 gap-4">
                       <div>
-                        <label className="block text-label font-black uppercase text-slate-400 mb-1">{t('arena.rewardCoins')}</label>
-                        <input
-                          type="number"
-                          min={postQuota?.reward?.min ?? 50}
-                          max={postQuota?.reward?.max ?? 1000}
-                          step={1}
-                          required
+                        <label className="block text-[10px] font-black uppercase text-slate-400 mb-1">{t('arena.rewardCoins')}</label>
+                        <input 
+                          type="number" 
                           value={postReward}
                           onChange={(e) => setPostReward(Number(e.target.value))}
                           className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs text-slate-700 focus:outline-none"
                         />
                       </div>
                       <div>
-                        <label className="block text-label font-black uppercase text-slate-400 mb-1">{t('arena.timeRemaining')} (s)</label>
-                        <input
-                          type="number"
-                          min={postQuota?.timeLimit?.min ?? 60}
-                          max={postQuota?.timeLimit?.max ?? 7200}
-                          step={1}
-                          required
+                        <label className="block text-[10px] font-black uppercase text-slate-400 mb-1">{t('arena.timeRemaining')} (s)</label>
+                        <input 
+                          type="number" 
                           value={postTimeLimit}
                           onChange={(e) => setPostTimeLimit(Number(e.target.value))}
                           className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs text-slate-700 focus:outline-none"
@@ -901,16 +861,7 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
                       </div>
                     </div>
 
-                    <p className="text-label font-semibold text-slate-500">
-                      {t('competitiveArena.postRanges', {
-                        rewardMin: postQuota?.reward?.min ?? 50,
-                        rewardMax: (postQuota?.reward?.max ?? 1000).toLocaleString(),
-                        timeMin: postQuota?.timeLimit?.min ?? 60,
-                        timeMax: (postQuota?.timeLimit?.max ?? 7200).toLocaleString(),
-                      })}
-                    </p>
-
-                    <div className="rounded-2xl border border-amber-100 bg-amber-50/70 px-4 py-3 text-label font-bold leading-relaxed text-amber-800">
+                    <div className="rounded-2xl border border-amber-100 bg-amber-50/70 px-4 py-3 text-[11px] font-bold leading-relaxed text-amber-800">
                       {t('competitiveArena.posterBonusPreview', { n: Math.max(10, Math.round(Number(postReward || 0) * 0.15)) })}
                     </div>
 
@@ -957,7 +908,7 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
                               <div className="min-h-[266px] rounded-2xl border border-slate-200 bg-white p-5">
                                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                                   <div>
-                                    <p className="text-xs font-black text-blue-600">{t('competitiveArena.input')}</p>
+                                    <p className="text-xs font-black uppercase tracking-widest text-blue-600">{t('competitiveArena.input')}</p>
                                   </div>
                                   <button
                                     type="button"
@@ -995,7 +946,7 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
 
                               <div className="min-h-[266px] rounded-2xl border border-emerald-200 bg-emerald-50 p-5">
                                 <label className="block">
-                                  <span className="mb-4 block text-xs font-black text-emerald-700">
+                                  <span className="mb-4 block text-xs font-black uppercase tracking-widest text-emerald-700">
                                     {t('competitiveArena.expectedOutput')}
                                   </span>
                                   <textarea
@@ -1014,22 +965,9 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
                       </div>
                     </div>
 
-                    {postError && (
-                      <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">{postError}</div>
-                    )}
-
-                    {postQuota && !postQuota.unlimited && (
-                      <p className={`text-center text-xs font-bold ${postQuota.remaining > 0 ? 'text-slate-500' : 'text-red-600'}`}>
-                        {postQuota.remaining > 0
-                          ? t('competitiveArena.postsLeftToday', { remaining: postQuota.remaining, limit: postQuota.limit })
-                          : t('competitiveArena.postsUsedUp', { limit: postQuota.limit })}
-                      </p>
-                    )}
-
-                    <button
+                    <button 
                       type="submit"
-                      disabled={postQuota != null && !postQuota.unlimited && postQuota.remaining <= 0}
-                      className="w-full flex items-center justify-center space-x-2 py-3 bg-blue-600 hover:bg-blue-500 active:scale-[0.98] text-white rounded-xl font-bold text-xs tracking-wider uppercase transition-all shadow-md shadow-blue-500/10 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none disabled:active:scale-100"
+                      className="w-full flex items-center justify-center space-x-2 py-3 bg-blue-600 hover:bg-blue-500 active:scale-[0.98] text-white rounded-xl font-bold text-xs tracking-wider uppercase transition-all shadow-md shadow-blue-500/10"
                     >
                       <PlusCircle className="h-4 w-4" />
                       <span>{t('arena.postSubmit')}</span>
@@ -1040,6 +978,27 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
             </div>
 
             {actionError && <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 px-5 py-3 text-sm font-semibold text-red-700">{t(`arena.${actionError}`)}</div>}
+            {leaderboardError && <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 px-5 py-3 text-sm font-semibold text-red-700">{t(`arena.${leaderboardError}`)} <button type="button" className="underline" onClick={fetchLeaderboard}>{t('arena.retry')}</button></div>}
+            {!leaderboardError && !leaderboardLoaded && <SkeletonLoading variant="cards" label={t('arena.leaderboardLoading')} />}
+            {!leaderboardError && leaderboardLoaded && leaderboard.length === 0 && <div className="rounded-2xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-500">{t('arena.leaderboardEmpty')}</div>}
+            {!leaderboardError && leaderboard.length > 0 && (
+              <div className="grid gap-3 md:grid-cols-3">
+                {leaderboard.slice(0, 3).map((entry, index) => (
+                  <div key={`${entry.user_id}-${entry.challenge_id}-${index}`} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                    <div className="mb-2 flex items-center justify-between">
+                      <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">Rank {index + 1}</span>
+                      <Trophy className={`h-4 w-4 ${index === 0 ? 'text-amber-500' : 'text-slate-400'}`} />
+                    </div>
+                    <p className="truncate text-sm font-black text-slate-800">{entry.username || 'Coder'}</p>
+                    <p className="mt-1 truncate text-[11px] font-medium text-slate-500">
+                      {t('competitiveArena.leaderboardCard.stats', { n: Number(entry.challenge_count || 0), avg: Number(entry.avg_score || 0) })}
+                    </p>
+                    <p className="mt-3 text-xl font-black text-blue-600">{t('competitiveArena.leaderboardCard.total', { score: Number(entry.score || 0).toLocaleString() })}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+
             {/* FEED ACTIVE POSTS LIST */}
             {!feedLoaded ? (
               <SkeletonLoading variant="list" label={t('arena.feedLoading')} />
@@ -1068,12 +1027,12 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
                         </div>
                         <div>
                           <span className="block text-xs font-bold text-slate-700">{c.creator_name}</span>
-                          <span className="block text-label text-slate-500 font-semibold">
-                            {t('competitiveArena.card.challenge')} #{c.challenge_id} • {c.is_test ? t('competitiveArena.card.sourceTest') : String(c.creator_role || '').toLowerCase() === 'admin' ? t('competitiveArena.card.sourceAdmin') : t('competitiveArena.card.sourcePlayer')}
+                          <span className="block text-[8px] text-slate-400 font-bold uppercase tracking-wider">
+                            Challenge #{c.challenge_id} • {c.is_test ? "SYSTEM TEST CHALLENGE" : String(c.creator_role || '').toLowerCase() === 'admin' ? "ADMIN CHALLENGE" : "USER CONTRIBUTOR"}
                           </span>
                         </div>
                       </div>
-                      <div className="flex flex-wrap items-center justify-end gap-2 text-label font-black uppercase">
+                      <div className="flex flex-wrap items-center justify-end gap-2 text-[10px] font-black uppercase">
                         {scopeMeta && ScopeIcon && (
                           <span className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 ${scopeMeta.className}`}>
                             <ScopeIcon className="h-3 w-3" />
@@ -1083,7 +1042,7 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
                         <span className="rounded-full bg-blue-50 px-3 py-1 text-blue-600">
                           {t('competitiveArena.card.accepted', { n: Number(c.active_count || 0) })}
                         </span>
-                        <span className="rounded-full bg-emerald-50 px-3 py-1 text-emerald-700">
+                        <span className="rounded-full bg-emerald-50 px-3 py-1 text-emerald-600">
                           {t('competitiveArena.card.submitted', { n: Number(c.submission_count || 0) })}
                         </span>
                       </div>
@@ -1092,9 +1051,9 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
                     {/* Challenge contents */}
                     <div className="p-5 space-y-4">
                       <h3 className="text-sm font-black text-slate-800">{getLocalizedTitle(c)}</h3>
-                      <p className="text-xs text-slate-500 leading-relaxed font-medium whitespace-pre-wrap"><InlineCodeText text={getLocalizedDesc(c)} /></p>
+                      <p className="text-xs text-slate-500 leading-relaxed font-medium whitespace-pre-wrap">{getLocalizedDesc(c)}</p>
                       
-                      <div className="flex items-center space-x-6 text-label text-slate-500 font-bold">
+                      <div className="flex items-center space-x-6 text-[10px] text-slate-400 font-bold">
                         <span className="flex items-center space-x-1">
                           <Award className="h-3.5 w-3.5 text-yellow-500" />
                           <span className="text-slate-600">{c.reward} {t('competitiveArena.card.coins')}</span>
@@ -1106,9 +1065,7 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
                             {c.is_test ? t('arena.unlimitedTime') : `${t('arena.timeRemaining')}: ${formatChallengeTimeLimit(c.time_limit, t)}`}
                           </span>
                         </span>
-                        {/* A test challenge never closes (its date is set far ahead), so
-                            it shows only "no time limit" (bug report L7). */}
-                        {c.expires_at && Number(c.is_test) !== 1 && (
+                        {c.expires_at && (
                           <span className="flex items-center space-x-1">
                             <CalendarDays className="h-3.5 w-3.5 text-violet-500" />
                             <span className="text-slate-600">
@@ -1125,18 +1082,29 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
                           </span>
                         )}
                       </div>
+                      <div className="grid gap-2 sm:grid-cols-3">
+                        {scoringRubric.map((item) => {
+                          const Icon = item.icon;
+                          return (
+                            <div key={item.key} className="flex items-center gap-2 rounded-xl border border-slate-100 bg-slate-50 px-3 py-2">
+                              <Icon className={`h-3.5 w-3.5 ${item.color}`} />
+                              <span className="text-[10px] font-black uppercase text-slate-500">{t(`competitiveArena.rubric.${item.key}`, { weight: item.weight })}</span>
+                            </div>
+                          );
+                        })}
+                      </div>
                       {testCases.length > 0 && (
                         <div className="rounded-2xl border border-blue-100 bg-blue-50/60 p-3">
-                          <div className="mb-2 flex items-center gap-2 text-label font-black uppercase tracking-widest text-blue-600">
+                          <div className="mb-2 flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-blue-600">
                             <ListChecks className="h-3.5 w-3.5" />
-                            {t('competitiveArena.card.caseCount', { n: testCases.length })}
+                            {testCases.length} Test Case{testCases.length > 1 ? 's' : ''}
                           </div>
                           <div className="grid gap-2 md:grid-cols-2">
                             {testCases.slice(0, 2).map((testCase, index) => (
-                              <div key={index} className="rounded-xl bg-white/80 p-3 text-label font-semibold text-slate-500 ring-1 ring-blue-100">
-                                <div className="mb-1 text-slate-400">{t('competitiveArena.card.caseN', { n: index + 1 })}</div>
-                                <div className="truncate">{t('competitiveArena.card.inputShort')}: {testCase.input || t('competitiveArena.card.empty')}</div>
-                                <div className="truncate">{t('competitiveArena.card.expectedShort')}: {testCase.expected || testCase.output || t('competitiveArena.card.empty')}</div>
+                              <div key={index} className="rounded-xl bg-white/80 p-3 text-[11px] font-semibold text-slate-500 ring-1 ring-blue-100">
+                                <div className="mb-1 text-slate-400">Case {index + 1}</div>
+                                <div className="truncate">Input: {testCase.input || '(empty)'}</div>
+                                <div className="truncate">Expected: {testCase.expected || testCase.output || '(empty)'}</div>
                               </div>
                             ))}
                           </div>
@@ -1149,11 +1117,10 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
                       
                       <div className="flex items-center space-x-3">
                         {/* ACCEPT CHALLENGE / ACCEPTED BUTTON */}
-                        {c.created_by != null && Number(c.created_by) === Number(user?.user_id) ? (
-                          // The server refuses your own challenge (the reward is paid by the
-                          // system, so solving it would be paying yourself).
-                          <div className="px-4 py-2 bg-slate-100 text-slate-600 border border-slate-200 rounded-xl text-xs font-black select-none">
-                            {t('competitiveArena.ownChallenge')}
+                        {Number(c.is_submitted) === 1 ? (
+                          <div className="px-4 py-2 bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-xl text-xs font-black flex items-center space-x-1.5 select-none">
+                            <CheckCircle className="h-3.5 w-3.5" />
+                            <span>{t('arena.submitted')}</span>
                           </div>
                         ) : Number(c.is_accepted) === 1 ? (
                           <button 
@@ -1163,26 +1130,6 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
                             <Play className="h-3 w-3 fill-blue-600 text-blue-600" />
                             <span>{t('arena.accepted')}</span>
                           </button>
-                        ) : Number(c.is_submitted) === 1 && Number(c.is_solved) === 1 && Number(c.is_test) !== 1 ? (
-                          <div className="px-4 py-2 bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-xl text-xs font-black flex items-center space-x-1.5 select-none">
-                            <CheckCircle className="h-3.5 w-3.5" />
-                            <span>{t('arena.submitted')}</span>
-                          </div>
-                        ) : Number(c.is_submitted) === 1 ? (
-                          // Not passed yet, or a test challenge: the server takes
-                          // another answer after accepting again (bug report L6).
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs font-bold text-slate-500">
-                              {Number(c.is_solved) === 1 ? t('arena.submitted') : t('competitiveArena.card.notPassedYet')}
-                            </span>
-                            <button
-                              onClick={() => handleAcceptChallenge(c)}
-                              className="mode-entry-action px-4 py-2 bg-blue-600 hover:bg-blue-500 active:scale-[0.98] text-white rounded-xl text-xs font-black flex items-center space-x-1.5 transition-all shadow-sm"
-                            >
-                              <Play className="h-3 w-3 fill-white text-white" />
-                              <span>{t('competitiveArena.card.tryAgain')}</span>
-                            </button>
-                          </div>
                         ) : (
                           <button 
                             onClick={() => handleAcceptChallenge(c)}
@@ -1193,10 +1140,8 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
                           </button>
                         )}
 
-                        {/* Ends a test challenge at once. An admin tool: the server only
-                            accepts it from an admin (auth middleware, /force-summary),
-                            so students no longer see a red button they cannot use. */}
-                        {Number(c.is_test) === 1 && user?.role === 'admin' && (
+                        {/* INSTANT SUMMARY BUTTON (Only visible on test challenges) */}
+                        {Number(c.is_test) === 1 && (
                           <button
                             onClick={() => handleForceSummary(c.challenge_id)}
                             className="px-4 py-2 bg-rose-600 hover:bg-rose-500 active:scale-[0.98] text-white rounded-xl text-xs font-black flex items-center space-x-1 transition-all shadow-sm"
@@ -1210,7 +1155,7 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
 
                       {/* Solver count */}
                       <div className="flex items-center">
-                        <span className="text-label text-slate-500 font-bold">
+                        <span className="text-[10px] text-slate-400 font-bold">
                           {t('competitiveArena.card.footer', { id: c.challenge_id, active: Number(c.active_count || 0), done: Number(c.submission_count || 0) })}
                         </span>
                       </div>
@@ -1252,9 +1197,9 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
                       >
                         <span className="max-w-[120px] truncate">{getLocalizedTitle(tab)}</span>
                         {Number(tab.is_test) === 1 ? (
-                          <span className="text-label text-amber-600 font-bold">{t('competitiveArena.time.tabTest')}</span>
+                          <span className="text-[9px] text-amber-600 font-bold">{t('competitiveArena.time.tabTest')}</span>
                         ) : (
-                          <span className={`text-label font-black ${tabExpired ? 'text-rose-600' : 'text-blue-600'}`}>
+                          <span className={`text-[9px] font-black ${tabExpired ? 'text-rose-600' : 'text-blue-600'}`}>
                             {tabExpired ? t('competitiveArena.time.tabUp') : `(${formatRemainingTime(tabRemaining, t)})`}
                           </span>
                         )}
@@ -1264,7 +1209,7 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
                 </div>
 
                 {activeTabId && (
-                  <div className={`mr-2 rounded-lg px-3 py-1.5 text-label font-black uppercase tracking-widest ${isActiveExpired ? 'bg-rose-50 text-rose-600' : 'bg-blue-50 text-blue-600'}`}>
+                  <div className={`mr-2 rounded-lg px-3 py-1.5 text-[10px] font-black uppercase tracking-widest ${isActiveExpired ? 'bg-rose-50 text-rose-600' : 'bg-blue-50 text-blue-600'}`}>
                     {isActiveExpired ? t('competitiveArena.time.up') : t('competitiveArena.time.remaining', { time: formatRemainingTime(remainingSeconds, t) })}
                   </div>
                 )}
@@ -1288,7 +1233,7 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
                     
                     {/* Draft status */}
                     {saveStatus && (
-                      <span className="absolute right-4 top-4 z-40 px-2.5 py-1 rounded bg-slate-50/90 border border-slate-200 text-label font-bold tracking-widest text-slate-400 uppercase select-none shadow-sm">
+                      <span className="absolute right-4 top-4 z-40 px-2.5 py-1 rounded bg-slate-50/90 border border-slate-200 text-[9px] font-bold tracking-widest text-slate-400 uppercase select-none shadow-sm">
                         {saveStatus === 'saving' ? t('arena.saving') : saveStatus === 'error' ? t('arena.draftSaveError') : t('arena.saved')}
                       </span>
                     )}
@@ -1305,7 +1250,7 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
                         domReadOnly: isActiveExpired,
                         fontSize: 13,
                         lineHeight: 20,
-                        fontFamily: EDITOR_FONT_FAMILY,
+                        fontFamily: 'Fira Code, Source Code Pro, monospace',
                         padding: { top: 16 }
                       }}
                     />
@@ -1322,13 +1267,13 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
                   {/* Test Console Log Output area */}
                   <div className="h-44 bg-slate-50 border-t border-slate-200 flex flex-col">
                     <div className="h-8 border-b border-slate-200 px-4 flex items-center justify-between bg-slate-100/60">
-                      <span className="text-label font-black text-slate-400 uppercase tracking-widest">
+                      <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest">
                         {t('arena.codeOutput')}
                       </span>
                     </div>
                     <textarea
                       readOnly
-                      value={consoleText || t('arena.codeOutputPlaceholder')}
+                      value={consoleOutput || t('arena.codeOutputPlaceholder')}
                       className="flex-1 bg-slate-50 text-slate-600 px-4 py-3 text-xs font-mono resize-none focus:outline-none placeholder-slate-400"
                     />
                   </div>
@@ -1429,8 +1374,8 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
                           <span className={`text-xs font-black ${isClaimed ? 'text-slate-400' : 'text-slate-700'}`}>
                             {getLocalizedMailTitle(mail)}
                           </span>
-                          <span className="text-label text-slate-500 font-bold">
-                            {new Date(mail.created_at).toLocaleDateString(i18n.language === 'th' ? 'th-TH' : 'en-US')}
+                          <span className="text-[9px] text-slate-400 font-bold">
+                            {new Date(mail.created_at).toLocaleDateString()}
                           </span>
                         </div>
                         <p className="text-xs text-slate-500 font-medium leading-relaxed mb-4">{getLocalizedMailContent(mail)}</p>
@@ -1439,11 +1384,11 @@ export default function CompetitiveArena({ user, onLogout, onUserUpdate }) {
                           <div className="flex justify-between items-center pt-3 border-t border-slate-100">
                             <span className="text-xs font-bold text-yellow-600 bg-yellow-50 px-2 py-0.5 rounded border border-yellow-100">+{mail.attachment_coins} {t('competitiveArena.card.coins')}</span>
                             {isClaimed ? (
-                              <span className="text-label text-emerald-600 font-black tracking-widest uppercase select-none">{t('arena.claimed')}</span>
+                              <span className="text-[9px] text-emerald-600 font-black tracking-widest uppercase select-none">{t('arena.claimed')}</span>
                             ) : (
                               <button 
                                 onClick={() => handleClaimMailReward(mail)}
-                                className="px-4 py-1.5 bg-yellow-500 hover:bg-yellow-400 active:scale-[0.98] text-slate-950 font-black rounded-lg text-label tracking-wider uppercase transition-all shadow-md shadow-yellow-500/10"
+                                className="px-4 py-1.5 bg-yellow-500 hover:bg-yellow-400 active:scale-[0.98] text-slate-950 font-black rounded-lg text-[10px] tracking-wider uppercase transition-all shadow-md shadow-yellow-500/10"
                               >
                                 {t('arena.claimBtn')}
                               </button>
